@@ -113,11 +113,7 @@ export function AuthLayout() {
           {/* Left Branding Section */}
           <div className="space-y-6">
             {/* Eyebrow badge */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary-200/80 bg-primary-50/90 px-3.5 py-1.5 text-xs font-medium text-primary-700 shadow-sm backdrop-blur-sm dark:border-primary-500/25 dark:bg-primary-500/15 dark:text-primary-300">
-              <Sparkles
-                className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400"
-                aria-hidden="true"
-              />
+            <div className="inline-flex items-center rounded-full border border-primary-200/80 bg-primary-50/90 px-3.5 py-1.5 text-xs font-medium text-primary-700 shadow-sm backdrop-blur-sm dark:border-primary-500/25 dark:bg-primary-500/15 dark:text-primary-300">
               <span>Smarter Learning. Brighter Future.</span>
             </div>
 
