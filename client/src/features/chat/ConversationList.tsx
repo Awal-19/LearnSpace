@@ -5,15 +5,11 @@ import {
   PanelLeftClose,
   Pencil,
   Search,
-  Settings,
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useInRouterContext } from 'react-router-dom';
-import type { AuthUser } from '../../app/AuthContext';
-import { useAppPath } from '../../app/basePath';
-import { Avatar, BrandLogo, Button, Skeleton, VerifiedBadge } from '../../design';
+import { useMemo, useState } from 'react';
+import { BrandLogo, Button, Skeleton } from '../../design';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
 import type { CourseSummary } from '../courses/coursesApi';
@@ -30,40 +26,11 @@ interface ConversationListProps {
   onDelete: (id: string) => Promise<void>;
   isLoading: boolean;
   isCreating: boolean;
-  user?: AuthUser | null;
   courses?: CourseSummary[];
   courseFilter?: string;
   onCourseFilterChange?: (courseId: string) => void;
   onToggleCollapse?: () => void;
   onMobileClose?: () => void;
-}
-
-function SafeLink({
-  to,
-  className,
-  'aria-label': ariaLabel,
-  title,
-  children,
-}: {
-  to: string;
-  className?: string;
-  'aria-label'?: string;
-  title?: string;
-  children: ReactNode;
-}) {
-  const inRouter = useInRouterContext();
-  if (inRouter) {
-    return (
-      <Link to={to} className={className} aria-label={ariaLabel} title={title}>
-        {children}
-      </Link>
-    );
-  }
-  return (
-    <a href={to} className={className} aria-label={ariaLabel} title={title}>
-      {children}
-    </a>
-  );
 }
 
 interface ConversationGroup {
@@ -117,14 +84,12 @@ export function ConversationList({
   onDelete,
   isLoading,
   isCreating,
-  user,
   courses,
   courseFilter = '',
   onCourseFilterChange,
   onToggleCollapse,
   onMobileClose,
 }: ConversationListProps) {
-  const path = useAppPath();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
 
@@ -353,32 +318,6 @@ export function ConversationList({
           ))
         )}
       </div>
-
-      {/* Clean User Profile & Settings Footer */}
-      {user ? (
-        <div className="border-t border-line/80 bg-surface/70 p-3 dark:bg-surface/90">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-line/70 bg-surface px-2.5 py-2 shadow-sm transition-colors hover:border-primary-300 dark:bg-surface2/60">
-            <SafeLink to={path('/profile')} className="flex min-w-0 flex-1 items-center gap-2.5">
-              <Avatar name={user.name} src={user.avatarUrl} size="sm" />
-              <div className="min-w-0">
-                <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-fg">
-                  <span className="truncate">{user.name}</span>
-                  {user.emailVerified ? <VerifiedBadge className="h-3.5 w-3.5" /> : null}
-                </p>
-                <p className="truncate text-[11px] text-muted">{user.email}</p>
-              </div>
-            </SafeLink>
-            <SafeLink
-              to={path('/settings')}
-              aria-label="Open settings"
-              title="Settings"
-              className="rounded-lg p-1.5 text-muted transition-colors hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-white/[0.08] dark:hover:text-primary-400"
-            >
-              <Settings className="h-4 w-4" aria-hidden="true" />
-            </SafeLink>
-          </div>
-        </div>
-      ) : null}
     </aside>
   );
 }

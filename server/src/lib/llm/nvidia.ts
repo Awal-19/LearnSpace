@@ -116,8 +116,6 @@ export function createNvidiaProvider(env: Env, logger: Logger): LLMProvider {
       const decoder = new TextDecoder();
       let buffer = '';
       let lastUsage: TokenUsage | null = null;
-      let emittedContent = false;
-      let reasoningBuffer = '';
 
       try {
         while (true) {
@@ -147,13 +145,7 @@ export function createNvidiaProvider(env: Env, logger: Logger): LLMProvider {
 
             const deltaText = payload.choices?.[0]?.delta?.content;
             if (deltaText) {
-              emittedContent = true;
               yield { type: 'delta', text: deltaText };
-            } else {
-              const reasoningDelta = payload.choices?.[0]?.delta?.reasoning_content;
-              if (reasoningDelta) {
-                reasoningBuffer += reasoningDelta;
-              }
             }
 
             if (payload.usage) {
@@ -171,10 +163,6 @@ export function createNvidiaProvider(env: Env, logger: Logger): LLMProvider {
         throw new AppError('AI_PROVIDER_ERROR', 'AWAL response was interrupted');
       } finally {
         reader.releaseLock();
-      }
-
-      if (!emittedContent && reasoningBuffer.trim()) {
-        yield { type: 'delta', text: reasoningBuffer.trim() };
       }
 
       if (lastUsage) {
@@ -227,7 +215,7 @@ export function createNvidiaProvider(env: Env, logger: Logger): LLMProvider {
 
       const payload = (await response.json()) as OpenAIChatResponse;
       const msg = payload.choices?.[0]?.message;
-      const text = msg?.content?.trim() || msg?.reasoning_content?.trim() || '';
+      const text = msg?.content?.trim() || '';
       if (!text) {
         throw new AppError('AI_BAD_OUTPUT', 'The AI returned an empty response');
       }

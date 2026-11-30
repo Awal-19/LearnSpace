@@ -23,6 +23,7 @@ import {
   TUTOR_SYSTEM_PROMPT,
 } from './ai.prompts';
 import { buildShsSystemPrompt } from './ai.shs.prompts';
+import { createThinkingStreamFilter, stripInternalReasoning } from './reasoningSanitizer';
 import { logShsModerationFlag, screenShsChatContent } from '../shs/shs.safety';
 import { isMathProblem, verifyMathAnswer } from './mathVerify';
 import { acquireAiConcurrency, enforceAiQuota } from './aiQuota';
@@ -408,6 +409,33 @@ export function createAiService({
         }
       }
 
+      if (linkedAttachments.length > 0 && !input.content.trim() && !input.action) {
+        const names = linkedAttachments.map((a) => `**${a.originalName}**`).join(', ');
+        const noun = linkedAttachments.length === 1 ? 'it' : 'them';
+        const ackReply = `I received ${names}. What would you like me to do with ${noun}? (For example: answer a specific question, summarize key points, or create practice questions.)`;
+        sink.onDelta(ackReply);
+        await prisma.$transaction([
+          prisma.message.update({
+            where: { id: assistantMessage.id },
+            data: { content: ackReply, status: 'complete' },
+          }),
+          prisma.conversation.update({
+            where: { id: conv.id },
+            data: {
+              ...(conv.title === 'New chat'
+                ? { title: suggestConversationTitle(linkedAttachments[0]?.originalName ?? '') }
+                : {}),
+              updatedAt: new Date(),
+            },
+          }),
+        ]);
+        sink.onDone({
+          messageId: assistantMessage.id,
+          usage: { inputTokens: 0, outputTokens: 0 },
+        });
+        return;
+      }
+
       const priorLlmMessages: LLMMessage[] = historyRows
         .filter((m) => m.content.trim().length > 0)
         .map((m) => ({ role: m.role, content: m.content }));
@@ -491,6 +519,7 @@ export function createAiService({
       let fullText = '';
       let usage: TokenUsage | null = null;
       const startedAt = Date.now();
+      const thinkingFilter = createThinkingStreamFilter();
 
       const mathMode = isMathProblem(input.content);
       const releaseSlot = acquireAiConcurrency(userId);
@@ -504,11 +533,19 @@ export function createAiService({
           if (signal.aborted) break;
           if (chunk.type === 'delta') {
             fullText += chunk.text;
-            sink.onDelta(chunk.text);
+            const visible = thinkingFilter.push(chunk.text);
+            if (visible) sink.onDelta(visible);
           } else if (chunk.type === 'usage') {
             usage = { inputTokens: chunk.inputTokens, outputTokens: chunk.outputTokens };
           }
         }
+
+        const trailingVisible = thinkingFilter.flush();
+        if (trailingVisible && !signal.aborted) {
+          sink.onDelta(trailingVisible);
+        }
+
+        fullText = stripInternalReasoning(fullText);
 
         if (signal.aborted) {
           await prisma.message.update({

@@ -915,7 +915,6 @@ function ChatPageView({
           onDelete={handleDelete}
           isLoading={listQuery.isLoading}
           isCreating={isCreating}
-          user={user}
           courses={courses}
           courseFilter={courseFilter}
           onCourseFilterChange={setCourseFilter}

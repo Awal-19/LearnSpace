@@ -296,7 +296,6 @@ describe('ChatPage', () => {
         onDelete={vi.fn(async () => undefined)}
         isLoading={false}
         isCreating={false}
-        user={verifiedUser}
       />,
     );
 
@@ -304,6 +303,8 @@ describe('ChatPage', () => {
     expect(screen.getByText('Distributed Systems Notes')).toBeInTheDocument();
     expect(screen.queryByText(/Daily AI tokens/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Unlimited/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Open settings')).not.toBeInTheDocument();
+    expect(screen.queryByText(verifiedUser.email)).not.toBeInTheDocument();
   });
 
   it('keeps user messages and streamed AI replies visible on first message, follow-up, sidebar collapse, and reload', async () => {
