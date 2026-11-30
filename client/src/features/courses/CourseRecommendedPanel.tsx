@@ -295,7 +295,7 @@ export function CourseRecommendedPanel({ courseId }: { courseId: string }) {
 
       {/* Friendly error / disabled banner */}
       {!featureEnabled ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300/60 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+        <div className="flex items-start gap-2.5 rounded-xl border border-yellow-300/60 bg-yellow-50/70 p-3.5 text-xs text-highlightYellowText dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-highlightYellowText">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Course web resource search is currently paused by an administrator.</span>
         </div>
@@ -425,7 +425,7 @@ export function CourseRecommendedPanel({ courseId }: { courseId: string }) {
         subTab === 'past_questions' ? (
           <Card className="space-y-4 p-5">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText">
                 <FileQuestion className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1">

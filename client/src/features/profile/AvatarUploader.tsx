@@ -61,7 +61,7 @@ export function AvatarUploader() {
         <Avatar name={user.name} src={user.avatarUrl} size="lg" />
         <span
           aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-900/45 text-white opacity-0 transition-opacity group-hover:opacity-100"
+          className="absolute inset-0 flex items-center justify-center rounded-full bg-primary-900/45 text-white opacity-0 transition-opacity group-hover:opacity-100"
         >
           <Camera className="h-5 w-5" />
         </span>

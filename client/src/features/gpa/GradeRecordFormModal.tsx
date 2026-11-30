@@ -190,7 +190,7 @@ export function GradeRecordFormModal({
               id={courseSelectId}
               value={courseId}
               onChange={(e) => handleCoursePick(e.target.value)}
-              className="h-10 w-full rounded-xl border border-line bg-bg px-3 text-sm text-fg focus:border-primary-500 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-line bg-app px-3 text-sm text-fg focus:border-primary-500 focus:outline-none"
             >
               <option value="">Custom / Manual course</option>
               {courses.map((c) => (
@@ -311,7 +311,7 @@ export function GradeRecordFormModal({
               id={gradeSelectId}
               value={gradeLabel}
               onChange={(e) => setGradeLabel(e.target.value)}
-              className="h-10 w-full rounded-xl border border-line bg-bg px-3 text-sm text-fg focus:border-primary-500 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-line bg-app px-3 text-sm text-fg focus:border-primary-500 focus:outline-none"
             >
               {scale.boundaries.map((b) => (
                 <option key={b.label} value={b.label}>

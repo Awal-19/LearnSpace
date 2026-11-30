@@ -1,6 +1,7 @@
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useAppPath } from '../../app/basePath';
 import { cn } from '../../design';
+import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 
 export interface CourseBadgeCourse {
   id: string;
@@ -20,7 +21,7 @@ export function CourseBadge({ course, link = false, className }: CourseBadgeProp
   const inRouter = useInRouterContext();
   if (!course) return null;
 
-  const dotColor = course.color ?? '#2563EB';
+  const dotColor = course.color ?? DEFAULT_SUBJECT_COLOR;
   const label = course.code ? `${course.code}` : course.name;
   const fullLabel = course.code ? `${course.code} · ${course.name}` : course.name;
 

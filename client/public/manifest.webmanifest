@@ -1,0 +1,29 @@
+{
+  "name": "LearnSpace",
+  "short_name": "LearnSpace",
+  "description": "AI study tutor, notes, quizzes, focus tools, and study community.",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#071F55",
+  "background_color": "#051233",
+  "icons": [
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

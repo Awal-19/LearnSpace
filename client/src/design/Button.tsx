@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cn } from './cn';
 import { Spinner } from './Spinner';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'coral' | 'yellow';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -13,10 +13,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-primary-600 text-white shadow-sm hover:bg-primary-700 hover:shadow-md',
+  primary: 'bg-brand-gradient text-onPrimary shadow-sm hover:shadow-md',
   secondary: 'border border-line bg-surface text-fg shadow-sm hover:bg-surface2',
   ghost: 'text-fg hover:bg-surface2',
-  danger: 'bg-danger text-white shadow-sm hover:opacity-90',
+  danger: 'bg-dangerFill text-onPrimary shadow-sm hover:bg-dangerScale-800',
+  coral: 'bg-accentRedFill text-onPrimary shadow-sm hover:bg-coral-700',
+  yellow: 'bg-highlightYellow text-onYellow shadow-sm hover:bg-highlightYellowHover',
 };
 
 const sizes: Record<ButtonSize, string> = {

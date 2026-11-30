@@ -13,6 +13,7 @@ import {
   Skeleton,
   useToast,
 } from '../../design';
+import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 import { ApiError, request } from '../../lib/apiClient';
 import { CourseBadge } from '../courses/CourseBadge';
 import { listCourses } from '../courses/coursesApi';
@@ -280,7 +281,7 @@ export function TimetablePage() {
         ) : (
           <div className="space-y-3">
             {items.map((item) => {
-              const accent = item.course.color ?? '#2563EB';
+              const accent = item.course.color ?? DEFAULT_SUBJECT_COLOR;
               const effectiveLead = item.reminderMinutes ?? defaultReminderMinutes;
               return (
                 <div
@@ -378,7 +379,7 @@ export function TimetablePage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-sky-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-sky-500/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
             <CalendarDays className="h-5 w-5" aria-hidden="true" />
@@ -669,7 +670,7 @@ export function TimetablePage() {
 
                         {/* Positioned Class Blocks */}
                         {dayItems.map((item) => {
-                          const accent = item.course.color ?? '#2563EB';
+                          const accent = item.course.color ?? DEFAULT_SUBJECT_COLOR;
                           const topPx = Math.max(
                             0,
                             (item.startMinute - gridStartMin) * PX_PER_MINUTE,

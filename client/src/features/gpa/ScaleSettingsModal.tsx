@@ -158,7 +158,7 @@ export function ScaleSettingsModal({
                   handleSelectExisting(e.target.value);
                 }
               }}
-              className="h-9 w-full rounded-xl border border-line bg-bg px-3 text-sm text-fg focus:border-primary-500 focus:outline-none"
+              className="h-9 w-full rounded-xl border border-line bg-app px-3 text-sm text-fg focus:border-primary-500 focus:outline-none"
             >
               {scales.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -221,7 +221,7 @@ export function ScaleSettingsModal({
               id={retakeSelectId}
               value={retakePolicy}
               onChange={(e) => setRetakePolicy(e.target.value as RetakePolicy)}
-              className="h-10 w-full rounded-xl border border-line bg-bg px-2.5 text-xs text-fg focus:border-primary-500 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-line bg-app px-2.5 text-xs text-fg focus:border-primary-500 focus:outline-none"
             >
               <option value="latest">Latest attempt counts in CGPA</option>
               <option value="highest">Highest grade counts in CGPA</option>
@@ -271,7 +271,7 @@ export function ScaleSettingsModal({
                       prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row)),
                     )
                   }
-                  className="h-8 rounded-lg border border-line bg-bg px-2 font-medium text-fg"
+                  className="h-8 rounded-lg border border-line bg-app px-2 font-medium text-fg"
                 />
                 <input
                   aria-label={`Min score row ${idx + 1}`}
@@ -287,7 +287,7 @@ export function ScaleSettingsModal({
                       ),
                     )
                   }
-                  className="h-8 rounded-lg border border-line bg-bg px-2 text-fg"
+                  className="h-8 rounded-lg border border-line bg-app px-2 text-fg"
                 />
                 <input
                   aria-label={`Max score row ${idx + 1}`}
@@ -303,7 +303,7 @@ export function ScaleSettingsModal({
                       ),
                     )
                   }
-                  className="h-8 rounded-lg border border-line bg-bg px-2 text-fg"
+                  className="h-8 rounded-lg border border-line bg-app px-2 text-fg"
                 />
                 <input
                   aria-label={`Grade point row ${idx + 1}`}
@@ -319,7 +319,7 @@ export function ScaleSettingsModal({
                       ),
                     )
                   }
-                  className="h-8 rounded-lg border border-line bg-bg px-2 text-fg"
+                  className="h-8 rounded-lg border border-line bg-app px-2 text-fg"
                 />
                 <Checkbox
                   label="Exclude"
@@ -377,7 +377,7 @@ export function ScaleSettingsModal({
                       prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row)),
                     )
                   }
-                  className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-bg px-2 text-fg"
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-app px-2 text-fg"
                 />
                 <input
                   aria-label={`Min GPA ${idx + 1}`}
@@ -393,7 +393,7 @@ export function ScaleSettingsModal({
                       ),
                     )
                   }
-                  className="h-8 w-20 rounded-lg border border-line bg-bg px-2 text-fg"
+                  className="h-8 w-20 rounded-lg border border-line bg-app px-2 text-fg"
                 />
                 <button
                   type="button"

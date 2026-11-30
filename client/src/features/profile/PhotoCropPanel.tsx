@@ -280,7 +280,7 @@ export function PhotoCropPanel({
     const ratio = size / VIEWPORT_SIZE;
     return (
       <div
-        className="relative overflow-hidden rounded-full border border-line bg-slate-100 dark:bg-surface2"
+        className="relative overflow-hidden rounded-full border border-line bg-surface2 dark:bg-surface2"
         style={{ width: size, height: size }}
       >
         {objectUrl && naturalSize ? (
@@ -353,7 +353,7 @@ export function PhotoCropPanel({
               </div>
             </div>
           ) : (
-            <div className="relative h-72 w-full overflow-hidden rounded-2xl border border-line bg-slate-950 shadow-inner sm:h-80">
+            <div className="relative h-72 w-full overflow-hidden rounded-2xl border border-line bg-primary-950 shadow-inner sm:h-80">
               <video
                 ref={videoRef}
                 autoPlay
@@ -369,7 +369,7 @@ export function PhotoCropPanel({
                 <div className="h-52 w-52 rounded-full border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.38)] sm:h-60 sm:w-60" />
               </div>
               {cameraStarting ? (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/60 text-xs font-medium text-white">
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-primary-950/60 text-xs font-medium text-white">
                   Starting camera…
                 </div>
               ) : null}
@@ -467,7 +467,7 @@ export function PhotoCropPanel({
               onPointerCancel={handlePointerUp}
               onWheel={handleWheel}
               onKeyDown={handleCropKeyDown}
-              className={`relative select-none overflow-hidden rounded-2xl border border-line bg-slate-900 shadow-inner outline-none focus-visible:ring-2 focus-visible:ring-primary-500 touch-none ${
+              className={`relative select-none overflow-hidden rounded-2xl border border-line bg-primary-900 shadow-inner outline-none focus-visible:ring-2 focus-visible:ring-primary-500 touch-none ${
                 isPanning ? 'cursor-grabbing' : 'cursor-grab'
               }`}
               style={{ width: VIEWPORT_SIZE, height: VIEWPORT_SIZE }}

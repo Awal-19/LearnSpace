@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, GraduationCap, Lock, Mail } from 'lucide-react';
+import { ArrowRight, Lock, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth, type AuthUser } from '../../app/AuthContext';
-import { Button, Checkbox, Input, PasswordInput } from '../../design';
+import { BrandLogo, Button, Checkbox, Input, PasswordInput } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import { GoogleButton } from './GoogleButton';
 import { setPendingVerifyEmail } from './pendingVerify';
@@ -189,9 +189,7 @@ export function LoginPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col items-center text-center">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_10px_24px_rgba(37,99,235,0.32)]">
-          <GraduationCap className="h-6 w-6" aria-hidden="true" />
-        </div>
+        <BrandLogo variant="mark" size="lg" className="mb-4" decorative />
         <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-fg">
           Welcome back
         </h1>
@@ -216,7 +214,7 @@ export function LoginPage() {
           autoComplete="email"
           placeholder="you@university.edu"
           leftIcon={<Mail className="h-4 w-4" />}
-          className="rounded-full border-white/95 bg-white/80 pr-4 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-surface2/60"
+          className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4 shadow-sm"
           error={errors.email?.message}
           {...register('email')}
         />
@@ -226,7 +224,7 @@ export function LoginPage() {
           autoComplete="current-password"
           placeholder="Enter your password"
           leftIcon={<Lock className="h-4 w-4" />}
-          className="rounded-full border-white/95 bg-white/80 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-surface2/60"
+          className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] shadow-sm"
           error={errors.password?.message}
           {...register('password')}
         />
@@ -246,7 +244,7 @@ export function LoginPage() {
             type="submit"
             size="lg"
             loading={isSubmitting}
-            className="h-11 w-full rounded-full bg-gradient-to-r from-primary-600 via-primary-600 to-primary-500 text-sm font-medium shadow-[0_10px_24px_rgba(37,99,235,0.32)] hover:brightness-105"
+            className="h-11 w-full rounded-full bg-brand-gradient text-sm font-medium shadow-[var(--glow-primary)] hover:brightness-105"
           >
             Log in
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

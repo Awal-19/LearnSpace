@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { GraduationCap, LogOut, ShieldCheck } from 'lucide-react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Avatar, cn, VerifiedBadge } from '../../design';
+import { Avatar, BrandLogo, cn, VerifiedBadge } from '../../design';
 import { getDueSummary } from '../../features/study/studyApi';
 import { useAuth } from '../AuthContext';
 import { useAppPath } from '../basePath';
@@ -88,12 +88,13 @@ export function Sidebar() {
       <svg
         aria-hidden="true"
         viewBox="0 0 260 220"
-        className="pointer-events-none absolute bottom-0 left-0 z-0 h-56 w-full opacity-55 dark:opacity-15"
+        className="pointer-events-none absolute bottom-0 left-0 z-0 h-56 w-full opacity-60 dark:opacity-20"
       >
         <defs>
           <linearGradient id="sidebarBottomWave" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#DBEAFE" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#EFF6FF" stopOpacity="0.1" />
+            <stop offset="0%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.55" />
+            <stop offset="55%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="rgb(var(--color-coral-100))" stopOpacity="0.18" />
           </linearGradient>
         </defs>
         <path
@@ -103,15 +104,13 @@ export function Sidebar() {
         <path d="M0,105 C60,135 95,180 155,220 L0,220 Z" fill="url(#sidebarBottomWave)" />
       </svg>
 
-      <div className="relative z-10 flex h-16 items-center gap-3 border-b border-line/50 px-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_8px_18px_rgba(37,99,235,0.28)]">
-          <GraduationCap className="h-[18px] w-[18px]" aria-hidden="true" />
-        </div>
-        <NavLink to={path('/')} className="flex flex-col leading-tight">
-          <span className="font-display text-base font-bold tracking-tight text-fg">
-            Learn<span className="text-primary-600 dark:text-primary-400">Space</span>
-          </span>
-          <span className="text-[11px] font-medium text-muted">{experience.workspaceTagline}</span>
+      <div className="relative z-10 flex h-16 items-center border-b border-line/50 px-5">
+        <NavLink
+          to={path('/')}
+          aria-label="LearnSpace Home"
+          className="transition-opacity hover:opacity-90"
+        >
+          <BrandLogo variant="lockup" size="md" subtitle={experience.workspaceTagline} />
         </NavLink>
       </div>
 

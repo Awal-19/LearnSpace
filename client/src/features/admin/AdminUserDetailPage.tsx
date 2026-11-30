@@ -146,7 +146,7 @@ export function AdminUserDetailPage() {
         Back to users
       </Link>
 
-      <GlassCard className="border-primary-200/80 bg-gradient-to-br from-primary-50/90 via-[rgb(var(--glass-bg))] to-sky-50/70 p-5 dark:border-primary-500/20 dark:from-primary-600/15 dark:via-[rgb(var(--glass-bg))] dark:to-sky-500/10 sm:p-6">
+      <GlassCard className="border-primary-200/80 bg-gradient-to-br from-primary-50/90 via-[rgb(var(--glass-bg))] to-primary-50/70 p-5 dark:border-primary-500/20 dark:from-primary-600/15 dark:via-[rgb(var(--glass-bg))] dark:to-primary-500/10 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4">
             <Avatar name={user.name} src={user.avatarUrl} size="lg" />

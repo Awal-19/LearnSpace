@@ -539,7 +539,7 @@ export function TopicLessonPage() {
           ) : lesson.status === 'needs_review' ? (
             <Badge
               tone="neutral"
-              className="bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+              className="bg-yellow-100 text-highlightYellowText dark:bg-yellow-500/20 dark:text-highlightYellowText"
             >
               AI-prepared notes, not yet reviewed
             </Badge>
@@ -562,7 +562,7 @@ export function TopicLessonPage() {
           {topic.syllabusVersion})
         </p>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/60 bg-amber-50/50 px-3.5 py-2.5 text-xs text-muted dark:border-amber-500/25 dark:bg-amber-500/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-yellow-300/60 bg-yellow-50/50 px-3.5 py-2.5 text-xs text-muted dark:border-yellow-500/25 dark:bg-yellow-500/10">
           <span>
             {c.disclaimer ?? 'AI-prepared study notes. Check with your teacher and textbook.'}
           </span>
@@ -659,8 +659,8 @@ export function TopicLessonPage() {
           ) : null}
 
           {sec.localExample ? (
-            <div className="rounded-xl border border-emerald-300/60 bg-emerald-50/50 p-3.5 text-sm text-fg dark:border-emerald-500/25 dark:bg-emerald-500/10">
-              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+            <div className="rounded-xl border border-successScale-300/60 bg-successScale-50/50 p-3.5 text-sm text-fg dark:border-successScale-500/25 dark:bg-successScale-500/10">
+              <p className="text-xs font-semibold uppercase tracking-wide text-success dark:text-success">
                 Ghanaian Example
               </p>
               <p className="mt-1 whitespace-pre-line">{sec.localExample}</p>
@@ -713,7 +713,7 @@ export function TopicLessonPage() {
 
       {/* 6. Common Mistakes & Remember This */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="space-y-2 border-rose-200/80 bg-rose-50/40 p-5 dark:border-rose-500/20 dark:bg-rose-500/5">
+        <Card className="space-y-2 border-dangerScale-200/80 bg-dangerScale-50/40 p-5 dark:border-dangerScale-500/20 dark:bg-dangerScale-500/5">
           <h2 className="font-display text-base font-semibold text-fg">Common Mistakes</h2>
           <ul className="list-disc space-y-1 pl-4 text-xs text-fg/90">
             {c.commonMistakes.map((m, i) => (
@@ -721,7 +721,7 @@ export function TopicLessonPage() {
             ))}
           </ul>
         </Card>
-        <Card className="space-y-2 border-emerald-200/80 bg-emerald-50/40 p-5 dark:border-emerald-500/20 dark:bg-emerald-500/5">
+        <Card className="space-y-2 border-successScale-100/80 bg-successScale-50/40 p-5 dark:border-successScale-500/20 dark:bg-successScale-500/5">
           <h2 className="font-display text-base font-semibold text-fg">Remember This</h2>
           <ul className="list-disc space-y-1 pl-4 text-xs text-fg/90">
             {c.rememberThis.map((r, i) => (
@@ -763,7 +763,7 @@ export function TopicLessonPage() {
                   {shown ? 'Hide answer' : 'Tap to reveal answer'}
                 </Button>
                 {shown ? (
-                  <div className="rounded-lg border border-emerald-300/60 bg-emerald-50/50 p-3 text-xs dark:border-emerald-500/25 dark:bg-emerald-500/10">
+                  <div className="rounded-lg border border-successScale-300/60 bg-successScale-50/50 p-3 text-xs dark:border-successScale-500/25 dark:bg-successScale-500/10">
                     <p className="font-semibold text-fg">Answer: {q.answer}</p>
                     <p className="mt-1 text-muted">{q.explanation}</p>
                   </div>

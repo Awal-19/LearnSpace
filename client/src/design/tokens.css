@@ -1,30 +1,110 @@
 /*
  * Design tokens: the ONE place where colours, type, spacing, radii, shadows and motion are defined.
  * Colours are space-separated RGB channels so Tailwind can apply alpha (bg-primary-600/50).
- * Keep in sync with docs/UI_UX.md section 5.
+ * Palette: Red (Coral brand + Danger), Yellow (Sun + Amber), Blue (Primary + Sky + Navy), White.
+ * Keep in sync with docs/DESIGN_SYSTEM.md and docs/UI_UX.md.
  */
 :root {
-  /* Colour: Apple-clean Blue + Off-white + Deep Navy */
+  /* Full Blue scale (50–950) — anchored on Brand Navy #071F55 & Brand Blue #1769E8 */
   --color-primary-50: 239 246 255; /* #EFF6FF */
   --color-primary-100: 219 234 254; /* #DBEAFE */
   --color-primary-200: 191 219 254; /* #BFDBFE */
   --color-primary-300: 147 197 253; /* #93C5FD */
-  --color-primary-400: 96 165 250; /* #60A5FA */
-  --color-primary-500: 59 130 246; /* #3B82F6 */
-  --color-primary-600: 37 99 235; /* #2563EB */
-  --color-primary-700: 29 78 216; /* #1D4ED8 */
+  --color-primary-400: 96 165 250; /* #60A5FA Sky Blue */
+  --color-primary-500: 46 131 245; /* #2E83F5 */
+  --color-primary-600: 23 105 232; /* #1769E8 Brand Interactive Blue */
+  --color-primary-700: 18 84 194; /* #1254C2 */
+  --color-primary-800: 13 55 138; /* #0D378A */
+  --color-primary-900: 7 31 85; /* #071F55 Brand Deep Navy */
+  --color-primary-950: 5 18 51; /* #051233 Deepest Navy Canvas */
 
-  --color-bg: 248 250 252; /* #F8FAFC */
-  --color-surface: 255 255 255; /* #FFFFFF */
-  --color-surface-2: 241 245 249; /* #F1F5F9 */
-  --color-border: 226 232 240; /* #E2E8F0 */
-  --color-text: 15 23 42; /* #0F172A */
-  --color-text-muted: 100 116 139; /* #64748B */
+  /* Full Yellow scale (50–900) — anchored on Brand Yellow #FFC107 */
+  --color-yellow-50: 255 251 235; /* #FFFBEB */
+  --color-yellow-100: 254 243 199; /* #FEF3C7 */
+  --color-yellow-200: 253 230 138; /* #FDE68A */
+  --color-yellow-300: 255 213 79; /* #FFD54F */
+  --color-yellow-400: 255 193 7; /* #FFC107 Brand Yellow */
+  --color-yellow-500: 245 158 11; /* #F59E0B Amber Hover */
+  --color-yellow-600: 217 119 6; /* #D97706 */
+  --color-yellow-700: 180 83 9; /* #B45309 */
+  --color-yellow-800: 146 64 14; /* #92400E Accessible light-tint text */
+  --color-yellow-900: 120 53 15; /* #78350F */
 
-  --color-success: 22 163 74;
-  --color-warning: 217 119 6;
-  --color-danger: 220 38 38;
-  --color-info: 37 99 235;
+  /* Full Brand Red scale (50–900) — anchored on #E52525 (BRAND accent only, never errors/forms/delete) */
+  --color-coral-50: 254 242 242; /* #FEF2F2 */
+  --color-coral-100: 254 226 226; /* #FEE2E2 */
+  --color-coral-200: 254 202 202; /* #FECACA */
+  --color-coral-300: 252 165 165; /* #FCA5A5 */
+  --color-coral-400: 255 107 107; /* #FF6B6B Dark-mode text-safe brand red */
+  --color-coral-500: 229 37 37; /* #E52525 Brand Red */
+  --color-coral-600: 200 30 30; /* #C81E1E White-text CTA contrast */
+  --color-coral-700: 185 28 28; /* #B91C1C Text-safe light tint */
+  --color-coral-800: 153 27 27; /* #991B1B */
+  --color-coral-900: 127 29 29; /* #7F1D1D */
+
+  /* Full Danger Red scale (50–900) — Errors, validation & destructive actions ONLY */
+  --color-danger-50: 254 242 242; /* #FEF2F2 */
+  --color-danger-100: 254 226 226; /* #FEE2E2 */
+  --color-danger-200: 254 202 202; /* #FECACA */
+  --color-danger-300: 252 165 165; /* #FCA5A5 */
+  --color-danger-400: 248 113 113; /* #F87171 Dark-mode error text */
+  --color-danger-500: 239 68 68; /* #EF4444 */
+  --color-danger-600: 220 38 38; /* #DC2626 */
+  --color-danger-700: 185 28 28; /* #B91C1C Primary Danger Red */
+  --color-danger-800: 153 27 27; /* #991B1B */
+  --color-danger-900: 127 29 29; /* #7F1D1D */
+
+  /* Status Green scale (50–900) */
+  --color-success-50: 240 253 244; /* #F0FDF4 */
+  --color-success-100: 220 252 231; /* #DCFCE7 */
+  --color-success-200: 187 247 208; /* #BBF7D0 */
+  --color-success-300: 134 239 172; /* #86EFAC */
+  --color-success-400: 74 222 128; /* #4ADE80 Dark-mode text-safe */
+  --color-success-500: 34 197 94; /* #22C55E */
+  --color-success-600: 22 163 74; /* #16A34A */
+  --color-success-700: 21 128 61; /* #15803D Light-mode text-safe */
+  --color-success-800: 22 101 52; /* #166534 */
+  --color-success-900: 20 83 45; /* #14532D */
+
+  /* Semantic tokens (Light mode) */
+  --color-bg: 247 249 252; /* #F7F9FC Soft White */
+  --color-surface: 255 255 255; /* #FFFFFF Pure White */
+  --color-surface-2: 241 245 249; /* #F1F5F9 Neutral surface */
+  --color-border: 217 226 236; /* #D9E2EC */
+  --color-text: 7 31 85; /* #071F55 Deep Navy Ink */
+  --color-text-muted: 71 85 105; /* #475569 Accessible muted grey */
+  --color-on-primary: 255 255 255; /* #FFFFFF */
+  --color-on-yellow: 7 31 85; /* #071F55 Never white on yellow */
+
+  --color-accent-red: 200 30 30; /* #C81E1E Text-safe brand red */
+  --color-accent-red-fill: 200 30 30; /* #C81E1E White-text CTA safe */
+  --color-highlight-yellow: 255 193 7; /* #FFC107 Brand Yellow */
+  --color-highlight-yellow-hover: 245 158 11; /* #F59E0B Amber Hover */
+  --color-highlight-yellow-text: 146 64 14; /* #92400E Text on light yellow tint */
+
+  --color-success: 21 128 61; /* #15803D */
+  --color-warning: 180 83 9; /* #B45309 */
+  --color-danger: 185 28 28; /* #B91C1C Separate Danger Red */
+  --color-danger-fill: 185 28 28; /* #B91C1C */
+  --color-info: 23 105 232; /* #1769E8 */
+  --color-focus-ring: 23 105 232; /* #1769E8 */
+
+  /* Blended corner glow channels & gradients */
+  --glow-blue: 23 105 232 / 0.16;
+  --glow-yellow: 255 193 7 / 0.14;
+  --glow-coral: 229 37 37 / 0.08;
+  --glow-primary: 0 10px 24px rgb(23 105 232 / 0.28);
+  --glass-bg: 255 255 255 / 0.84;
+  --glass-border: 255 255 255 / 0.88;
+  --glass-inset: 255 255 255 / 0.94;
+  --backdrop-blur: 18px;
+
+  /* Ordered Chart Series (Blue, Yellow, Brand Red, Deep Navy, Sky Blue) */
+  --chart-1: #1769e8;
+  --chart-2: #ffc107;
+  --chart-3: #e52525;
+  --chart-4: #071f55;
+  --chart-5: #60a5fa;
 
   /* Shape and depth */
   --radius-sm: 0.5rem;
@@ -32,12 +112,9 @@
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
 
-  --shadow-sm: 0 1px 3px rgb(15 23 42 / 0.05), 0 1px 2px rgb(15 23 42 / 0.04);
-  --shadow-md: 0 6px 18px -4px rgb(15 23 42 / 0.08), 0 2px 6px -2px rgb(15 23 42 / 0.04);
-  --shadow-lg: 0 16px 40px -8px rgb(15 23 42 / 0.14);
-  --glow-primary: 0 8px 22px rgb(37 99 235 / 0.28);
-  --glass-bg: 255 255 255 / 0.82;
-  --glass-border: 255 255 255 / 0.72;
+  --shadow-sm: 0 1px 3px rgb(7 31 85 / 0.06), 0 1px 2px rgb(7 31 85 / 0.04);
+  --shadow-md: 0 8px 24px -6px rgb(7 31 85 / 0.1), 0 2px 6px -2px rgb(7 31 85 / 0.04);
+  --shadow-lg: 0 18px 44px -10px rgb(7 31 85 / 0.16);
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -52,24 +129,47 @@
 }
 
 .dark {
-  --color-bg: 11 15 25;
-  --color-surface: 17 24 39;
-  --color-surface-2: 31 41 55;
-  --color-border: 55 65 81;
-  --color-text: 243 244 246;
-  --color-text-muted: 156 163 175;
+  /* Semantic tokens (Dark mode — Deep Navy #071F55 Primary Brand + #051233 Canvas + crisp #FFFFFF text) */
+  --color-bg: 5 18 51; /* #051233 Deep Navy Canvas */
+  --color-surface: 7 31 85; /* #071F55 Brand Deep Navy Glass Surface */
+  --color-surface-2: 12 43 115; /* #0C2B73 Elevated Navy */
+  --color-border: 148 163 184 / 0.24;
+  --color-text: 255 255 255; /* #FFFFFF Crisp White */
+  --color-text-muted: 203 213 225; /* #CBD5E1 Accessible light grey */
 
-  /* Lighter blue accent for text/rings on dark. Button fill (600) stays #2563EB for contrast. */
-  --color-primary-500: 96 165 250;
-  --color-primary-50: 23 37 84;
-  --color-primary-100: 30 58 138;
+  /* Lighter accessible accents on deep navy while keeping solid button fills accessible */
+  --color-primary-50: 7 31 85;
+  --color-primary-100: 13 55 138;
+  --color-primary-500: 96 165 250; /* #60A5FA Sky Blue accent on dark */
 
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
-  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
-  --glow-primary: 0 8px 24px rgb(59 130 246 / 0.32);
-  --glass-bg: 17 24 39 / 0.76;
-  --glass-border: 255 255 255 / 0.09;
+  --color-accent-red: 255 107 107; /* #FF6B6B 5.66:1 on #071F55 */
+  --color-accent-red-fill: 200 30 30; /* #C81E1E */
+  --color-highlight-yellow-text: 255 193 7; /* #FFC107 9.64:1 on #071F55 */
+
+  --color-success: 74 222 128; /* #4ADE80 9.02:1 on #071F55 */
+  --color-warning: 255 193 7; /* #FFC107 */
+  --color-danger: 248 113 113; /* #F87171 5.68:1 on #071F55 */
+  --color-danger-fill: 185 28 28; /* #B91C1C */
+  --color-info: 96 165 250; /* #60A5FA */
+  --color-focus-ring: 96 165 250; /* #60A5FA */
+
+  --glow-blue: 23 105 232 / 0.28;
+  --glow-yellow: 255 193 7 / 0.1;
+  --glow-coral: 229 37 37 / 0.1;
+  --glow-primary: 0 10px 26px rgb(23 105 232 / 0.36);
+  --glass-bg: 7 31 85 / 0.8;
+  --glass-border: 255 255 255 / 0.14;
+  --glass-inset: 255 255 255 / 0.08;
+
+  --chart-1: #60a5fa;
+  --chart-2: #ffc107;
+  --chart-3: #ff6b6b;
+  --chart-4: #1769e8;
+  --chart-5: #cbd5e1;
+
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
+  --shadow-md: 0 8px 20px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.62);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -77,5 +177,18 @@
     --dur-fast: 0ms;
     --dur-base: 0ms;
     --dur-slow: 0ms;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: 255 255 255 / 0.99;
+    --glass-border: 217 226 236 / 1;
+    --backdrop-blur: 0px;
+  }
+  .dark {
+    --glass-bg: 15 27 61 / 0.99;
+    --glass-border: 148 163 184 / 0.35;
+    --backdrop-blur: 0px;
   }
 }

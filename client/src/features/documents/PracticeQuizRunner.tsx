@@ -272,7 +272,7 @@ export function PracticeQuizRunner({
             value={answers[current.id] ?? ''}
             onChange={(e) => setAnswers((prev) => ({ ...prev, [current.id]: e.target.value }))}
             placeholder="Type your answer here…"
-            className="w-full rounded-lg border border-line bg-bg p-3 text-sm text-fg"
+            className="w-full rounded-lg border border-line bg-app p-3 text-sm text-fg"
           />
         )}
       </div>

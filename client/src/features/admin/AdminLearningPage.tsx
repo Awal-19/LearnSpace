@@ -1,7 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { GraduationCap } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { ChartCard, EmptyState, GlassCard, Skeleton } from '../../design';
+import { CHART_SERIES } from '../../design/palette';
 import { fetchAdminLearning } from './adminApi';
 
 export function AdminLearningPage() {
@@ -23,7 +33,7 @@ export function AdminLearningPage() {
 
   return (
     <div className="space-y-6">
-      <GlassCard className="flex items-start gap-4 border-primary-200/80 bg-gradient-to-br from-primary-50/90 via-[rgb(var(--glass-bg))] to-sky-50/70 p-5 dark:border-primary-500/20 dark:from-primary-600/15 dark:via-[rgb(var(--glass-bg))] dark:to-sky-500/10 sm:p-6">
+      <GlassCard className="flex items-start gap-4 border-primary-200/80 bg-gradient-to-br from-primary-50/90 via-[rgb(var(--glass-bg))] to-primary-50/70 p-5 dark:border-primary-500/20 dark:from-primary-600/15 dark:via-[rgb(var(--glass-bg))] dark:to-primary-500/10 sm:p-6">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
           <GraduationCap className="h-5 w-5" aria-hidden="true" />
         </div>
@@ -103,9 +113,15 @@ export function AdminLearningPage() {
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="notes" name="Notes" fill="#2563eb" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="tasks" name="Tasks" fill="#10b981" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="documents" name="Documents" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                <Bar dataKey="notes" name="Notes" fill={CHART_SERIES[0]} radius={[6, 6, 0, 0]} />
+                <Bar dataKey="tasks" name="Tasks" fill={CHART_SERIES[1]} radius={[6, 6, 0, 0]} />
+                <Bar
+                  dataKey="documents"
+                  name="Documents"
+                  fill={CHART_SERIES[2]}
+                  radius={[6, 6, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>

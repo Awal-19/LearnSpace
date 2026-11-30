@@ -176,7 +176,7 @@ export function SettingsPage() {
 
       <Card className="p-6 space-y-4">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText">
             <Bell className="h-4 w-4" aria-hidden="true" />
           </span>
           <h2 className="text-base font-semibold text-fg">Notifications</h2>
@@ -252,7 +252,7 @@ export function SettingsPage() {
 
       <Card className="p-6 space-y-4">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-successScale-500/15 text-success dark:text-success">
             <Timer className="h-4 w-4" aria-hidden="true" />
           </span>
           <h2 className="text-base font-semibold text-fg">Pomodoro timer durations (minutes)</h2>

@@ -127,10 +127,10 @@ export function SecurityTab() {
   return (
     <div className="space-y-6">
       <Card className="p-6">
-        <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-50">
+        <h2 className="text-lg font-semibold text-fg dark:text-fg">
           {hasPassword ? 'Change password' : 'Set a password'}
         </h2>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+        <p className="mt-1 text-sm text-muted dark:text-muted">
           {hasPassword
             ? 'Changing your password signs out all other devices.'
             : 'You signed up with Google. Add a password if you also want to log in with email.'}
@@ -144,7 +144,7 @@ export function SecurityTab() {
           {pwError ? (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+              className="rounded-lg border border-dangerScale-200 bg-dangerScale-50 px-3 py-2 text-sm text-dangerScale-700 dark:border-dangerScale-900/50 dark:bg-dangerScale-900/40 dark:text-dangerScale-300"
             >
               {pwError}
             </div>
@@ -182,10 +182,8 @@ export function SecurityTab() {
       <Card className="p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-50">
-              Active sessions
-            </h2>
-            <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+            <h2 className="text-lg font-semibold text-fg dark:text-fg">Active sessions</h2>
+            <p className="mt-1 text-sm text-muted dark:text-muted">
               Sign out from every browser and device where your account is logged in.
             </p>
           </div>
@@ -201,14 +199,14 @@ export function SecurityTab() {
         </div>
       </Card>
 
-      <Card className="border-red-200 p-6 dark:border-red-900/50">
+      <Card className="border-dangerScale-200 p-6 dark:border-dangerScale-900/50">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-red-700 dark:text-red-400">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-dangerScale-700 dark:text-dangerScale-400">
               <ShieldAlert className="h-5 w-5" aria-hidden="true" />
               Danger zone
             </h2>
-            <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+            <p className="mt-1 text-sm text-muted dark:text-muted">
               Permanently delete your account, notes, chats, flashcards, and study history. This
               cannot be undone.
             </p>
@@ -233,14 +231,14 @@ export function SecurityTab() {
         title="Delete your account?"
       >
         <div className="p-5 pt-3 sm:p-6 sm:pt-3 space-y-4">
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">
+          <p className="text-sm text-muted dark:text-muted">
             This permanently deletes your profile and all your study data.
           </p>
 
           {deleteError ? (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+              className="rounded-lg border border-dangerScale-200 bg-dangerScale-50 px-3 py-2 text-sm text-dangerScale-700 dark:border-dangerScale-900/50 dark:bg-dangerScale-900/40 dark:text-dangerScale-300"
             >
               {deleteError}
             </div>

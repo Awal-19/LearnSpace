@@ -199,7 +199,9 @@ export function DictationStatusBar({
       ) : null}
 
       {dictation.warning && !dictation.error ? (
-        <p className="px-1 text-xs text-amber-600 dark:text-amber-400">{dictation.warning}</p>
+        <p className="px-1 text-xs text-highlightYellowText dark:text-highlightYellowText">
+          {dictation.warning}
+        </p>
       ) : null}
 
       {dictation.error ? (

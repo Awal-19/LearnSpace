@@ -1,6 +1,5 @@
 import {
   Check,
-  GraduationCap,
   MessageSquare,
   MessageSquarePlus,
   PanelLeftClose,
@@ -14,7 +13,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import type { AuthUser } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
-import { Avatar, Button, Skeleton, VerifiedBadge } from '../../design';
+import { Avatar, BrandLogo, Button, Skeleton, VerifiedBadge } from '../../design';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
 import type { CourseSummary } from '../courses/coursesApi';
@@ -154,19 +153,7 @@ export function ConversationList({
     >
       {/* Brand Header & Collapse */}
       <div className="flex items-center justify-between px-4 pt-4 pb-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_6px_14px_rgba(37,99,235,0.28)]">
-            <GraduationCap className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div className="flex items-center gap-1.5">
-            <span className="font-display text-sm font-bold tracking-tight text-fg">
-              Learn<span className="text-primary-600 dark:text-primary-400">Space</span>
-            </span>
-            <span className="rounded-md border border-primary-200/80 bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary-700 dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-300">
-              AI
-            </span>
-          </div>
-        </div>
+        <BrandLogo variant="lockup" size="sm" badge="AI" />
 
         <div className="flex items-center gap-1">
           {onToggleCollapse ? (
@@ -283,7 +270,7 @@ export function ConversationList({
                         type="button"
                         aria-label="Save title"
                         onClick={() => void commitEdit(conv.id)}
-                        className="rounded-lg p-1 text-emerald-600 transition-colors hover:bg-surface2"
+                        className="rounded-lg p-1 text-success transition-colors hover:bg-surface2"
                       >
                         <Check className="h-3.5 w-3.5" />
                       </button>

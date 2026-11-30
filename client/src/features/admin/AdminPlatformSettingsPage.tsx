@@ -129,15 +129,18 @@ export function AdminPlatformSettingsPage() {
   return (
     <SuperAdminGate>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-sky-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-sky-500/10 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-yellow-400/70 bg-gradient-to-br from-yellow-50/80 via-surface to-primary-50/70 p-5 shadow-sm dark:border-yellow-400/35 dark:from-yellow-400/10 dark:via-surface dark:to-primary-800/30 sm:p-6">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
               <ShieldAlert className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-fg">
-                Platform Settings (Super Admin)
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-2xl font-bold tracking-tight text-fg">
+                  Platform Settings (Super Admin)
+                </h1>
+                <Badge tone="gold">SUPER ADMIN</Badge>
+              </div>
               <p className="mt-0.5 text-sm text-muted">
                 Versioned security, AI cost-cap, maintenance, and feature controls.
               </p>
@@ -305,6 +308,32 @@ export function AdminPlatformSettingsPage() {
               <Button type="submit">
                 <Save className="h-4 w-4" aria-hidden="true" />
                 Save Platform Settings
+              </Button>
+            </div>
+          </GlassCard>
+
+          <GlassCard className="space-y-3 border-danger/50 bg-dangerScale-50/60 p-5 dark:border-danger/40 dark:bg-dangerScale-900/20">
+            <div className="flex items-center gap-2 text-danger">
+              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+              <h2 className="text-sm font-semibold">
+                Danger Zone · Maintenance &amp; Emergency Controls
+              </h2>
+            </div>
+            <p className="text-xs text-muted">
+              Enabling Maintenance Mode locks out all non-allowlisted student and admin sessions
+              immediately.
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Badge tone={form.maintenanceMode ? 'danger' : 'neutral'}>
+                {form.maintenanceMode ? 'Maintenance Mode ACTIVE' : 'Platform Online'}
+              </Badge>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => setForm((f) => ({ ...f, maintenanceMode: !f.maintenanceMode }))}
+              >
+                {form.maintenanceMode ? 'Disable Maintenance Mode' : 'Toggle Maintenance Mode'}
               </Button>
             </div>
           </GlassCard>

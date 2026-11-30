@@ -75,7 +75,7 @@ function KatexDisplayBlock({ children, className }: { children?: ReactNode; clas
           className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-lg border border-line/70 bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-muted opacity-0 shadow-sm backdrop-blur-sm transition-opacity hover:text-primary-600 focus-visible:opacity-100 group-hover/math:opacity-100 dark:bg-surface2/90 dark:hover:text-primary-400"
         >
           {copied ? (
-            <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <Check className="h-3 w-3 text-success dark:text-success" aria-hidden="true" />
           ) : (
             <Copy className="h-3 w-3" aria-hidden="true" />
           )}
@@ -118,17 +118,17 @@ function CodeBlock({ children, className }: { children?: ReactNode; className?: 
   };
 
   return (
-    <div className="my-4 overflow-hidden rounded-2xl border border-black/[0.08] bg-[#0d1117] text-neutral-100 shadow-sm dark:border-white/[0.1]">
-      <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.04] px-4 py-2 text-xs text-neutral-400">
+    <div className="my-4 overflow-hidden rounded-2xl border border-line bg-primary-950 text-primary-50 shadow-sm">
+      <div className="flex items-center justify-between border-b border-primary-800 bg-primary-900/70 px-4 py-2 text-xs text-primary-200">
         <span className="font-mono lowercase">{language}</span>
         <button
           type="button"
           onClick={handleCopy}
           aria-label="Copy code"
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-neutral-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-primary-100 transition-colors hover:bg-primary-800 hover:text-onPrimary"
         >
           {copied ? (
-            <Check className="h-3.5 w-3.5 text-emerald-400" />
+            <Check className="h-3.5 w-3.5 text-success" />
           ) : (
             <Copy className="h-3.5 w-3.5" />
           )}

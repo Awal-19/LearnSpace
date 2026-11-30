@@ -95,7 +95,7 @@ export function GuardianConsentGatePage() {
     <div className="mx-auto flex min-h-screen max-w-lg items-center px-4 py-10">
       <Card className="w-full space-y-5 p-6 sm:p-8">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>

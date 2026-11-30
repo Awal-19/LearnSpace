@@ -20,7 +20,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { ThemeToggle } from '../../app/ThemeToggle';
-import { Avatar, Badge, cn, VerifiedBadge } from '../../design';
+import { Avatar, Badge, BrandLogo, cn, VerifiedBadge } from '../../design';
 import { AdminPageErrorBoundary } from './AdminPageErrorBoundary';
 
 const ADMIN_NAV = [
@@ -60,18 +60,18 @@ export function AdminLayout() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-app text-fg">
-      {/* Ambient frosted blue ribbon matching student AppLayout */}
+    <div className="rybw-canvas relative min-h-screen overflow-x-hidden text-fg">
+      {/* Ambient blended RYBW glass ribbon */}
       <svg
         aria-hidden="true"
         viewBox="0 0 720 320"
-        className="pointer-events-none fixed right-0 top-0 z-0 h-[280px] w-[620px] opacity-65 dark:opacity-15"
+        className="pointer-events-none fixed right-0 top-0 z-0 h-[280px] w-[620px] opacity-65 dark:opacity-20"
       >
         <defs>
           <linearGradient id="adminShellWave" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#EFF6FF" stopOpacity="0" />
-            <stop offset="55%" stopColor="#DBEAFE" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#93C5FD" stopOpacity="0.28" />
+            <stop offset="0%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0" />
+            <stop offset="55%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.28" />
           </linearGradient>
         </defs>
         <path
@@ -106,8 +106,8 @@ export function AdminLayout() {
         >
           <defs>
             <linearGradient id="adminSidebarWave" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#DBEAFE" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#EFF6FF" stopOpacity="0.1" />
+              <stop offset="0%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0.1" />
             </linearGradient>
           </defs>
           <path
@@ -118,16 +118,12 @@ export function AdminLayout() {
         </svg>
 
         <div className="relative z-10 flex h-16 items-center justify-between border-b border-line/50 px-5">
-          <NavLink to="/admin" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[var(--glow-primary)]">
-              <GraduationCap className="h-[18px] w-[18px]" aria-hidden="true" />
-            </div>
-            <div className="flex flex-col leading-tight">
-              <span className="font-display text-base font-bold tracking-tight text-fg">
-                Learn<span className="text-primary-600 dark:text-primary-400">Space</span>
-              </span>
-              <span className="text-[11px] font-medium text-muted">Admin Console</span>
-            </div>
+          <NavLink
+            to="/admin"
+            aria-label="LearnSpace Admin Console"
+            className="transition-opacity hover:opacity-90"
+          >
+            <BrandLogo variant="lockup" size="md" subtitle="Admin Console" />
           </NavLink>
           <button
             type="button"
@@ -197,7 +193,14 @@ export function AdminLayout() {
             Student App
           </NavLink>
           {user ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-line/70 bg-surface2/50 px-2.5 py-2">
+            <div
+              className={cn(
+                'flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2',
+                user.role === 'super_admin'
+                  ? 'border-yellow-400/60 bg-yellow-50/60 dark:border-yellow-400/30 dark:bg-yellow-400/10'
+                  : 'border-line/70 bg-surface2/50',
+              )}
+            >
               <div className="flex min-w-0 items-center gap-2.5">
                 <Avatar name={user.name} src={user.avatarUrl} size="sm" />
                 <div className="min-w-0">
@@ -205,9 +208,13 @@ export function AdminLayout() {
                     <span className="truncate">{user.name}</span>
                     {user.emailVerified ? <VerifiedBadge className="h-3.5 w-3.5" /> : null}
                   </p>
-                  <p className="truncate text-[11px] text-muted">
-                    {user.role === 'super_admin' ? 'Super Admin' : 'Admin'}
-                  </p>
+                  {user.role === 'super_admin' ? (
+                    <Badge tone="gold" className="mt-0.5 text-[10px]">
+                      Super Admin
+                    </Badge>
+                  ) : (
+                    <p className="truncate text-[11px] text-muted">Admin</p>
+                  )}
                 </div>
               </div>
               <button

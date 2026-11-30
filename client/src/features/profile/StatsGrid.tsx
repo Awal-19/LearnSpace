@@ -51,7 +51,7 @@ export function StatsGrid({ stats, isLoading, isError, onRetry }: StatsGridProps
       value: `${stats.streakDays} ${stats.streakDays === 1 ? 'day' : 'days'}`,
       subtext: `Longest: ${stats.longestStreakDays} ${stats.longestStreakDays === 1 ? 'day' : 'days'}`,
       icon: Flame,
-      accent: 'text-amber-600 dark:text-amber-400',
+      accent: 'text-highlightYellowText dark:text-highlightYellowText',
     },
     {
       label: 'Hours studied',
@@ -65,14 +65,14 @@ export function StatsGrid({ stats, isLoading, isError, onRetry }: StatsGridProps
       value: String(stats.notesCreated),
       subtext: 'Saved across your courses',
       icon: BookOpen,
-      accent: 'text-emerald-600 dark:text-emerald-400',
+      accent: 'text-success dark:text-success',
     },
     {
       label: 'Quizzes taken',
       value: String(stats.quizzesTaken),
       subtext: stats.quizzesTaken > 0 ? `Average score: ${avgPercent}%` : 'No quiz attempts yet',
       icon: GraduationCap,
-      accent: 'text-sky-600 dark:text-sky-400',
+      accent: 'text-primary-600 dark:text-primary-400',
     },
   ];
 
@@ -83,15 +83,11 @@ export function StatsGrid({ stats, isLoading, isError, onRetry }: StatsGridProps
         return (
           <Card key={item.label} className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                {item.label}
-              </span>
+              <span className="text-xs font-medium text-muted dark:text-muted">{item.label}</span>
               <Icon className={`h-4 w-4 ${item.accent}`} aria-hidden="true" />
             </div>
-            <p className="mt-2 text-2xl font-semibold text-neutral-900 dark:text-neutral-50">
-              {item.value}
-            </p>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{item.subtext}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg dark:text-fg">{item.value}</p>
+            <p className="mt-1 text-xs text-muted dark:text-muted">{item.subtext}</p>
           </Card>
         );
       })}

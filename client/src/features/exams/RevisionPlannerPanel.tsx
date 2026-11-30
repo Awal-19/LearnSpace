@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
 import { Badge, Button, Card, EmptyState, Input, Modal, Skeleton, useToast } from '../../design';
+import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 import { ApiError } from '../../lib/apiClient';
 import { CourseBadge } from '../courses/CourseBadge';
 import type { CourseSummary } from '../courses/coursesApi';
@@ -355,7 +356,7 @@ export function RevisionPlannerPanel({ exams, courses }: RevisionPlannerPanelPro
                       <span
                         aria-hidden="true"
                         className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: ex.course.color ?? '#2563EB' }}
+                        style={{ backgroundColor: ex.course.color ?? DEFAULT_SUBJECT_COLOR }}
                       />
                       <span>
                         {ex.course.code ? `${ex.course.code}: ` : ''}
@@ -727,7 +728,7 @@ export function RevisionPlannerPanel({ exams, courses }: RevisionPlannerPanelPro
                             className="shrink-0 text-primary-600 hover:text-primary-700"
                           >
                             {s.status === 'completed' ? (
-                              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                              <CheckCircle2 className="h-4 w-4 text-success" />
                             ) : s.status === 'missed' ? (
                               <XCircle className="h-4 w-4 text-warning" />
                             ) : (

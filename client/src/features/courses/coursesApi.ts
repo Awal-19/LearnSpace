@@ -1,14 +1,15 @@
+import { RYBW_SUBJECT_SWATCHES } from '../../design/palette';
 import { request } from '../../lib/apiClient';
 
 export const COURSE_COLORS = [
-  { hex: '#2563EB', label: 'Royal Blue' },
-  { hex: '#0EA5E9', label: 'Sky Blue' },
-  { hex: '#10B981', label: 'Emerald' },
-  { hex: '#F59E0B', label: 'Amber' },
-  { hex: '#EF4444', label: 'Coral' },
-  { hex: '#6366F1', label: 'Indigo' },
-  { hex: '#EC4899', label: 'Rose' },
-  { hex: '#14B8A6', label: 'Teal' },
+  { hex: RYBW_SUBJECT_SWATCHES[0], label: 'Brand Blue' },
+  { hex: RYBW_SUBJECT_SWATCHES[1], label: 'Sky Blue' },
+  { hex: RYBW_SUBJECT_SWATCHES[2], label: 'Deep Navy' },
+  { hex: RYBW_SUBJECT_SWATCHES[3], label: 'Brand Yellow' },
+  { hex: RYBW_SUBJECT_SWATCHES[4], label: 'Amber' },
+  { hex: RYBW_SUBJECT_SWATCHES[5], label: 'Brand Red' },
+  { hex: RYBW_SUBJECT_SWATCHES[6], label: 'Royal Blue' },
+  { hex: RYBW_SUBJECT_SWATCHES[7], label: 'Neutral Slate' },
 ] as const;
 
 export interface CourseSummary {

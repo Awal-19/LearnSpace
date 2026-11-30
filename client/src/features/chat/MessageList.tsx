@@ -51,7 +51,7 @@ const STARTER_PROMPTS = [
     title: 'Summarize my lecture notes',
     description: 'Turn long readings or uploaded PDFs into key takeaways',
     icon: FileText,
-    tint: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400',
+    tint: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
     prompt:
       'Summarize my lecture notes into clear, structured key takeaways. Use any uploaded lecture PDFs if available, or ask me to paste or attach my notes.',
   },
@@ -59,7 +59,7 @@ const STARTER_PROMPTS = [
     title: 'Help me solve a problem',
     description: 'Work through equations, code, or coursework step by step',
     icon: Compass,
-    tint: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+    tint: 'bg-successScale-50 text-success dark:bg-successScale-500/15 dark:text-success',
     prompt:
       'Help me solve an academic problem step by step. Ask me to share or attach the problem so we can reason through it together.',
   },
@@ -104,7 +104,7 @@ function CopyMessageButton({ text }: { text: string }) {
       className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-white/[0.08] dark:hover:text-primary-400"
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        <Check className="h-3.5 w-3.5 text-success dark:text-success" aria-hidden="true" />
       ) : (
         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
       )}
@@ -295,14 +295,14 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
         )}
 
         {msg.status === 'partial' && !generating ? (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-highlightYellowText dark:text-highlightYellowText">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Response stopped early.</span>
             {isLast && onContinueLast ? (
               <button
                 type="button"
                 onClick={onContinueLast}
-                className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+                className="rounded-md border border-yellow-500/40 bg-yellow-500/10 px-2 py-0.5 font-medium text-highlightYellowText transition-colors hover:bg-yellow-500/20 dark:text-highlightYellowText"
               >
                 Continue
               </button>

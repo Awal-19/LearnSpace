@@ -27,6 +27,7 @@ import {
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '../../design';
+import { CHART_SERIES } from '../../design/palette';
 import { ApiError } from '../../lib/apiClient';
 import { generateDeck } from '../study/studyApi';
 import {
@@ -205,7 +206,7 @@ export function ProgressAnalyticsSection() {
         </Card>
 
         <Card className="p-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-yellow-50 text-highlightYellowText dark:bg-yellow-500/15 dark:text-highlightYellowText">
             <Flame className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
@@ -220,7 +221,7 @@ export function ProgressAnalyticsSection() {
         </Card>
 
         <Card className="p-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
             <Layers className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
@@ -237,7 +238,7 @@ export function ProgressAnalyticsSection() {
         </Card>
 
         <Card className="p-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-successScale-50 text-success dark:bg-successScale-500/15 dark:text-success">
             <Timer className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
@@ -300,7 +301,7 @@ export function ProgressAnalyticsSection() {
                     type="monotone"
                     dataKey="accuracyPct"
                     name="Score %"
-                    stroke="#2563eb"
+                    stroke={CHART_SERIES[0]}
                     strokeWidth={2.5}
                     dot={{ r: 4 }}
                   />
@@ -336,7 +337,7 @@ export function ProgressAnalyticsSection() {
                     yAxisId="left"
                     dataKey="reviews"
                     name="Cards reviewed"
-                    fill="#38bdf8"
+                    fill={CHART_SERIES[1]}
                     radius={[6, 6, 0, 0]}
                   />
                   <Line
@@ -344,7 +345,8 @@ export function ProgressAnalyticsSection() {
                     type="monotone"
                     dataKey="accuracyPct"
                     name="Accuracy %"
-                    stroke="#2563eb"
+                    stroke={CHART_SERIES[0]}
+                    strokeDasharray="5 4"
                     strokeWidth={2}
                     connectNulls
                   />
@@ -399,7 +401,7 @@ export function ProgressAnalyticsSection() {
                     <Bar
                       dataKey="completed"
                       name="Tasks completed"
-                      fill="#10b981"
+                      fill={CHART_SERIES[2]}
                       radius={[6, 6, 0, 0]}
                     />
                   </BarChart>
@@ -423,7 +425,7 @@ export function ProgressAnalyticsSection() {
                   <Bar
                     dataKey="minutes"
                     name="Minutes studied"
-                    fill="#2563eb"
+                    fill={CHART_SERIES[0]}
                     radius={[6, 6, 0, 0]}
                   />
                 </BarChart>
@@ -437,7 +439,7 @@ export function ProgressAnalyticsSection() {
       <Card className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-coral-100 text-accentRed dark:bg-coral-900/40 dark:text-accentRed">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>

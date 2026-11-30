@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
-import { Button, cn, Input, PasswordInput, useToast } from '../../design';
+import { Button, BrandLogo, cn, Input, PasswordInput, useToast } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import { LegalDocumentModal } from '../legal/LegalDocumentModal';
 import type { LegalDocumentKind } from '../legal/legalContent';
@@ -126,6 +126,7 @@ export function SignupPage() {
   return (
     <div className="space-y-5">
       <div>
+        <BrandLogo variant="mark" size="md" className="mb-3 lg:hidden" decorative />
         <h1 className="text-2xl font-bold tracking-tight text-fg sm:text-3xl">
           Create your account
         </h1>
@@ -175,7 +176,7 @@ export function SignupPage() {
             <span className="font-medium text-fg">SHS Year</span>
             <select
               {...register('schoolYear')}
-              className="h-10 w-full rounded-full border border-white/95 bg-white/80 px-4 text-sm text-fg shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-surface2/60"
+              className="h-10 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-4 text-sm text-fg shadow-sm"
             >
               <option value="SHS 1">SHS 1</option>
               <option value="SHS 2">SHS 2</option>
@@ -211,7 +212,7 @@ export function SignupPage() {
         </div>
 
         {ageGroupValue === 'under_18' ? (
-          <div className="space-y-3 rounded-2xl border border-amber-300/60 bg-amber-50/50 p-3.5 text-xs dark:border-amber-500/25 dark:bg-amber-500/10">
+          <div className="space-y-3 rounded-2xl border border-yellow-300/60 bg-yellow-50/50 p-3.5 text-xs dark:border-yellow-500/25 dark:bg-yellow-500/10">
             <p className="font-medium text-fg">
               Parent or guardian permission is required for students under 18. We will email them a
               link to approve your account.
@@ -220,7 +221,7 @@ export function SignupPage() {
               label="Parent or guardian email"
               type="email"
               placeholder="parent@example.com"
-              className="rounded-full border-white/95 bg-white/80 pr-4 dark:border-white/10 dark:bg-surface2/60"
+              className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4"
               error={errors.guardianEmail?.message}
               {...register('guardianEmail')}
             />
@@ -228,7 +229,7 @@ export function SignupPage() {
               label="Parent or guardian phone (optional)"
               type="tel"
               placeholder="e.g. 024 000 0000"
-              className="rounded-full border-white/95 bg-white/80 pr-4 dark:border-white/10 dark:bg-surface2/60"
+              className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4"
               error={errors.guardianPhone?.message}
               {...register('guardianPhone')}
             />
@@ -240,7 +241,7 @@ export function SignupPage() {
           autoComplete="name"
           placeholder="Awal Sarpong"
           leftIcon={<User className="h-4 w-4" />}
-          className="rounded-full border-white/95 bg-white/80 pr-4 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-surface2/60"
+          className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4 shadow-sm"
           error={errors.name?.message}
           {...register('name')}
         />
@@ -251,7 +252,7 @@ export function SignupPage() {
           autoComplete="email"
           placeholder="you@university.edu"
           leftIcon={<Mail className="h-4 w-4" />}
-          className="rounded-full border-white/95 bg-white/80 pr-4 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-surface2/60"
+          className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4 shadow-sm"
           error={errors.email?.message}
           {...register('email')}
         />
@@ -262,7 +263,7 @@ export function SignupPage() {
             autoComplete="new-password"
             placeholder="Create a strong password"
             leftIcon={<Lock className="h-4 w-4" />}
-            className="rounded-full border-white/95 bg-white/80 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-surface2/60"
+            className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] shadow-sm"
             error={errors.password?.message}
             {...register('password')}
           />
@@ -292,7 +293,7 @@ export function SignupPage() {
               'flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 transition-colors',
               errors.acceptTerms
                 ? 'border-danger/60 bg-danger/5'
-                : 'border-white/80 bg-white/65 dark:border-white/10 dark:bg-surface2/50',
+                : 'border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))]',
             )}
           >
             <input
@@ -354,7 +355,7 @@ export function SignupPage() {
             type="submit"
             size="lg"
             loading={isSubmitting}
-            className="h-11 w-full rounded-full bg-gradient-to-r from-primary-600 via-primary-600 to-primary-500 text-sm font-medium shadow-[0_10px_24px_rgba(37,99,235,0.32)] hover:brightness-105"
+            className="h-11 w-full rounded-full bg-brand-gradient text-sm font-medium shadow-[var(--glow-primary)] hover:brightness-105"
           >
             Create account
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

@@ -83,10 +83,10 @@ export function ProfileDetailsForm() {
 
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-50">
+      <h2 className="text-lg font-semibold text-fg dark:text-fg">
         Academic &amp; personal details
       </h2>
-      <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+      <p className="mt-1 text-sm text-muted dark:text-muted">
         This helps personalize your study workspace and AI tutor context.
       </p>
 
@@ -94,7 +94,7 @@ export function ProfileDetailsForm() {
         {serverError ? (
           <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+            className="rounded-lg border border-dangerScale-200 bg-dangerScale-50 px-3 py-2 text-sm text-dangerScale-700 dark:border-dangerScale-900/50 dark:bg-dangerScale-900/40 dark:text-dangerScale-300"
           >
             {serverError}
           </div>
@@ -141,9 +141,7 @@ export function ProfileDetailsForm() {
             error={errors.bio?.message}
             {...register('bio')}
           />
-          <p className="mt-1 text-right text-xs text-neutral-500 dark:text-neutral-400">
-            {bioLength}/500
-          </p>
+          <p className="mt-1 text-right text-xs text-muted dark:text-muted">{bioLength}/500</p>
         </div>
 
         <div className="flex justify-end">

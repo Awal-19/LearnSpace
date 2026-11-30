@@ -3,7 +3,7 @@ import { MailCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { Button, Card, Input } from '../../design';
+import { BrandLogo, Button, Card, Input } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import { forgotPasswordSchema, type ForgotPasswordValues } from './schemas';
 
@@ -61,6 +61,7 @@ export function ForgotPasswordPage() {
   return (
     <div className="space-y-6">
       <div>
+        <BrandLogo variant="mark" size="md" className="mb-3" decorative />
         <h1 className="text-2xl sm:text-3xl">Reset your password</h1>
         <p className="mt-1 text-sm text-muted">
           Enter your email and we&apos;ll send you a reset link.

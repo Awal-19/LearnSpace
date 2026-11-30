@@ -417,7 +417,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
             </span>
             {dueSummary.streakDays > 0 ? (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
-                <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                <Flame className="h-3.5 w-3.5 text-highlightYellowHover" aria-hidden="true" />
                 {dueSummary.streakDays}d review streak
               </span>
             ) : null}
@@ -487,7 +487,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                       const picked = (notesQuery.data?.items ?? []).find((n) => n.id === nextId);
                       if (picked?.courseId) setGenCourseId(picked.courseId);
                     }}
-                    className="h-9 w-full rounded-lg border border-line bg-bg px-2.5 text-sm text-fg"
+                    className="h-9 w-full rounded-lg border border-line bg-app px-2.5 text-sm text-fg"
                   >
                     <option value="">Choose a note...</option>
                     {(notesQuery.data?.items ?? []).map((n) => (
@@ -511,7 +511,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                       const picked = readyDocuments.find((d) => d.id === nextId);
                       if (picked?.courseId) setGenCourseId(picked.courseId);
                     }}
-                    className="h-9 w-full rounded-lg border border-line bg-bg px-2.5 text-sm text-fg"
+                    className="h-9 w-full rounded-lg border border-line bg-app px-2.5 text-sm text-fg"
                   >
                     <option value="">Choose a document...</option>
                     {readyDocuments.map((d) => (
@@ -566,7 +566,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                   onChange={(e) => setManualTitle(e.target.value)}
                   placeholder="New manual deck..."
                   aria-label="New manual deck title"
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm focus:outline-none"
+                  className="min-w-0 flex-1 rounded-lg border border-line bg-app px-2.5 py-1.5 text-sm focus:outline-none"
                 />
                 <Button type="submit" size="sm" variant="secondary" aria-label="Create deck">
                   <Plus className="h-4 w-4" />
@@ -753,7 +753,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                   <div className="rounded-xl border border-line bg-surface2/45 px-3 py-2">
                     <p className="text-[11px] text-muted">Streak</p>
                     <p className="inline-flex items-center gap-1 text-base font-bold text-fg tabular-nums">
-                      <Flame className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                      <Flame className="h-4 w-4 text-highlightYellowHover" aria-hidden="true" />
                       {deckQuery.data.streakDays}d
                     </p>
                   </div>
@@ -764,7 +764,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                     type="button"
                     onClick={() => setFlipped((f) => !f)}
                     aria-label="Flip flashcard"
-                    className="flex min-h-48 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-bg p-6 text-center shadow-sm transition-colors hover:border-primary-400"
+                    className="flex min-h-48 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-app p-6 text-center shadow-sm transition-colors hover:border-primary-400"
                   >
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <span className="text-xs font-semibold uppercase tracking-wide text-primary-600">

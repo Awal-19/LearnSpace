@@ -14,7 +14,7 @@ export function GlassCard({ className, ...rest }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       className={cn(
-        'min-w-0 rounded-2xl border border-line/70 bg-[rgb(var(--glass-bg))] p-5 shadow-md backdrop-blur-xl transition-all duration-base ease-soft dark:border-white/[0.08] sm:p-6',
+        'min-w-0 rounded-2xl border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] p-5 shadow-md backdrop-blur-[var(--backdrop-blur)] transition-all duration-base ease-soft sm:p-6',
         className,
       )}
       {...rest}
@@ -27,7 +27,7 @@ export function GlassPanel({ className, ...rest }: HTMLAttributes<HTMLDivElement
   return (
     <div
       className={cn(
-        'min-w-0 rounded-xl border border-line/70 bg-surface2/55 p-3.5 backdrop-blur-md dark:border-white/[0.07] dark:bg-white/[0.04]',
+        'min-w-0 rounded-xl border border-line/80 bg-surface2/60 p-3.5 backdrop-blur-[var(--backdrop-blur)]',
         className,
       )}
       {...rest}

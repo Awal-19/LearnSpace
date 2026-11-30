@@ -196,7 +196,7 @@ export function createShsService(deps: {
           : [];
 
       const createdOrExisting = [];
-      const colors = ['#2563EB', '#10B981', '#F59E0B', '#6366F1', '#0EA5E9', '#EC4899', '#14B8A6'];
+      const colors = ['#1769E8', '#60A5FA', '#071F55', '#FFC107', '#F59E0B', '#E52525', '#1254C2'];
       let colorIdx = 0;
 
       for (const subj of presetSubjects) {

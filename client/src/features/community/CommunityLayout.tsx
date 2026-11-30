@@ -222,7 +222,7 @@ export function CommunityLayout({
               <GlassCard className="space-y-3 p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Flame className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                    <Flame className="h-4 w-4 text-highlightYellowHover" aria-hidden="true" />
                     <h2 className="font-display text-sm font-semibold text-fg">
                       Trending Discussions
                     </h2>
@@ -307,7 +307,7 @@ export function CommunityLayout({
               <GlassCard className="space-y-3 p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                    <BookOpen className="h-4 w-4 text-successScale-500" aria-hidden="true" />
                     <h2 className="font-display text-sm font-semibold text-fg">
                       Popular {exp.labels.coursePlural}
                     </h2>

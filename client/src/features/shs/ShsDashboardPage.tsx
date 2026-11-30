@@ -19,6 +19,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
 import { Badge, Button, Card, ErrorState, Input, Skeleton, useToast } from '../../design';
+import { RYBW_SUBJECT_SWATCHES } from '../../design/palette';
 import { ApiError, request } from '../../lib/apiClient';
 import { buildDashboardGreeting } from '../dashboard/greeting';
 
@@ -89,7 +90,7 @@ const DEMO_SHS_DASHBOARD: ShsDashboardData = {
     {
       id: 'demo-1',
       name: 'Core Mathematics',
-      color: '#2563EB',
+      color: RYBW_SUBJECT_SWATCHES[0],
       progressPct: 45,
       notesCount: 3,
       topicsCount: 8,
@@ -97,7 +98,7 @@ const DEMO_SHS_DASHBOARD: ShsDashboardData = {
     {
       id: 'demo-2',
       name: 'Integrated Science',
-      color: '#10B981',
+      color: RYBW_SUBJECT_SWATCHES[3],
       progressPct: 30,
       notesCount: 2,
       topicsCount: 8,
@@ -105,7 +106,7 @@ const DEMO_SHS_DASHBOARD: ShsDashboardData = {
     {
       id: 'demo-3',
       name: 'English Language',
-      color: '#F59E0B',
+      color: RYBW_SUBJECT_SWATCHES[5],
       progressPct: 60,
       notesCount: 4,
       topicsCount: 6,
@@ -276,7 +277,7 @@ export function ShsDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {isAdminPreview ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/70 bg-amber-50/70 px-4 py-2.5 text-xs text-fg dark:border-amber-500/30 dark:bg-amber-500/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-yellow-300/70 bg-yellow-50/70 px-4 py-2.5 text-xs text-fg dark:border-yellow-500/30 dark:bg-yellow-500/10">
           <span>
             <strong>Admin Preview (Read-Only):</strong> Viewing the SHS student Home experience with
             sample data.
@@ -287,13 +288,13 @@ export function ShsDashboardPage() {
         </div>
       ) : null}
       {/* 1. SHS Greeting & Encouraging Hero */}
-      <Card className="relative overflow-hidden border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-emerald-50/70 p-5 dark:border-primary-500/20 dark:from-primary-600/15 dark:via-surface dark:to-emerald-500/10 sm:p-6">
+      <Card className="app-hero-warm relative overflow-hidden rounded-[24px] p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="primary">{d.schoolYear}</Badge>
               {d.programme ? <Badge tone="neutral">{d.programme}</Badge> : null}
-              <Badge tone="success" className="inline-flex items-center gap-1">
+              <Badge tone="yellow" className="bg-sunrise-gradient inline-flex items-center gap-1">
                 <Flame className="h-3 w-3" aria-hidden="true" />
                 {d.streakDays}d streak
               </Badge>
@@ -324,7 +325,7 @@ export function ShsDashboardPage() {
 
       {/* First-Time Getting Started Checklist */}
       {showChecklist ? (
-        <Card className="space-y-3 border-emerald-200/80 bg-emerald-50/40 p-5 dark:border-emerald-500/20 dark:bg-emerald-500/5">
+        <Card className="space-y-3 border-successScale-100/80 bg-successScale-50/40 p-5 dark:border-successScale-500/20 dark:bg-successScale-500/5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-fg">
               Getting Started ({checklistDoneCount}/4)
@@ -344,7 +345,7 @@ export function ShsDashboardPage() {
                 className="flex items-center gap-2.5 rounded-xl border border-line bg-surface/80 px-3 py-2.5 text-xs font-medium text-fg transition hover:border-primary-300"
               >
                 <CheckCircle2
-                  className={`h-4 w-4 shrink-0 ${step.done ? 'text-emerald-500' : 'text-muted'}`}
+                  className={`h-4 w-4 shrink-0 ${step.done ? 'text-successScale-500' : 'text-muted'}`}
                 />
                 <span className={step.done ? 'line-through text-muted' : ''}>{step.label}</span>
               </Link>
@@ -357,14 +358,24 @@ export function ShsDashboardPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: 'Ask AWAL', icon: MessageSquare, to: '/chat', tone: 'text-primary-600' },
-          { label: 'Scan a question', icon: Camera, to: '/chat?camera=1', tone: 'text-sky-600' },
+          {
+            label: 'Scan a question',
+            icon: Camera,
+            to: '/chat?camera=1',
+            tone: 'text-primary-600',
+          },
           {
             label: 'Start mock exam',
             icon: ClipboardCheck,
             to: '/exams',
-            tone: 'text-emerald-600',
+            tone: 'text-success',
           },
-          { label: 'Make flashcards', icon: Layers, to: '/study', tone: 'text-amber-600' },
+          {
+            label: 'Make flashcards',
+            icon: Layers,
+            to: '/study',
+            tone: 'text-highlightYellowText',
+          },
         ].map((action) => {
           const Icon = action.icon;
           return (
@@ -387,7 +398,7 @@ export function ShsDashboardPage() {
         <Card className="flex flex-col justify-between space-y-4 p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-fg">WASSCE Countdown</h2>
-            <Badge tone="primary">Target</Badge>
+            <Badge tone="coral">Target</Badge>
           </div>
           {d.wassceTarget ? (
             <div className="flex items-center gap-4">
@@ -412,7 +423,7 @@ export function ShsDashboardPage() {
                   strokeDasharray="251.2"
                   strokeDashoffset={ringOffset}
                   transform="rotate(-90 50 50)"
-                  className="text-primary-600 dark:text-primary-400"
+                  className="text-accentRed"
                 />
                 <text x="50" y="54" textAnchor="middle" className="fill-fg text-lg font-bold">
                   {daysLeft}d
@@ -540,13 +551,13 @@ export function ShsDashboardPage() {
           )}
         </Card>
 
-        <Card className="space-y-3 p-5">
+        <Card className="space-y-3 border-yellow-300/60 bg-yellow-50/40 p-5 dark:border-yellow-400/20 dark:bg-yellow-400/5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-500" aria-hidden="true" />
+              <Sparkles className="h-4 w-4 text-highlightYellowHover" aria-hidden="true" />
               <h2 className="font-display text-base font-semibold text-fg">Daily Challenge</h2>
             </div>
-            <Badge tone="warning">{d.dailyChallenge.subject}</Badge>
+            <Badge tone="yellow">{d.dailyChallenge.subject}</Badge>
           </div>
           <p className="text-sm font-medium text-fg">{d.dailyChallenge.prompt}</p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -561,7 +572,7 @@ export function ShsDashboardPage() {
                   onClick={() => void handleAnswerChallenge(idx)}
                   className={`rounded-xl border px-3 py-2 text-left text-xs transition ${
                     isRight
-                      ? 'border-emerald-500 bg-emerald-500/15 text-fg'
+                      ? 'border-successScale-500 bg-successScale-500/15 text-fg'
                       : picked
                         ? 'border-danger bg-danger/10 text-fg'
                         : 'border-line bg-surface2/40 text-fg hover:border-primary-300'
@@ -578,7 +589,7 @@ export function ShsDashboardPage() {
               {challengeResult.explanation}
             </p>
           ) : d.dailyChallenge.answeredToday ? (
-            <p className="text-xs text-emerald-600 dark:text-emerald-400">
+            <p className="text-xs text-success dark:text-success">
               You completed today&apos;s challenge! Streak: {d.dailyChallenge.streak}.
             </p>
           ) : null}
@@ -667,7 +678,7 @@ export function ShsDashboardPage() {
         <Card className="space-y-3 p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Award className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+              <Award className="h-4 w-4 text-successScale-500" aria-hidden="true" />
               <h2 className="font-display text-base font-semibold text-fg">Focus &amp; Badges</h2>
             </div>
             <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
@@ -684,7 +695,7 @@ export function ShsDashboardPage() {
           </div>
           <div className="rounded-xl border border-primary-200/70 bg-primary-50/40 p-3 text-xs dark:border-primary-500/20 dark:bg-primary-500/10">
             <p className="flex items-center gap-1.5 font-semibold text-fg">
-              <Lightbulb className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              <Lightbulb className="h-3.5 w-3.5 text-highlightYellowHover" aria-hidden="true" />
               Tip of the Day
             </p>
             <p className="mt-1 text-muted">{d.tipOfTheDay}</p>

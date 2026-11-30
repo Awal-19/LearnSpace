@@ -167,7 +167,7 @@ describe('CoursesPage', () => {
     await user.type(screen.getByLabelText('Course name'), 'Operating Systems');
     await user.type(screen.getByLabelText('Course code'), 'CSCD 301');
     await user.type(screen.getByLabelText('Credit hours'), '3');
-    await user.click(screen.getByRole('button', { name: 'Select Emerald' }));
+    await user.click(screen.getByRole('button', { name: 'Select Brand Yellow' }));
     await user.click(screen.getByRole('button', { name: 'Create course' }));
 
     await waitFor(() => {
@@ -177,7 +177,7 @@ describe('CoursesPage', () => {
       name: 'Operating Systems',
       code: 'CSCD 301',
       creditHours: 3,
-      color: '#10B981',
+      color: '#FFC107',
     });
     expect(await screen.findByText('Operating Systems')).toBeInTheDocument();
 

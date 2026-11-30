@@ -14,14 +14,20 @@ export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   );
 }
 
-type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
+type BadgeTone =
+  'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'yellow' | 'coral' | 'gold';
 
 const tones: Record<BadgeTone, string> = {
   neutral: 'bg-surface2 text-fg',
-  primary: 'bg-primary-100 text-primary-700 dark:text-primary-300',
-  success: 'bg-success/15 text-success',
-  warning: 'bg-warning/15 text-warning',
-  danger: 'bg-danger/15 text-danger',
+  primary: 'bg-primary-100 text-primary-700 dark:bg-primary-800/40 dark:text-primary-300',
+  success:
+    'bg-successScale-100 text-successScale-700 dark:bg-successScale-900/40 dark:text-success',
+  warning:
+    'bg-yellow-100 text-highlightYellowText dark:bg-yellow-400/15 dark:text-highlightYellowText',
+  danger: 'bg-dangerScale-100 text-danger dark:bg-dangerScale-900/40 dark:text-danger',
+  yellow: 'bg-highlightYellow text-onYellow font-semibold',
+  coral: 'bg-coral-100 text-accentRed dark:bg-coral-900/40 dark:text-accentRed',
+  gold: 'border border-yellow-500/60 bg-highlightYellow text-onYellow font-semibold',
 };
 
 export function Badge({

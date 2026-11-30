@@ -214,7 +214,7 @@ export function AdminShsPage() {
 
       <GlassCard className="space-y-3 p-5">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-amber-500" aria-hidden="true" />
+          <ShieldAlert className="h-4 w-4 text-highlightYellowHover" aria-hidden="true" />
           <h2 className="font-display text-base font-semibold text-fg">
             Priority SHS Moderation Flags ({flags.length})
           </h2>
@@ -475,7 +475,7 @@ export function AdminShsPage() {
         ) : null}
 
         {(lessonsQuery.data?.reports ?? []).length > 0 ? (
-          <div className="space-y-2 rounded-xl border border-amber-300/60 bg-amber-50/40 p-3 dark:border-amber-500/25 dark:bg-amber-500/10">
+          <div className="space-y-2 rounded-xl border border-yellow-300/60 bg-yellow-50/40 p-3 dark:border-yellow-500/25 dark:bg-yellow-500/10">
             <p className="text-xs font-semibold text-fg">
               Reported Lesson Mistakes ({lessonsQuery.data!.reports.length})
             </p>

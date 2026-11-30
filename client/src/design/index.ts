@@ -1,4 +1,10 @@
 export { cn } from './cn';
+export {
+  BrandLogo,
+  type BrandLogoProps,
+  type BrandLogoSize,
+  type BrandLogoVariant,
+} from './BrandLogo';
 export { Button, type ButtonProps } from './Button';
 export { Input, Textarea } from './Input';
 export { PasswordInput } from './PasswordInput';

@@ -171,7 +171,7 @@ export function FeedPostCard({
           aria-label={post.isBookmarked ? 'Remove bookmark' : 'Save discussion'}
           className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-medium transition-colors ${
             post.isBookmarked
-              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+              ? 'bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText'
               : 'text-muted hover:bg-surface2 hover:text-fg'
           }`}
         >

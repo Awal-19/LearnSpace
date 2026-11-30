@@ -30,8 +30,8 @@ import {
   Skeleton,
   useToast,
 } from '../../design';
-import { request } from '../../lib/apiClient';
-import { ApiError } from '../../lib/apiClient';
+import { request, ApiError } from '../../lib/apiClient';
+import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 import { EXAM_TYPE_LABELS, formatExamCountdown, type ExamType } from '../exams/examsApi';
 import { CourseFormModal } from './CourseFormModal';
 import { CourseRecommendedPanel } from './CourseRecommendedPanel';
@@ -201,7 +201,7 @@ export function CourseDetailPage() {
     { id: 'exams', label: exp.labels.examPrep, count: upcomingExams.length },
   ];
 
-  const accent = course.color ?? '#2563EB';
+  const accent = course.color ?? DEFAULT_SUBJECT_COLOR;
   const totalMaterials = notes.length + documents.length + decks.length + quizzes.length;
 
   return (
@@ -292,7 +292,7 @@ export function CourseDetailPage() {
         </Card>
 
         <Card className="flex items-center gap-3.5 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-successScale-50 text-success dark:bg-successScale-500/15 dark:text-success">
             <GraduationCap className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
@@ -306,7 +306,7 @@ export function CourseDetailPage() {
         </Card>
 
         <Card className="flex items-center gap-3.5 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
@@ -318,7 +318,7 @@ export function CourseDetailPage() {
         </Card>
 
         <Card className="flex items-center gap-3.5 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-yellow-50 text-highlightYellowText dark:bg-yellow-500/15 dark:text-highlightYellowText">
             <Layers className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
@@ -446,7 +446,7 @@ export function CourseDetailPage() {
                                 </Badge>
                                 <span className="text-muted">{topic.estimatedMinutes} min</span>
                                 {topic.lessonReady ? (
-                                  <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
+                                  <span className="inline-flex items-center gap-0.5 text-success dark:text-success">
                                     <Sparkles className="h-3 w-3" aria-hidden="true" /> Ready
                                   </span>
                                 ) : null}

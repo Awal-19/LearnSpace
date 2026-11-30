@@ -348,7 +348,7 @@ export function WasscePrepPanel({ courses }: { courses: CourseSummary[] }) {
                           key={oIdx}
                           className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
                             isCorrect
-                              ? 'border-emerald-500 bg-emerald-500/10 text-fg'
+                              ? 'border-successScale-500 bg-successScale-500/10 text-fg'
                               : isWrongChosen
                                 ? 'border-danger bg-danger/10 text-fg'
                                 : chosen
@@ -409,7 +409,7 @@ export function WasscePrepPanel({ courses }: { courses: CourseSummary[] }) {
               Submit &amp; Grade Mock
             </Button>
           ) : graded.weakTopics.length > 0 ? (
-            <div className="rounded-xl border border-amber-300/60 bg-amber-50/50 p-4 dark:border-amber-500/25 dark:bg-amber-500/10 space-y-2">
+            <div className="rounded-xl border border-yellow-300/60 bg-yellow-50/50 p-4 dark:border-yellow-500/25 dark:bg-yellow-500/10 space-y-2">
               <p className="text-xs font-semibold text-fg">Topics to revise:</p>
               <div className="flex flex-wrap gap-2">
                 {graded.weakTopics.map((topic) => {

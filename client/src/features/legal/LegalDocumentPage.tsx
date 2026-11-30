@@ -56,7 +56,7 @@ export function LegalDocumentPage({ kind }: LegalDocumentPageProps) {
 
       <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-10">
         {/* Document Hero Card */}
-        <div className="rounded-3xl border border-primary-100 bg-gradient-to-br from-white via-primary-50/70 to-blue-50/80 p-6 shadow-card sm:p-8 dark:border-line dark:from-surface dark:via-surface dark:to-primary-950/30">
+        <div className="rounded-3xl border border-primary-100 bg-gradient-to-br from-white via-primary-50/70 to-primary-50/80 p-6 shadow-card sm:p-8 dark:border-line dark:from-surface dark:via-surface dark:to-primary-950/30">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700 dark:border-primary-800 dark:bg-primary-500/15 dark:text-primary-300">
               {doc.kind === 'terms' ? (

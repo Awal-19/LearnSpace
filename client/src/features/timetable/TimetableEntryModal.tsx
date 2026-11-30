@@ -203,7 +203,7 @@ export function TimetableEntryModal({
         ) : null}
 
         {courseOptions.length === 0 ? (
-          <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3.5 text-xs text-fg dark:border-amber-500/30 dark:bg-amber-950/30">
+          <div className="rounded-xl border border-yellow-300/70 bg-yellow-50/70 p-3.5 text-xs text-fg dark:border-yellow-500/30 dark:bg-yellow-900/30">
             <p className="font-medium">No active {exp.labels.coursePluralLower} found.</p>
             <p className="mt-1 text-muted">
               Create a {exp.labels.courseLower} first so your class inherits its color badge.{' '}

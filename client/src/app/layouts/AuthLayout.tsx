@@ -1,33 +1,34 @@
-import { BookOpen, GraduationCap, Sparkles, TrendingUp } from 'lucide-react';
+import { BookOpen, Sparkles, TrendingUp } from 'lucide-react';
 import { Link, Outlet } from 'react-router-dom';
+import { BrandLogo } from '../../design';
 import { ThemeToggle } from '../ThemeToggle';
 
 const highlights = [
   {
     icon: BookOpen,
     title: 'Interactive Learning',
-    iconBg: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+    iconBg: 'bg-primary-100 text-primary-700 dark:bg-primary-800/40 dark:text-primary-300',
   },
   {
     icon: Sparkles,
     title: 'AI-Powered Assistance',
-    iconBg: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400',
+    iconBg: 'bg-yellow-400 text-onYellow',
   },
   {
     icon: TrendingUp,
     title: 'Track Your Progress',
-    iconBg: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+    iconBg: 'bg-coral-100 text-accentRed dark:bg-coral-900/40 dark:text-accentRed',
   },
 ];
 
-/** Unified light-blue & white frosted glass layout for public auth pages. */
+/** Unified RYBW blended frosted glass layout for public auth pages. */
 export function AuthLayout() {
   return (
     <div className="auth-canvas relative flex min-h-screen flex-col overflow-hidden text-fg">
       {/* Subtle abstract Liquid Glass curved waves & translucent arcs behind right card */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <svg
-          className="h-full w-full opacity-90 dark:opacity-30"
+          className="h-full w-full opacity-90 dark:opacity-25"
           viewBox="0 0 1440 900"
           fill="none"
           preserveAspectRatio="xMidYMid slice"
@@ -41,9 +42,9 @@ export function AuthLayout() {
               y2="900"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
-              <stop offset="50%" stopColor="#DBEAFE" stopOpacity="0.65" />
-              <stop offset="100%" stopColor="#93C5FD" stopOpacity="0.35" />
+              <stop offset="0%" stopColor="rgb(var(--color-surface))" stopOpacity="0.85" />
+              <stop offset="50%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.6" />
+              <stop offset="100%" stopColor="rgb(var(--color-primary-300))" stopOpacity="0.32" />
             </linearGradient>
             <linearGradient
               id="lsGlassRibbonB"
@@ -53,9 +54,9 @@ export function AuthLayout() {
               y2="120"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor="#BFDBFE" stopOpacity="0.6" />
-              <stop offset="55%" stopColor="#EFF6FF" stopOpacity="0.7" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.4" />
+              <stop offset="0%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.55" />
+              <stop offset="55%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="rgb(var(--color-coral-100))" stopOpacity="0.35" />
             </linearGradient>
           </defs>
 
@@ -65,7 +66,7 @@ export function AuthLayout() {
           />
           <path
             d="M 1010 -60 C 815 240, 825 630, 1210 960"
-            stroke="#FFFFFF"
+            stroke="rgb(var(--color-surface))"
             strokeOpacity="0.85"
             strokeWidth="2"
           />
@@ -75,7 +76,7 @@ export function AuthLayout() {
           />
           <path
             d="M 520 940 C 745 660, 1085 535, 1490 630"
-            stroke="#FFFFFF"
+            stroke="rgb(var(--color-surface))"
             strokeOpacity="0.8"
             strokeWidth="2"
           />
@@ -84,9 +85,9 @@ export function AuthLayout() {
             cy="350"
             rx="340"
             ry="340"
-            fill="#FFFFFF"
+            fill="rgb(var(--color-surface))"
             fillOpacity="0.28"
-            stroke="#FFFFFF"
+            stroke="rgb(var(--color-surface))"
             strokeOpacity="0.7"
             strokeWidth="1.5"
           />
@@ -97,15 +98,10 @@ export function AuthLayout() {
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 pt-6 sm:px-10 sm:pt-7">
         <Link
           to="/login"
-          className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight transition-opacity hover:opacity-85"
+          aria-label="LearnSpace Home"
+          className="inline-flex items-center transition-opacity hover:opacity-90"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_8px_18px_rgba(37,99,235,0.28)]">
-            <GraduationCap className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span>
-            <span className="text-fg">Learn</span>
-            <span className="text-primary-600 dark:text-primary-400">Space</span>
-          </span>
+          <BrandLogo variant="full" size="md" />
         </Link>
 
         <ThemeToggle />
@@ -165,8 +161,11 @@ export function AuthLayout() {
         </div>
 
         {/* Bottom Caption */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 text-xs font-medium text-muted lg:mt-10">
-          <p>Built for ambitious students.</p>
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 text-xs font-medium text-muted lg:mt-10">
+          <div className="inline-flex items-center gap-2">
+            <BrandLogo variant="mark" size="xs" decorative />
+            <p>LearnSpace · Built for ambitious students.</p>
+          </div>
           <nav aria-label="Legal documents" className="flex items-center gap-4">
             <Link
               to="/terms-and-conditions"
@@ -181,7 +180,7 @@ export function AuthLayout() {
               Privacy Policy
             </Link>
           </nav>
-        </div>
+        </footer>
       </div>
     </div>
   );

@@ -20,6 +20,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '../../design';
+import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 import { ApiError } from '../../lib/apiClient';
 import { CourseFormModal } from './CourseFormModal';
 import { DeleteCourseModal } from './DeleteCourseModal';
@@ -155,7 +156,7 @@ export function CoursesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-sky-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-sky-500/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
             <BookMarked className="h-5 w-5" aria-hidden="true" />
@@ -306,7 +307,7 @@ export function CoursesPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredCourses.map((course) => {
-            const accent = course.color ?? '#2563EB';
+            const accent = course.color ?? DEFAULT_SUBJECT_COLOR;
             return (
               <Card
                 key={course.id}
@@ -408,19 +409,19 @@ export function CoursesPage() {
                       {course.noteCount} notes
                     </span>
                     <span className="inline-flex items-center gap-1" title="Documents">
-                      <FileText className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                      <FileText className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                       {course.documentCount} docs
                     </span>
                     <span className="inline-flex items-center gap-1" title="Tasks">
-                      <CalendarCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <CalendarCheck className="h-3.5 w-3.5 text-success dark:text-success" />
                       {course.taskCount} tasks
                     </span>
                     <span className="inline-flex items-center gap-1" title="Flashcard decks">
-                      <Layers className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <Layers className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                       {course.deckCount} decks
                     </span>
                     <span className="inline-flex items-center gap-1" title="Quizzes">
-                      <GraduationCap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                      <GraduationCap className="h-3.5 w-3.5 text-highlightYellowText dark:text-highlightYellowText" />
                       {course.quizCount} quizzes
                     </span>
                     <span className="inline-flex items-center gap-1" title="Focus time">

@@ -22,6 +22,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -38,6 +39,7 @@ import {
   StatCard,
   VerifiedBadge,
 } from '../../design';
+import { CHART_SERIES } from '../../design/palette';
 import { fetchAdminOverview, type AdminRange } from './adminApi';
 
 export function AdminOverviewPage() {
@@ -99,28 +101,28 @@ export function AdminOverviewPage() {
       value: `${stats.dau} / ${stats.wau} / ${stats.mau}`,
       sub: 'DAU / WAU / MAU',
       icon: Activity,
-      accent: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+      accent: 'bg-successScale-500/15 text-success dark:text-success',
     },
     {
       label: 'Verified / Unverified',
       value: `${stats.verifiedUsers} / ${stats.unverifiedUsers}`,
       sub: 'Email verification status',
       icon: CheckCircle2,
-      accent: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+      accent: 'bg-primary-500/15 text-primary-600 dark:text-primary-400',
     },
     {
       label: 'AI messages',
       value: stats.totalAiMessages,
       sub: 'Total chat messages',
       icon: MessageSquare,
-      accent: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+      accent: 'bg-primary-500/15 text-primary-600 dark:text-primary-400',
     },
     {
       label: 'Uploads',
       value: stats.totalUploads,
       sub: 'Chat files & documents',
       icon: UploadCloud,
-      accent: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+      accent: 'bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText',
     },
     {
       label: 'Documents processed',
@@ -134,14 +136,14 @@ export function AdminOverviewPage() {
       value: stats.totalNotes,
       sub: 'Total student notes',
       icon: BookOpen,
-      accent: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+      accent: 'bg-successScale-500/15 text-success dark:text-success',
     },
     {
       label: 'Quizzes taken',
       value: stats.totalQuizzesTaken,
       sub: 'Completed quiz attempts',
       icon: GraduationCap,
-      accent: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+      accent: 'bg-coral-100 text-accentRed dark:bg-coral-900/40 dark:text-accentRed',
     },
   ];
 
@@ -154,7 +156,7 @@ export function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <GlassCard className="relative overflow-hidden border-primary-200/80 bg-gradient-to-br from-primary-50/90 via-surface/85 to-sky-50/75 dark:border-primary-500/20 dark:from-primary-600/15 dark:via-surface/80 dark:to-sky-500/10">
+      <GlassCard className="relative overflow-hidden border-primary-200/80 bg-gradient-to-br from-primary-50/90 via-surface/85 to-primary-50/75 dark:border-primary-500/20 dark:from-primary-600/15 dark:via-surface/80 dark:to-primary-500/10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-primary-500/25 bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:text-primary-300">
@@ -243,22 +245,24 @@ export function AdminOverviewPage() {
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                   <Tooltip contentStyle={chartTooltipStyle} />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Area
                     type="monotone"
                     dataKey="signups"
                     name="Sign-ups"
-                    stroke="#2563eb"
+                    stroke={CHART_SERIES[0]}
                     strokeWidth={2}
-                    fill="#2563eb"
+                    fill={CHART_SERIES[0]}
                     fillOpacity={0.18}
                   />
                   <Area
                     type="monotone"
                     dataKey="dau"
                     name="DAU"
-                    stroke="#10b981"
+                    stroke={CHART_SERIES[1]}
+                    strokeDasharray="5 4"
                     strokeWidth={2}
-                    fill="#10b981"
+                    fill={CHART_SERIES[1]}
                     fillOpacity={0.18}
                   />
                 </AreaChart>
@@ -270,7 +274,7 @@ export function AdminOverviewPage() {
         <ChartCard
           title="AI Messages & Uploads per Day"
           icon={MessageSquare}
-          iconClassName="bg-sky-500/15 text-sky-600 dark:text-sky-400"
+          iconClassName="bg-primary-500/15 text-primary-600 dark:text-primary-400"
         >
           {!hasSeriesData ? (
             <EmptyState
@@ -286,13 +290,19 @@ export function AdminOverviewPage() {
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                   <Tooltip contentStyle={chartTooltipStyle} />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Bar
                     dataKey="aiMessages"
                     name="AI messages"
-                    fill="#2563eb"
+                    fill={CHART_SERIES[0]}
                     radius={[6, 6, 0, 0]}
                   />
-                  <Bar dataKey="uploads" name="Uploads" fill="#60a5fa" radius={[6, 6, 0, 0]} />
+                  <Bar
+                    dataKey="uploads"
+                    name="Uploads"
+                    fill={CHART_SERIES[2]}
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -386,10 +396,7 @@ export function AdminOverviewPage() {
 
         <GlassCard>
           <div className="flex items-center gap-2">
-            <ShieldCheck
-              className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
-              aria-hidden="true"
-            />
+            <ShieldCheck className="h-4 w-4 text-success dark:text-success" aria-hidden="true" />
             <h2 className="font-display text-base font-semibold text-fg">
               System Health &amp; Recent Errors
             </h2>

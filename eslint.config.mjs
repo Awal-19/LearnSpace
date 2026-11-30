@@ -52,6 +52,43 @@ export default tseslint.config(
           message:
             'dangerouslySetInnerHTML is forbidden. Render Markdown through the sanitised component.',
         },
+        {
+          selector:
+            'Literal[value=/\\b(?:indigo|purple|violet|fuchsia|sky|amber|emerald|rose|slate|neutral|zinc|stone|red|blue|green|orange|pink|teal|cyan)-(?:50|100|200|300|400|500|600|700|800|900|950)\\b/]',
+          message:
+            'Use design-token colour utilities (primary-*, yellow-*, coral-*, dangerScale-*, successScale-*, fg, muted, surface, app) instead of raw Tailwind palette classes.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['client/src/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      'client/src/design/palette.ts',
+      'client/src/features/auth/GoogleButton.tsx',
+      'client/src/features/profile/avatarTypes.ts',
+      'client/src/features/profile/AvatarIllustration.tsx',
+      'client/src/features/profile/AvatarCreatorPanel.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message:
+            'dangerouslySetInnerHTML is forbidden. Render Markdown through the sanitised component.',
+        },
+        {
+          selector:
+            'Literal[value=/\\b(?:indigo|purple|violet|fuchsia|sky|amber|emerald|rose|slate|neutral|zinc|stone|red|blue|green|orange|pink|teal|cyan)-(?:50|100|200|300|400|500|600|700|800|900|950)\\b/]',
+          message: 'Use design-token colour utilities instead of raw Tailwind palette classes.',
+        },
+        {
+          selector: 'Literal[value=/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\\b/]',
+          message:
+            'Do not hard-code hex colours in components; reference tokens.css or design/palette.ts.',
+        },
       ],
     },
   },

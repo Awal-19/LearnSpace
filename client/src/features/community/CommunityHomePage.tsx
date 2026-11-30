@@ -308,7 +308,7 @@ export function CommunityHomePage() {
       ) : null}
 
       {home.examNotice.enabled && home.examNotice.message ? (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/50 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
+        <div className="flex items-start gap-2.5 rounded-2xl border border-yellow-400/50 bg-yellow-500/10 px-4 py-3 text-xs text-highlightYellowText dark:text-highlightYellowText">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{home.examNotice.message}</span>
         </div>
@@ -329,14 +329,14 @@ export function CommunityHomePage() {
           <GlassCard className="p-3.5">
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Discussions</span>
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5 text-highlightYellowHover" aria-hidden="true" />
             </div>
             <p className="mt-1 font-display text-xl font-bold text-fg">{dash.stats.totalPosts}</p>
           </GlassCard>
           <GlassCard className="p-3.5">
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Solved Q&amp;As</span>
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-successScale-500" aria-hidden="true" />
             </div>
             <p className="mt-1 font-display text-xl font-bold text-fg">
               {dash.stats.solvedDiscussions}

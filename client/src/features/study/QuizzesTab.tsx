@@ -270,7 +270,7 @@ export function QuizzesTab() {
                     const picked = (notesQuery.data?.items ?? []).find((n) => n.id === nextId);
                     if (picked?.courseId) setGenCourseId(picked.courseId);
                   }}
-                  className="h-9 w-full rounded-lg border border-line bg-bg px-2.5 text-sm text-fg"
+                  className="h-9 w-full rounded-lg border border-line bg-app px-2.5 text-sm text-fg"
                 >
                   <option value="">Choose a note...</option>
                   {(notesQuery.data?.items ?? []).map((n) => (
@@ -455,8 +455,8 @@ export function QuizzesTab() {
                       <div
                         className={`mt-2 flex items-start gap-2 rounded-lg p-2.5 text-xs ${
                           resItem.correct
-                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                            : 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300'
+                            ? 'bg-successScale-50 text-success dark:bg-successScale-900/40 dark:text-success'
+                            : 'bg-dangerScale-50 text-dangerScale-800 dark:bg-dangerScale-900/40 dark:text-dangerScale-300'
                         }`}
                       >
                         {resItem.correct ? (

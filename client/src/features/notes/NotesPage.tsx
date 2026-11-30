@@ -15,6 +15,7 @@ import {
   Textarea,
   useToast,
 } from '../../design';
+import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 import { ApiError, request } from '../../lib/apiClient';
 import { MarkdownContent } from '../chat/MarkdownContent';
 import { CourseBadge } from '../courses/CourseBadge';
@@ -148,7 +149,7 @@ export function NotesPage() {
       creditHours: null,
       semester: null,
       level: null,
-      color: '#2563EB',
+      color: DEFAULT_SUBJECT_COLOR,
       notes: null,
       archivedAt: null,
       createdAt: new Date().toISOString(),
@@ -397,7 +398,7 @@ export function NotesPage() {
                   <span
                     aria-hidden="true"
                     className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: c.color ?? '#2563EB' }}
+                    style={{ backgroundColor: c.color ?? DEFAULT_SUBJECT_COLOR }}
                   />
                   <span className="truncate">{c.code ? `${c.code} · ${c.name}` : c.name}</span>
                 </span>

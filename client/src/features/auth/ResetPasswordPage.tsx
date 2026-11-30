@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, ErrorState, PasswordInput, useToast } from '../../design';
+import { BrandLogo, Button, ErrorState, PasswordInput, useToast } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import { resetPasswordSchema, type ResetPasswordValues } from './schemas';
 
@@ -57,6 +57,7 @@ export function ResetPasswordPage() {
   return (
     <div className="space-y-6">
       <div>
+        <BrandLogo variant="mark" size="md" className="mb-3" decorative />
         <h1 className="text-2xl sm:text-3xl">Choose a new password</h1>
         <p className="mt-1 text-sm text-muted">Your old sessions will be signed out.</p>
       </div>

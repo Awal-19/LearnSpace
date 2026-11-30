@@ -1,4 +1,4 @@
-import { CheckCircle2, MailCheck, RotateCcw } from 'lucide-react';
+import { CheckCircle2, RotateCcw } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth, type AuthUser } from '../../app/AuthContext';
-import { Button, Card, ErrorState, Spinner, useToast } from '../../design';
+import { BrandLogo, Button, Card, ErrorState, Spinner, useToast } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import {
   clearPendingVerifyEmail,
@@ -253,9 +253,7 @@ export function VerifyEmailPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-2 text-center">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10 text-primary-600">
-          <MailCheck className="h-6 w-6" aria-hidden="true" />
-        </span>
+        <BrandLogo variant="mark" size="lg" className="mx-auto mb-1" decorative />
         <h1 className="text-2xl sm:text-3xl">Verify your email</h1>
         <p className="text-sm text-muted">
           We sent a 6-digit code to <strong className="text-fg">{maskEmail(pendingEmail)}</strong>.

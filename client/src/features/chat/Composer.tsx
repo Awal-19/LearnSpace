@@ -97,7 +97,7 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
           <FileText className="h-5 w-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
         )}
         {isBusy ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/55 px-1">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-primary-900/55 px-1">
             <span className="text-[10px] font-semibold text-white tabular-nums">
               {att.status === 'preparing' && att.showPreparing ? '...' : `${att.progress}%`}
             </span>
@@ -432,7 +432,7 @@ export function Composer({
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-white/[0.08]"
                   >
                     <ImageIcon
-                      className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                      className="h-4 w-4 text-success dark:text-success"
                       aria-hidden="true"
                     />
                     Upload image
@@ -443,7 +443,10 @@ export function Composer({
                     onClick={handleTakePhoto}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-white/[0.08]"
                   >
-                    <Camera className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                    <Camera
+                      className="h-4 w-4 text-primary-600 dark:text-primary-400"
+                      aria-hidden="true"
+                    />
                     Take photo
                   </button>
                 </div>

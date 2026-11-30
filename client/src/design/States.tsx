@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { AlertTriangle, Inbox } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { BrandLogo } from './BrandLogo';
 import { Button } from './Button';
 import { cn } from './cn';
 
@@ -8,6 +9,8 @@ interface EmptyStateProps {
   title: string;
   description?: string;
   icon?: LucideIcon;
+  /** Render the official LearnSpace mark instead of an icon circle (used for standalone fallback/welcome states). */
+  brand?: boolean;
   /** The single primary action for this empty state. */
   action?: ReactNode;
   className?: string;
@@ -17,6 +20,7 @@ export function EmptyState({
   title,
   description,
   icon: Icon = Inbox,
+  brand = false,
   action,
   className,
 }: EmptyStateProps) {
@@ -27,9 +31,13 @@ export function EmptyState({
         className,
       )}
     >
-      <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 text-primary-700 dark:text-primary-300">
-        <Icon className="h-6 w-6" aria-hidden="true" />
-      </span>
+      {brand ? (
+        <BrandLogo variant="mark" size="lg" className="mb-4" decorative />
+      ) : (
+        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 text-primary-700 dark:text-primary-300">
+          <Icon className="h-6 w-6" aria-hidden="true" />
+        </span>
+      )}
       <h2 className="text-lg">{title}</h2>
       {description && <p className="mt-1 max-w-md text-sm text-muted">{description}</p>}
       {action && <div className="mt-5">{action}</div>}

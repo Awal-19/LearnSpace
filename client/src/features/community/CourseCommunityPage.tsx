@@ -416,7 +416,7 @@ export function CourseCommunityPage() {
       </Card>
 
       {comm.examNotice.enabled && comm.examNotice.message ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/50 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
+        <div className="flex items-start gap-2.5 rounded-xl border border-yellow-400/50 bg-yellow-500/10 px-4 py-3 text-xs text-highlightYellowText dark:text-highlightYellowText">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{comm.examNotice.message}</span>
         </div>
@@ -838,7 +838,7 @@ export function CourseCommunityPage() {
             </label>
           </div>
           {attachmentIds.length > 0 ? (
-            <p className="text-xs text-emerald-600">{attachmentIds.length} attachment(s) ready</p>
+            <p className="text-xs text-success">{attachmentIds.length} attachment(s) ready</p>
           ) : null}
 
           <div className="rounded-xl border border-primary-300/60 bg-primary-500/5 p-3">
@@ -982,7 +982,7 @@ export function CourseCommunityPage() {
                   key={r.id}
                   className={`space-y-1.5 rounded-xl border p-3 ${
                     r.isAccepted
-                      ? 'border-emerald-400/70 bg-emerald-500/10'
+                      ? 'border-successScale-400/70 bg-successScale-500/10'
                       : 'border-line/70 bg-surface2/30'
                   } ${r.parentReplyId ? 'ml-5' : ''}`}
                 >
@@ -1186,7 +1186,7 @@ export function CourseCommunityPage() {
             value={shareDesc}
             onChange={(e) => setShareDesc(e.target.value)}
           />
-          <label className="flex items-start gap-2 rounded-xl bg-amber-500/10 p-2.5 text-xs text-fg">
+          <label className="flex items-start gap-2 rounded-xl bg-yellow-500/10 p-2.5 text-xs text-fg">
             <input
               type="checkbox"
               checked={shareRightConfirmed}

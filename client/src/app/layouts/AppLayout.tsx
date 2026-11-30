@@ -102,10 +102,13 @@ function AnnouncementsAndMaintenanceBanner() {
           key={item.id}
           role="region"
           aria-label={`Announcement: ${item.title}`}
-          className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-accent/30 bg-accent/10 px-4 py-3 text-sm"
+          className="mb-4 flex items-start justify-between gap-3 rounded-lg border -primary-600/30 -primary-600/10 px-4 py-3 text-sm"
         >
           <div className="flex items-start gap-3">
-            <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <Megaphone
+              className="mt-0.5 h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
+              aria-hidden="true"
+            />
             <div>
               <p className="font-medium text-fg">{item.title}</p>
               <p className="mt-0.5 text-muted">{item.message}</p>
@@ -264,7 +267,7 @@ function FeedbackWidget() {
               id="feedback-category"
               value={category}
               onChange={(e) => setCategory(e.target.value as 'bug' | 'suggestion' | 'abuse')}
-              className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg focus:border-accent focus:outline-none"
+              className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg focus:-primary-600 focus:outline-none"
             >
               <option value="suggestion">Suggestion</option>
               <option value="bug">Bug report</option>
@@ -318,21 +321,22 @@ export function AppLayout({ base = '' }: { base?: string }) {
     <div
       className={
         isChatRoute
-          ? 'relative h-dvh min-h-dvh overflow-hidden bg-app'
-          : 'relative min-h-screen overflow-x-clip bg-app'
+          ? 'rybw-canvas relative h-dvh min-h-dvh overflow-hidden'
+          : 'rybw-canvas relative min-h-screen overflow-x-clip'
       }
     >
-      {/* Subtle top-right frosted blue ribbon ambience matching the calm workspace shell */}
+      {/* Subtle blended RYBW top-right glass ribbon ambience */}
       <svg
         aria-hidden="true"
         viewBox="0 0 720 320"
-        className="pointer-events-none fixed right-0 top-0 z-0 h-[280px] w-[620px] opacity-65 dark:opacity-15"
+        className="pointer-events-none fixed right-0 top-0 z-0 h-[280px] w-[620px] opacity-65 dark:opacity-20"
       >
         <defs>
           <linearGradient id="appShellWave" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#EFF6FF" stopOpacity="0" />
-            <stop offset="55%" stopColor="#DBEAFE" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#93C5FD" stopOpacity="0.28" />
+            <stop offset="0%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0" />
+            <stop offset="50%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.55" />
+            <stop offset="80%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="rgb(var(--color-coral-100))" stopOpacity="0.22" />
           </linearGradient>
         </defs>
         <path

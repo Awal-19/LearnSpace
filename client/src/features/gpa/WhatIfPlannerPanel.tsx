@@ -118,7 +118,7 @@ export function WhatIfPlannerPanel({ scale }: WhatIfPlannerPanelProps) {
                   id={classSelectId}
                   value={targetClassLabel}
                   onChange={(e) => setTargetClassLabel(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-line bg-bg px-3 text-sm text-fg focus:border-primary-500 focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-line bg-app px-3 text-sm text-fg focus:border-primary-500 focus:outline-none"
                 >
                   {scale.degreeClasses.map((c) => (
                     <option key={c.label} value={c.label}>
@@ -183,7 +183,7 @@ export function WhatIfPlannerPanel({ scale }: WhatIfPlannerPanelProps) {
                           ),
                         )
                       }
-                      className="h-9 rounded-lg border border-line bg-bg px-2.5 text-xs text-fg"
+                      className="h-9 rounded-lg border border-line bg-app px-2.5 text-xs text-fg"
                     />
                     <input
                       aria-label={`Remaining credits ${idx + 1}`}
@@ -199,7 +199,7 @@ export function WhatIfPlannerPanel({ scale }: WhatIfPlannerPanelProps) {
                           ),
                         )
                       }
-                      className="h-9 rounded-lg border border-line bg-bg px-2 text-xs text-fg"
+                      className="h-9 rounded-lg border border-line bg-app px-2 text-xs text-fg"
                     />
                     <button
                       type="button"
@@ -251,18 +251,18 @@ export function WhatIfPlannerPanel({ scale }: WhatIfPlannerPanelProps) {
             <div
               className={`flex items-start gap-3 rounded-2xl border p-4 ${
                 result.possible
-                  ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'
-                  : 'border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200'
+                  ? 'border-successScale-100 bg-successScale-50/70 text-success dark:border-successScale-500/30 dark:bg-successScale-500/10 dark:text-success'
+                  : 'border-dangerScale-200 bg-dangerScale-50/70 text-dangerScale-900 dark:border-dangerScale-500/30 dark:bg-dangerScale-500/10 dark:text-dangerScale-200'
               }`}
             >
               {result.possible ? (
                 <CheckCircle2
-                  className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                  className="mt-0.5 h-5 w-5 shrink-0 text-success dark:text-success"
                   aria-hidden="true"
                 />
               ) : (
                 <AlertTriangle
-                  className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400"
+                  className="mt-0.5 h-5 w-5 shrink-0 text-dangerScale-600 dark:text-dangerScale-400"
                   aria-hidden="true"
                 />
               )}

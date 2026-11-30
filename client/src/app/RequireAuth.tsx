@@ -1,19 +1,21 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Skeleton } from '../design';
+import { BrandLogo, Spinner } from '../design';
 import { setPendingVerifyEmail } from '../features/auth/pendingVerify';
 import { useAuth } from './AuthContext';
 
 function FullPageLoading() {
   return (
     <div
-      className="flex min-h-screen items-center justify-center p-6"
+      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-app rybw-canvas p-6"
       role="status"
       aria-label="Loading"
     >
-      <div className="w-full max-w-sm space-y-3">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-5/6" />
+      <div className="relative flex items-center justify-center">
+        <BrandLogo variant="mark" size="xl" decorative className="motion-safe:animate-pulse" />
+      </div>
+      <div className="flex items-center gap-2 text-xs font-medium text-muted">
+        <Spinner label="Loading workspace" className="h-4 w-4 text-primary-600" />
+        <span>Loading LearnSpace…</span>
       </div>
     </div>
   );

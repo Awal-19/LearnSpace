@@ -45,7 +45,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
       className={cn(
         'w-[calc(100%-2rem)] rounded-xl border border-line bg-surface p-0 text-fg shadow-lg',
         !className?.includes('max-w-') && 'max-w-md',
-        'backdrop:bg-black/50 backdrop:backdrop-blur-sm',
+        'backdrop:bg-primary-950/60 backdrop:backdrop-blur-sm',
         className,
       )}
     >

@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { META_THEME_COLORS } from '../design/palette';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
@@ -43,6 +44,13 @@ function applyToDocument(theme: ResolvedTheme) {
   const root = document.documentElement;
   root.classList.toggle('dark', theme === 'dark');
   root.style.colorScheme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute(
+      'content',
+      theme === 'dark' ? META_THEME_COLORS.dark : META_THEME_COLORS.light,
+    );
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

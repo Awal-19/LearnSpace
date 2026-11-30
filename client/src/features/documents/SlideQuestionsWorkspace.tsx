@@ -252,7 +252,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
                     className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                       active
                         ? 'border-primary-600 bg-primary-600 text-white'
-                        : 'border-line bg-bg text-fg hover:bg-surface2'
+                        : 'border-line bg-app text-fg hover:bg-surface2'
                     }`}
                   >
                     {opt.label}
@@ -271,7 +271,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
                 max={30}
                 value={count}
                 onChange={(e) => setCount(Math.min(30, Math.max(1, Number(e.target.value) || 1)))}
-                className="w-full rounded-md border border-line bg-bg px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-line bg-app px-3 py-1.5 text-sm"
               />
             </label>
 
@@ -282,7 +282,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
                 onChange={(e) =>
                   setDifficulty(e.target.value as 'easy' | 'medium' | 'hard' | 'mixed')
                 }
-                className="w-full rounded-md border border-line bg-bg px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-line bg-app px-3 py-1.5 text-sm"
               >
                 <option value="mixed">Mixed</option>
                 <option value="easy">Easy</option>
@@ -296,7 +296,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
               <select
                 value={style}
                 onChange={(e) => setStyle(e.target.value as 'exam' | 'quick_revision')}
-                className="w-full rounded-md border border-line bg-bg px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-line bg-app px-3 py-1.5 text-sm"
               >
                 <option value="exam">Exam-style</option>
                 <option value="quick_revision">Quick revision</option>
@@ -308,7 +308,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value as 'whole' | 'pages' | 'topic')}
-                className="w-full rounded-md border border-line bg-bg px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-line bg-app px-3 py-1.5 text-sm"
               >
                 <option value="whole">Whole document</option>
                 <option value="pages">Selected slides / pages</option>
@@ -349,7 +349,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="e.g. Dynamic Programming or Acid-Base Equilibria"
-                className="w-full rounded-md border border-line bg-bg px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-line bg-app px-3 py-1.5 text-sm"
               />
             </label>
           ) : null}
@@ -384,7 +384,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
                 <select
                   value={activeSet.id}
                   onChange={(e) => setActiveSetId(e.target.value)}
-                  className="rounded-md border border-line bg-bg px-3 py-1.5 text-sm font-medium"
+                  className="rounded-md border border-line bg-app px-3 py-1.5 text-sm font-medium"
                 >
                   {sets.map((s) => (
                     <option key={s.id} value={s.id}>

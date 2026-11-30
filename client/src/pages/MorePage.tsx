@@ -47,7 +47,7 @@ export function MorePage() {
             className="flex min-h-12 items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium text-fg transition hover:bg-surface2"
           >
             <span className="flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-500/10 text-primary-600 dark:text-primary-400">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               </span>
               Admin Console

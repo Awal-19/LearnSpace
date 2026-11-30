@@ -1,9 +1,9 @@
-import { Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Lock, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Outlet } from 'react-router-dom';
 import { useAuth, type AuthUser } from '../../app/AuthContext';
-import { Button, GlassCard, Input, PasswordInput, Spinner } from '../../design';
+import { BrandLogo, Button, GlassCard, Input, PasswordInput, Spinner } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import { fetchAdminConsoleStatus, unlockAdminConsole } from './adminApi';
 
@@ -40,7 +40,7 @@ export function RequireAdmin() {
 
   if (status === 'loading') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg p-6">
+      <div className="flex min-h-screen items-center justify-center bg-app p-6">
         <Spinner />
       </div>
     );
@@ -99,10 +99,10 @@ export function RequireAdmin() {
     };
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-app bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.12),transparent_60%)] p-6">
+      <div className="flex min-h-screen items-center justify-center bg-app rybw-canvas p-6">
         <GlassCard className="w-full max-w-md p-6">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10 text-primary-600">
-            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+          <div className="flex justify-center">
+            <BrandLogo variant="mark" size="lg" decorative />
           </div>
           <h1 className="mt-4 text-center font-display text-xl font-semibold">
             LearnSpace Admin Sign In
@@ -159,7 +159,7 @@ export function RequireAdmin() {
       return <Navigate to="/verify-email" replace />;
     }
     return (
-      <div className="flex min-h-screen items-center justify-center bg-app bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.12),transparent_60%)] p-6">
+      <div className="flex min-h-screen items-center justify-center bg-app rybw-canvas p-6">
         <GlassCard className="max-w-md p-6 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger">
             <ShieldAlert className="h-6 w-6" aria-hidden="true" />
@@ -186,7 +186,7 @@ export function RequireAdmin() {
 
   if (unlockQuery.isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg p-6">
+      <div className="flex min-h-screen items-center justify-center bg-app p-6">
         <Spinner />
       </div>
     );
@@ -210,9 +210,9 @@ export function RequireAdmin() {
     };
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-app bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.12),transparent_60%)] p-6">
+      <div className="flex min-h-screen items-center justify-center bg-app rybw-canvas p-6">
         <GlassCard className="w-full max-w-md p-6">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent/10 text-accent">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full -primary-600/10 text-primary-600 dark:text-primary-400">
             <Lock className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-center font-display text-xl font-semibold">

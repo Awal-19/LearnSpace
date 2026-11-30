@@ -11,6 +11,7 @@ import {
   StatCard,
   useToast,
 } from '../../design';
+import { CHART_SERIES } from '../../design/palette';
 import { ApiError } from '../../lib/apiClient';
 import {
   fetchAdminAiUsage,
@@ -102,7 +103,7 @@ export function AdminAiUsagePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-sky-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-sky-500/10 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:p-6">
         <div className="flex items-start gap-3.5">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
             <Cpu className="h-5 w-5" aria-hidden="true" />
@@ -163,21 +164,21 @@ export function AdminAiUsagePage() {
           value={`${summary.tokensIn.toLocaleString()} / ${summary.tokensOut.toLocaleString()}`}
           sub={`Avg response: ${summary.avgDurationMs} ms`}
           icon={Cpu}
-          accent="bg-sky-500/15 text-sky-600 dark:text-sky-400"
+          accent="bg-primary-500/15 text-primary-600 dark:text-primary-400"
         />
         <StatCard
           label="Est. Cost Today"
           value={`$${summary.costTodayUsd}`}
           sub={`Alert threshold: $${dailyCostAlertUsd}`}
           icon={DollarSign}
-          accent="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+          accent="bg-successScale-500/15 text-success dark:text-success"
         />
         <StatCard
           label="Est. Cost This Month"
           value={`$${summary.costMonthUsd}`}
           sub={`Range cost: $${summary.costRangeUsd}`}
           icon={DollarSign}
-          accent="bg-amber-500/15 text-amber-600 dark:text-amber-400"
+          accent="bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText"
         />
       </div>
 
@@ -193,7 +194,12 @@ export function AdminAiUsagePage() {
                   <XAxis dataKey="feature" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                   <Tooltip />
-                  <Bar dataKey="requests" name="Requests" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                  <Bar
+                    dataKey="requests"
+                    name="Requests"
+                    fill={CHART_SERIES[0]}
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -214,7 +220,12 @@ export function AdminAiUsagePage() {
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                   <Tooltip />
-                  <Bar dataKey="requests" name="Requests" fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Bar
+                    dataKey="requests"
+                    name="Requests"
+                    fill={CHART_SERIES[1]}
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -1,14 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  FileText,
-  Menu,
-  MessageSquarePlus,
-  PanelLeftOpen,
-  Sparkles,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react';
+import { FileText, Menu, MessageSquarePlus, PanelLeftOpen, Trash2, Upload, X } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -21,7 +12,7 @@ import {
 import { useInRouterContext, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
-import { Button, ErrorState, useToast } from '../../design';
+import { BrandLogo, Button, ErrorState, useToast } from '../../design';
 import { ApiError } from '../../lib/apiClient';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
@@ -890,7 +881,7 @@ function ChatPageView({
           type="button"
           aria-label="Close sidebar overlay"
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-20 bg-slate-900/40 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-20 bg-primary-900/40 backdrop-blur-sm md:hidden"
         />
       ) : null}
 
@@ -970,9 +961,7 @@ function ChatPageView({
             ) : null}
 
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary-200/80 bg-primary-50 text-primary-600 dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-400 sm:flex">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
+              <BrandLogo variant="mark" size="xs" decorative className="hidden sm:inline-flex" />
               <h1 className="truncate font-display text-sm font-semibold text-fg">
                 {activeConversation?.title ?? 'AWAL · Academic AI Assistant'}
               </h1>
@@ -988,7 +977,7 @@ function ChatPageView({
 
           <div className="flex items-center gap-2">
             {!user?.emailVerified ? (
-              <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+              <span className="text-xs font-medium text-highlightYellowText dark:text-highlightYellowText">
                 Verify your email to send messages
               </span>
             ) : null}

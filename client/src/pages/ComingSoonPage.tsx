@@ -20,6 +20,7 @@ export function ComingSoonPage({
 }: ComingSoonPageProps) {
   return (
     <EmptyState
+      brand
       icon={icon}
       title={`${feature} is coming in Phase ${phase}`}
       description={description}

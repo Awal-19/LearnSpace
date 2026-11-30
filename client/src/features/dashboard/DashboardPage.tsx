@@ -32,6 +32,7 @@ import {
   Skeleton,
   VerifiedBadge,
 } from '../../design';
+import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 import { request } from '../../lib/apiClient';
 import { buildDashboardGreeting } from './greeting';
 import {
@@ -227,14 +228,14 @@ function UniversityDashboardPage() {
       label: 'Study from Docs',
       desc: 'Past questions, slides & practice sets',
       icon: FileText,
-      accent: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400',
+      accent: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
     },
     {
       to: '/notes',
       label: 'Course Notes',
       desc: 'Organize & search your lecture notes',
       icon: BookOpen,
-      accent: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+      accent: 'bg-successScale-50 text-success dark:bg-successScale-500/15 dark:text-success',
     },
     {
       to: '/study',
@@ -248,14 +249,14 @@ function UniversityDashboardPage() {
       label: 'Study Planner',
       desc: 'Track deadlines & study tasks',
       icon: CalendarClock,
-      accent: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400',
+      accent: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
     },
     {
       to: '/focus',
       label: 'Focus Timer',
       desc: 'Deep work Pomodoro sessions',
       icon: Timer,
-      accent: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400',
+      accent: 'bg-coral-100 text-accentRed dark:bg-coral-900/40 dark:text-accentRed',
     },
   ];
 
@@ -271,9 +272,9 @@ function UniversityDashboardPage() {
         >
           <defs>
             <linearGradient id="heroBannerWave" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#EFF6FF" stopOpacity="0.1" />
-              <stop offset="55%" stopColor="#DBEAFE" stopOpacity="0.7" />
-              <stop offset="100%" stopColor="#93C5FD" stopOpacity="0.45" />
+              <stop offset="0%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0.1" />
+              <stop offset="55%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.7" />
+              <stop offset="100%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.45" />
             </linearGradient>
           </defs>
           <path d="M40,220 C120,125 225,135 280,0 L420,0 L420,220 Z" fill="url(#heroBannerWave)" />
@@ -323,7 +324,7 @@ function UniversityDashboardPage() {
             <Link to={path('/chat')}>
               <Button
                 size="md"
-                className="rounded-full bg-gradient-to-r from-primary-600 to-primary-500 px-5 shadow-[0_8px_20px_rgba(37,99,235,0.28)] hover:from-primary-700 hover:to-primary-600"
+                className="rounded-full bg-brand-gradient px-5 shadow-[var(--glow-primary)]"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 Ask AI Tutor
@@ -333,7 +334,7 @@ function UniversityDashboardPage() {
               <Button
                 size="md"
                 variant="secondary"
-                className="rounded-full border-white/90 bg-white/90 px-5 shadow-sm hover:bg-white dark:border-line dark:bg-surface"
+                className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-5 shadow-sm hover:bg-surface"
               >
                 <Timer className="h-4 w-4" aria-hidden="true" />
                 Start Focus
@@ -380,12 +381,12 @@ function UniversityDashboardPage() {
                 to={path(to)}
                 className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors ${
                   done
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    ? 'border-successScale-500/30 bg-successScale-500/10 text-success dark:text-success'
                     : 'border-line/80 bg-surface2/50 text-fg hover:border-primary-300 hover:bg-primary-50/50 dark:hover:bg-white/[0.06]'
                 }`}
               >
                 <CheckCircle2
-                  className={`h-4 w-4 shrink-0 ${done ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted/50'}`}
+                  className={`h-4 w-4 shrink-0 ${done ? 'text-success dark:text-success' : 'text-muted/50'}`}
                   aria-hidden="true"
                 />
                 <span>{label}</span>
@@ -440,7 +441,7 @@ function UniversityDashboardPage() {
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Tasks done</span>
               <CheckCircle2
-                className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                className="h-3.5 w-3.5 text-success dark:text-success"
                 aria-hidden="true"
               />
             </div>
@@ -459,7 +460,10 @@ function UniversityDashboardPage() {
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Due flashcards</span>
-              <Layers className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+              <Layers
+                className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400"
+                aria-hidden="true"
+              />
             </div>
             <p className="mt-1.5 font-display text-lg font-bold text-fg tabular-nums">
               {dueFlashcardsCount} due
@@ -503,7 +507,7 @@ function UniversityDashboardPage() {
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Next exam</span>
               <CalendarClock
-                className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400"
+                className="h-3.5 w-3.5 text-highlightYellowText dark:text-highlightYellowText"
                 aria-hidden="true"
               />
             </div>
@@ -553,7 +557,10 @@ function UniversityDashboardPage() {
             className="flex flex-col justify-between rounded-2xl border border-line/90 bg-primary-50/40 p-4 dark:bg-surface2/50"
             style={
               nextClass
-                ? { borderLeftWidth: '4px', borderLeftColor: nextClass.courseColor ?? '#2563EB' }
+                ? {
+                    borderLeftWidth: '4px',
+                    borderLeftColor: nextClass.courseColor ?? DEFAULT_SUBJECT_COLOR,
+                  }
                 : undefined
             }
           >
@@ -580,7 +587,7 @@ function UniversityDashboardPage() {
                     <span
                       aria-hidden="true"
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: nextClass.courseColor ?? '#2563EB' }}
+                      style={{ backgroundColor: nextClass.courseColor ?? DEFAULT_SUBJECT_COLOR }}
                     />
                     {nextClass.courseCode ? <span>{nextClass.courseCode} ·</span> : null}
                     <span>{nextClass.courseName}</span>
@@ -641,7 +648,7 @@ function UniversityDashboardPage() {
                         <span
                           aria-hidden="true"
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: slot.courseColor ?? '#2563EB' }}
+                          style={{ backgroundColor: slot.courseColor ?? DEFAULT_SUBJECT_COLOR }}
                         />
                         <Link
                           to={path(`/courses/${slot.courseId}`)}
@@ -675,7 +682,7 @@ function UniversityDashboardPage() {
       <Card className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText">
               <CalendarClock className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
@@ -708,7 +715,7 @@ function UniversityDashboardPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {upcomingExams.map((ex) => {
               const cd = formatExamCountdown(ex.startsAt);
-              const accent = ex.courseColor ?? '#2563EB';
+              const accent = ex.courseColor ?? DEFAULT_SUBJECT_COLOR;
               return (
                 <Link
                   key={ex.id}
@@ -786,7 +793,7 @@ function UniversityDashboardPage() {
                       className="group flex min-w-0 items-center gap-2.5 text-left text-sm hover:text-primary-600"
                     >
                       <CheckCircle2
-                        className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-emerald-500"
+                        className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-successScale-500"
                         aria-hidden="true"
                       />
                       <span className="truncate font-medium">{t.title}</span>

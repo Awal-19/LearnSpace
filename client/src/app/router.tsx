@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
-import { Skeleton } from '../design';
+import { BrandLogo, Skeleton } from '../design';
 import { AuthCallbackPage } from '../features/auth/AuthCallbackPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
@@ -155,7 +155,21 @@ const GradesPage = lazy(() =>
 );
 
 function withSuspense(node: ReactNode) {
-  return <Suspense fallback={<Skeleton className="h-40 w-full" />}>{node}</Suspense>;
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5 text-xs font-medium text-muted">
+            <BrandLogo variant="mark" size="xs" decorative />
+            <span>Loading page…</span>
+          </div>
+          <Skeleton className="h-40 w-full" />
+        </div>
+      }
+    >
+      {node}
+    </Suspense>
+  );
 }
 
 /** Routes inside the authenticated shell. Paths are relative to the shell's mount point. */

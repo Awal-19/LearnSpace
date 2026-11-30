@@ -141,30 +141,36 @@ Security: Change password · Log out everywhere · Danger zone: Delete account
 
 ## 5. Design tokens (single source of truth)
 
-Defined once in `client/src/design/tokens.css` as CSS variables, consumed by the Tailwind preset (`theme.extend.colors = { primary: 'rgb(var(--color-primary) / <alpha-value>)' … }`). Components never use raw hex values.
+Defined once in `client/src/design/tokens.css` as CSS RGB channel variables, consumed by Tailwind in `client/tailwind.config.ts` and documented in full in [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md). Components never use raw hex values.
+
+The palette aligns directly with the official LearnSpace brand logo: **Deep Navy (`#071F55`)**, **Brand Blue (`#1769E8` / `#60A5FA`)**, **Brand Red (`#E52525` / `#C81E1E` / `#FF6B6B`)**, **Brand Yellow (`#FFC107`)**, and **White (`#FFFFFF` / `#F7F9FC`)**, while keeping **Danger Red (`#B91C1C` / `#F87171`)** strictly separate for errors and destructive actions. Text on yellow is always Deep Navy (`#071F55`).
 
 ```css
 :root {
-  /* Colour: one primary + neutrals + semantic */
-  --color-primary-50: 238 242 255;
-  --color-primary-100: 224 231 255;
-  --color-primary-500: 99 102 241;
-  --color-primary-600: 79 70 229;
-  --color-primary-700: 67 56 202;
-  --color-bg: 249 250 251;
-  --color-surface: 255 255 255;
-  --color-surface-2: 243 244 246;
-  --color-border: 229 231 235;
-  --color-text: 17 24 39;
-  --color-text-muted: 75 85 99;
-  --color-success: 22 163 74;
-  --color-warning: 217 119 6;
-  --color-danger: 220 38 38;
-  --color-info: 37 99 235;
+  /* Key semantic brand channels (full 50–950/900 scales live in client/src/design/tokens.css) */
+  --color-primary-400: 96 165 250; /* #60A5FA Sky Blue */
+  --color-primary-600: 23 105 232; /* #1769E8 Brand Interactive Blue */
+  --color-primary-900: 7 31 85; /* #071F55 Brand Deep Navy */
+  --color-yellow-400: 255 193 7; /* #FFC107 Brand Yellow */
+  --color-coral-500: 229 37 37; /* #E52525 Brand Red */
+  --color-bg: 247 249 252; /* #F7F9FC Soft White */
+  --color-surface: 255 255 255; /* #FFFFFF Pure White */
+  --color-surface-2: 241 245 249; /* #F1F5F9 */
+  --color-border: 217 226 236; /* #D9E2EC */
+  --color-text: 7 31 85; /* #071F55 Deep Navy Ink */
+  --color-text-muted: 71 85 105; /* #475569 */
+  --color-on-primary: 255 255 255; /* #FFFFFF */
+  --color-on-yellow: 7 31 85; /* #071F55 */
+  --color-accent-red: 200 30 30; /* #C81E1E Text-safe brand red */
+  --color-accent-red-fill: 200 30 30; /* #C81E1E CTA-safe brand red */
+  --color-success: 21 128 61; /* #15803D */
+  --color-warning: 180 83 9; /* #B45309 */
+  --color-danger: 185 28 28; /* #B91C1C Separate Danger Red */
+  --color-info: 23 105 232; /* #1769E8 */
 
   /* Typography */
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Poppins', 'Inter', sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-display: 'Poppins', 'Inter Variable', sans-serif;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -188,9 +194,9 @@ Defined once in `client/src/design/tokens.css` as CSS variables, consumed by the
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
   --radius-full: 9999px;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.08);
-  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.12);
+  --shadow-sm: 0 1px 3px rgb(11 18 32 / 0.06);
+  --shadow-md: 0 8px 24px -6px rgb(15 27 61 / 0.1);
+  --shadow-lg: 0 18px 44px -10px rgb(15 27 61 / 0.16);
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -202,15 +208,19 @@ Defined once in `client/src/design/tokens.css` as CSS variables, consumed by the
   --content-max: 72rem;
 }
 .dark {
-  --color-bg: 11 15 25;
-  --color-surface: 17 24 39;
-  --color-surface-2: 31 41 55;
-  --color-border: 55 65 81;
-  --color-text: 243 244 246;
-  --color-text-muted: 156 163 175;
-  --color-primary-500: 129 140 248; /* lighter accent for text/rings; button fill (600) is unchanged for white-text contrast */
-  --color-primary-50: 30 27 75;
-  --color-primary-100: 49 46 129;
+  --color-bg: 5 18 51; /* #051233 Deep Navy Canvas */
+  --color-surface: 7 31 85; /* #071F55 Brand Deep Navy Glass Surface */
+  --color-surface-2: 12 43 115; /* #0C2B73 */
+  --color-border: 148 163 184 / 0.24;
+  --color-text: 255 255 255; /* #FFFFFF Crisp White */
+  --color-text-muted: 203 213 225; /* #CBD5E1 */
+  --color-primary-50: 7 31 85;
+  --color-primary-100: 13 55 138;
+  --color-primary-500: 96 165 250; /* #60A5FA Sky Blue accent on dark */
+  --color-accent-red: 255 107 107; /* #FF6B6B */
+  --color-danger: 248 113 113; /* #F87171 */
+  --color-success: 74 222 128; /* #4ADE80 */
+  --color-warning: 255 193 7; /* #FFC107 */
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -219,9 +229,19 @@ Defined once in `client/src/design/tokens.css` as CSS variables, consumed by the
     --dur-slow: 0ms;
   }
 }
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: 255 255 255 / 0.99;
+    --backdrop-blur: 0px;
+  }
+  .dark {
+    --glass-bg: 15 27 61 / 0.99;
+    --backdrop-blur: 0px;
+  }
+}
 ```
 
-Contrast: primary-600 on white = 6.3:1 (AA); muted text on bg ≥ 4.5:1; dark mode values are checked with an automated axe test in Phase 7. Breakpoints (Tailwind): `sm 640`, `md 768`, `lg 1024`, `xl 1280`.
+Contrast: verified automatically by `client/src/design/colorTokens.test.ts` (all Light & Dark semantic pairs `>= 4.5:1` WCAG AA). Breakpoints (Tailwind): `sm 640`, `md 768`, `lg 1024`, `xl 1280`.
 
 ## 6. Components (design system, Phase 1)
 

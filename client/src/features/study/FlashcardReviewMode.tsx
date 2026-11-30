@@ -24,14 +24,14 @@ const RATING_OPTIONS: Array<{
     label: 'Again',
     shortcut: '1',
     toneClass:
-      'border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20',
+      'border-dangerScale-200 bg-dangerScale-50/70 text-dangerScale-700 hover:bg-dangerScale-100 dark:border-dangerScale-500/30 dark:bg-dangerScale-500/10 dark:text-dangerScale-300 dark:hover:bg-dangerScale-500/20',
   },
   {
     rating: 'hard',
     label: 'Hard',
     shortcut: '2',
     toneClass:
-      'border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20',
+      'border-yellow-200 bg-yellow-50/70 text-highlightYellowText hover:bg-yellow-100 dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-highlightYellowText dark:hover:bg-yellow-500/20',
   },
   {
     rating: 'good',
@@ -45,7 +45,7 @@ const RATING_OPTIONS: Array<{
     label: 'Easy',
     shortcut: '4',
     toneClass:
-      'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
+      'border-successScale-100 bg-successScale-50/70 text-success hover:bg-successScale-100 dark:border-successScale-500/30 dark:bg-successScale-500/10 dark:text-success dark:hover:bg-successScale-500/20',
   },
 ];
 
@@ -170,7 +170,7 @@ export function FlashcardReviewMode({
 
     return (
       <Card className="p-6 sm:p-8 text-center space-y-5">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-successScale-50 text-success dark:bg-successScale-500/15 dark:text-success">
           <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
         </div>
         <div className="space-y-1">
@@ -195,7 +195,7 @@ export function FlashcardReviewMode({
           <div className="rounded-xl border border-line bg-surface2/50 p-3">
             <p className="text-[11px] text-muted">Deck streak</p>
             <p className="mt-0.5 inline-flex items-center gap-1 text-lg font-bold text-fg tabular-nums">
-              <Flame className="h-4 w-4 text-amber-500" aria-hidden="true" />
+              <Flame className="h-4 w-4 text-highlightYellowHover" aria-hidden="true" />
               {Math.max(deck.streakDays, reviewedCount > 0 ? 1 : 0)}d
             </p>
           </div>
@@ -262,7 +262,7 @@ export function FlashcardReviewMode({
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         aria-label={flipped ? 'Show question side' : 'Reveal answer side'}
-        className="flex min-h-64 w-full flex-col items-center justify-center gap-4 rounded-2xl border border-line bg-bg p-6 text-center shadow-sm transition-all hover:border-primary-400 focus:border-primary-500 focus:outline-none"
+        className="flex min-h-64 w-full flex-col items-center justify-center gap-4 rounded-2xl border border-line bg-app p-6 text-center shadow-sm transition-all hover:border-primary-400 focus:border-primary-500 focus:outline-none"
       >
         <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-primary-600 dark:text-primary-400">

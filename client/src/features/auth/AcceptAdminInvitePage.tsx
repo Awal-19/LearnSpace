@@ -1,7 +1,6 @@
-import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Card, Input, PasswordInput, useToast } from '../../design';
+import { BrandLogo, Button, Card, Input, PasswordInput, useToast } from '../../design';
 import { ApiError } from '../../lib/apiClient';
 import { acceptAdminInvite } from '../admin/adminApi';
 
@@ -44,10 +43,10 @@ export function AcceptAdminInvitePage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg p-6">
+    <div className="flex min-h-screen items-center justify-center bg-app p-6">
       <Card className="w-full max-w-md p-6">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10 text-primary-600">
-          <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+        <div className="flex justify-center">
+          <BrandLogo variant="mark" size="lg" decorative />
         </div>
         <h1 className="mt-4 text-center font-display text-xl font-semibold">
           Accept Admin Invitation

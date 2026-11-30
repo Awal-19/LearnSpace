@@ -125,7 +125,7 @@ export function CsvImportModal({
             placeholder={
               'Front,Back,Topic\n"What is Big-O of binary search?","O(log n)",Algorithms\nStack property,LIFO,Data Structures'
             }
-            className="w-full rounded-xl border border-line bg-bg px-3 py-2 font-mono text-xs text-fg placeholder:text-muted/70 focus:border-primary-500 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-app px-3 py-2 font-mono text-xs text-fg placeholder:text-muted/70 focus:border-primary-500 focus:outline-none"
           />
         </div>
 

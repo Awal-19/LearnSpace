@@ -18,7 +18,7 @@ export function CommunityLeaderboardPage() {
     <CommunityLayout>
       <GlassCard className="space-y-2 p-5 sm:p-6">
         <div className="flex items-center gap-2">
-          <Trophy className="h-5 w-5 text-amber-500" aria-hidden="true" />
+          <Trophy className="h-5 w-5 text-highlightYellowHover" aria-hidden="true" />
           <h1 className="font-display text-2xl font-bold tracking-tight text-fg">
             {exp.isShs ? 'SHS Peer Helpers Leaderboard' : 'Study Leaders Leaderboard'}
           </h1>
@@ -109,10 +109,10 @@ export function CommunityLeaderboardPage() {
                           <RankIcon
                             className={`h-4 w-4 ${
                               leader.rank === 1
-                                ? 'text-amber-500'
+                                ? 'text-highlightYellowHover'
                                 : leader.rank === 2
-                                  ? 'text-slate-400'
-                                  : 'text-amber-700'
+                                  ? 'text-muted'
+                                  : 'text-highlightYellowText'
                             }`}
                             aria-hidden="true"
                           />
@@ -139,7 +139,10 @@ export function CommunityLeaderboardPage() {
                         {leader.helpedCount} helped
                       </span>
                       <span className="inline-flex items-center gap-1 text-muted">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                        <CheckCircle2
+                          className="h-3.5 w-3.5 text-successScale-500"
+                          aria-hidden="true"
+                        />
                         {leader.acceptedCount} accepted
                       </span>
                     </div>

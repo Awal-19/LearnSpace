@@ -324,7 +324,7 @@ export function PastQuestionsWorkspace({ detail, onRefresh }: PastQuestionsWorks
               <select
                 value={answerMode}
                 onChange={(e) => setAnswerMode(e.target.value as AnswerMode)}
-                className="rounded-md border border-line bg-bg px-2.5 py-1.5 text-sm text-fg"
+                className="rounded-md border border-line bg-app px-2.5 py-1.5 text-sm text-fg"
               >
                 <option value="full_worked">Full worked solutions</option>
                 <option value="answers_only">Answers only</option>
@@ -456,7 +456,7 @@ export function PastQuestionsWorkspace({ detail, onRefresh }: PastQuestionsWorks
                             )
                           }
                           placeholder="Question #"
-                          className="rounded border border-line bg-bg px-2.5 py-1 text-sm"
+                          className="rounded border border-line bg-app px-2.5 py-1 text-sm"
                         />
                         <input
                           value={q.section ?? ''}
@@ -470,7 +470,7 @@ export function PastQuestionsWorkspace({ detail, onRefresh }: PastQuestionsWorks
                             )
                           }
                           placeholder="Section (optional)"
-                          className="rounded border border-line bg-bg px-2.5 py-1 text-sm"
+                          className="rounded border border-line bg-app px-2.5 py-1 text-sm"
                         />
                         <input
                           type="number"
@@ -489,7 +489,7 @@ export function PastQuestionsWorkspace({ detail, onRefresh }: PastQuestionsWorks
                             )
                           }
                           placeholder="Marks"
-                          className="rounded border border-line bg-bg px-2.5 py-1 text-sm"
+                          className="rounded border border-line bg-app px-2.5 py-1 text-sm"
                         />
                       </div>
                       <textarea
@@ -502,7 +502,7 @@ export function PastQuestionsWorkspace({ detail, onRefresh }: PastQuestionsWorks
                             ),
                           )
                         }
-                        className="w-full rounded border border-line bg-bg p-2 text-sm"
+                        className="w-full rounded border border-line bg-app p-2 text-sm"
                       />
                       <div className="flex justify-end gap-2">
                         <Button
