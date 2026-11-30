@@ -31,7 +31,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           {leftIcon ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-muted"
+              className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted"
             >
               {leftIcon}
             </span>
@@ -43,13 +43,13 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
             className={cn(
-              'h-11 w-full rounded-xl border bg-surface2/40 pl-3.5 pr-11 text-sm text-fg placeholder:text-muted/65',
+              'h-11 w-full rounded-xl border bg-surface2/40 pr-11 text-sm text-fg placeholder:text-muted/65',
               'transition duration-fast ease-soft focus:bg-surface focus-visible:ring-offset-0',
               error
                 ? 'border-danger focus:border-danger'
                 : 'border-line hover:border-primary-300 focus:border-primary-500',
               'disabled:cursor-not-allowed disabled:opacity-60',
-              leftIcon ? 'pl-10' : '',
+              leftIcon ? 'pl-10' : 'pl-3.5',
               className,
             )}
             {...rest}
