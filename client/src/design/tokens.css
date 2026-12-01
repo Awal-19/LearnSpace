@@ -113,12 +113,12 @@
     rgb(var(--color-yellow-500)) 100%
   );
 
-  --glass-bg: 255 255 255 / 0.86;
+  --glass-bg: 255 255 255 / 0.84;
   --glass-border: 217 226 236 / 0.92;
   --glass-inset: 255 255 255 / 0.96;
-  --glass-white-bg: 255 255 255 / 0.96;
+  --glass-white-bg: 255 255 255 / 0.95;
   --glass-white-border: 37 99 235 / 0.18;
-  --backdrop-blur: 18px;
+  --backdrop-blur: 26px;
 
   /* Ordered Chart Series: 1. Blue, 2. Sun Yellow, 3. Coral Red, 4. Sky Blue, 5. Deep Navy */
   --chart-1: #2563eb;
@@ -184,10 +184,10 @@
   --glow-primary: 0 10px 26px rgb(37 99 235 / 0.36);
   --glow-sun: 0 10px 28px rgb(255 200 61 / 0.26);
 
-  --glass-bg: 15 27 61 / 0.74;
+  --glass-bg: 15 27 61 / 0.66;
   --glass-border: 255 255 255 / 0.16;
-  --glass-inset: 255 255 255 / 0.1;
-  --glass-white-bg: 255 255 255 / 0.09;
+  --glass-inset: 255 255 255 / 0.24;
+  --glass-white-bg: 255 255 255 / 0.1;
   --glass-white-border: 255 255 255 / 0.24;
 
   /* Ordered Chart Series: 1. Blue, 2. Sun Yellow, 3. Coral Red, 4. Sky Blue, 5. Soft White */

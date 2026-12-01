@@ -240,7 +240,7 @@ describe('Study Community Dashboard & Sub-pages', () => {
     expect(screen.getByText('Trending Discussions')).toBeTruthy();
     expect(screen.getByText('Recommended Study Groups')).toBeTruthy();
     expect(screen.getByText('Popular Subjects')).toBeTruthy();
-    expect(screen.getByText('Suggested Students')).toBeTruthy();
+    expect(screen.queryByText('Suggested Students')).toBeNull();
     expect(screen.getByText('Recent Community Activity')).toBeTruthy();
     expect(screen.getByText('WASSCE Mechanics Prep')).toBeTruthy();
 

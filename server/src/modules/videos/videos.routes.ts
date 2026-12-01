@@ -6,6 +6,7 @@ import { asyncHandler, validate } from '../../middleware/validate';
 import {
   askAwalVideoSchema,
   createVideoNoteSchema,
+  embedErrorSchema,
   feedQuerySchema,
   reportVideoSchema,
   saveVideoSchema,
@@ -186,6 +187,20 @@ export function videosRouter({ videos, env, isEmailVerified }: VideosRouterDeps)
     asyncHandler(async (req, res) => {
       const created = await videos.reportVideo(req.user!.id, req.params.videoId!, req.body);
       res.status(201).json(created);
+    }),
+  );
+
+  router.post(
+    '/videos/:videoId/embed-error',
+    writeLimiter,
+    validate({ params: videoIdParamSchema, body: embedErrorSchema }),
+    asyncHandler(async (req, res) => {
+      const result = await videos.recordEmbedError(
+        req.user!.id,
+        req.params.videoId!,
+        req.body.errorCode,
+      );
+      res.json(result);
     }),
   );
 

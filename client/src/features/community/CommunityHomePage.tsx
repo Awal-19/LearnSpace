@@ -5,11 +5,11 @@ import {
   BookOpen,
   CheckCircle2,
   FolderOpen,
+  MessageSquare,
   MessageSquarePlus,
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -329,7 +329,7 @@ export function CommunityHomePage() {
           <GlassCard className="p-3.5">
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Discussions</span>
-              <Sparkles className="h-3.5 w-3.5 text-highlightYellowHover" aria-hidden="true" />
+              <MessageSquare className="h-3.5 w-3.5 text-highlightYellowHover" aria-hidden="true" />
             </div>
             <p className="mt-1 font-display text-xl font-bold text-fg">{dash.stats.totalPosts}</p>
           </GlassCard>

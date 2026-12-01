@@ -271,7 +271,7 @@ function UniversityDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Hero Welcome Banner */}
-      <Card className="app-hero-glass relative overflow-hidden rounded-[24px] p-6 sm:p-7">
+      <Card className="app-hero-glass specular-rim relative overflow-hidden rounded-[28px] p-6 sm:p-7">
         {/* Soft curved translucent RYWB wave ribbons inside right edge */}
         <svg
           aria-hidden="true"
@@ -380,10 +380,10 @@ function UniversityDashboardPage() {
               <Link
                 key={label}
                 to={path(to)}
-                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs font-medium transition-all ${
                   done
-                    ? 'border-yellow-400/65 bg-yellow-100/80 text-highlightYellowText shadow-sm dark:border-highlightYellow/45 dark:bg-highlightYellow/15 dark:text-highlightYellow'
-                    : 'border-primary-200/90 bg-surface text-fg hover:border-primary-400 hover:bg-primary-50/50 dark:border-onPrimary/40 dark:bg-onPrimary/[0.04] dark:text-onPrimary dark:hover:border-onPrimary/75 dark:hover:bg-onPrimary/[0.09]'
+                    ? 'border-yellow-400/65 bg-yellow-100/80 text-highlightYellowText shadow-sm dark:border-highlightYellow/50 dark:bg-highlightYellow/15 dark:text-highlightYellow'
+                    : 'liquid-glass-subcard text-fg hover:border-primary-400 dark:text-onPrimary dark:hover:border-onPrimary/40'
                 }`}
               >
                 <CheckCircle2
@@ -419,19 +419,19 @@ function UniversityDashboardPage() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
           {/* 1. Hours studied = Blue */}
           <Link
             to={path('/focus')}
-            className="rounded-xl border border-line/85 bg-surface2/55 p-3.5 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-primary-400 dark:border-onPrimary/16 dark:bg-onPrimary/[0.05]"
+            className="liquid-glass-subcard rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:border-primary-400"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Hours studied</span>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-600/30 dark:text-primary-300">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary-300/60 bg-primary-100 text-primary-700 dark:border-primary-500/40 dark:bg-primary-600/25 dark:text-primary-300">
+                <Clock className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-1.5 font-display text-lg font-bold text-fg tabular-nums">
+            <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
               {todayStudyHours}h today
             </p>
             <p className="mt-0.5 text-[11px] text-muted">
@@ -442,15 +442,15 @@ function UniversityDashboardPage() {
           {/* 2. Tasks done = Sun Yellow + brighter white-tinted glass */}
           <Link
             to={path('/planner')}
-            className="glass-white rounded-xl p-3.5 transition-all hover:-translate-y-0.5 hover:border-highlightYellow"
+            className="glass-white rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:border-highlightYellow"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Tasks done</span>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-highlightYellow text-onYellow shadow-sm">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-yellow-400/50 bg-highlightYellow text-onYellow shadow-sm">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-1.5 font-display text-lg font-bold text-fg tabular-nums">
+            <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
               {todayTasksDone} done
             </p>
             <p className="mt-0.5 text-[11px] text-muted">
@@ -464,15 +464,15 @@ function UniversityDashboardPage() {
           {/* 3. Due flashcards = Sky Blue */}
           <Link
             to={path('/study?tab=decks')}
-            className="rounded-xl border border-line/85 bg-surface2/55 p-3.5 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-primary-400 dark:border-onPrimary/16 dark:bg-onPrimary/[0.05]"
+            className="liquid-glass-subcard rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:border-primary-400"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Due flashcards</span>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-400/22 dark:text-primary-300">
-                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary-300/60 bg-primary-50 text-primary-600 dark:border-primary-400/40 dark:bg-primary-400/20 dark:text-primary-300">
+                <Layers className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-1.5 font-display text-lg font-bold text-fg tabular-nums">
+            <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
               {dueFlashcardsCount} due
             </p>
             <p
@@ -487,15 +487,15 @@ function UniversityDashboardPage() {
           {/* 4. Next class = Crisp White badge + brighter white-tinted glass */}
           <Link
             to={path('/timetable')}
-            className="glass-white rounded-xl p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary-400"
+            className="glass-white rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:border-primary-400"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Next class</span>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-surface text-primary-900 shadow-sm dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary">
-                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-primary-900 shadow-sm dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary">
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-1.5 truncate text-sm font-bold text-fg">
+            <p className="mt-2 truncate text-sm font-bold text-fg">
               {nextClass
                 ? nextClass.courseCode
                   ? `${nextClass.courseCode} · ${nextClass.courseName}`
@@ -514,15 +514,15 @@ function UniversityDashboardPage() {
           {/* 5. Next exam = Coral Red */}
           <Link
             to={path('/exams')}
-            className="rounded-xl border border-coral-200/80 bg-coral-50/45 p-3.5 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-coral-400 dark:border-coral-400/28 dark:bg-coral-500/[0.09]"
+            className="liquid-glass-subcard rounded-2xl border-coral-300/75 bg-coral-50/45 p-4 transition-all hover:-translate-y-0.5 hover:border-coral-400 dark:border-coral-500/35 dark:bg-gradient-to-b dark:from-coral-500/[0.08] dark:to-transparent"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Next exam</span>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accentRedFill text-onPrimary shadow-sm">
-                <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-coral-400/50 bg-accentRedFill text-onPrimary shadow-sm">
+                <CalendarClock className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-1.5 truncate text-sm font-bold text-fg">
+            <p className="mt-2 truncate text-sm font-bold text-fg">
               {nextExam ? nextExam.title : 'No upcoming exam'}
             </p>
             <p className="mt-0.5 truncate text-[11px] font-medium text-accentRed">

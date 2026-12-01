@@ -142,6 +142,24 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
       frameguard: { action: 'deny' },
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       hsts: { maxAge: 31_536_000, includeSubDomains: true },
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: [
+            "'self'",
+            'https://challenges.cloudflare.com',
+            'https://www.youtube.com',
+            'https://s.ytimg.com',
+          ],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https://i.ytimg.com', 'https:'],
+          frameSrc: [
+            'https://challenges.cloudflare.com',
+            'https://www.youtube-nocookie.com',
+            'https://www.youtube.com',
+          ],
+          frameAncestors: ["'none'"],
+        },
+      },
     }),
   );
   app.use((_req, res, next) => {

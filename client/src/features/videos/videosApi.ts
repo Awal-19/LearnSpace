@@ -66,7 +66,12 @@ export interface VideoDetailResponse {
     publishedAt: string | null;
     youtubeWatchUrl: string | null;
   };
-  matchedCourse: { id: string; name: string; code: string | null } | null;
+  matchedCourse: {
+    id: string;
+    name: string;
+    code: string | null;
+    communityId?: string | null;
+  } | null;
   saved: boolean;
   progress: {
     positionSeconds: number;
@@ -76,6 +81,17 @@ export interface VideoDetailResponse {
     completedAt: string | null;
   };
   notes: VideoNoteEntry[];
+  upNext?: VideoCardItem[];
+  moreForCourse?: VideoCardItem[];
+  communityQuestions?: Array<{
+    id: string;
+    communityId: string;
+    title: string;
+    status: string;
+    replyCount: number;
+    authorName: string;
+    createdAt: string;
+  }>;
   learnerType: 'university' | 'shs';
 }
 
@@ -273,6 +289,13 @@ export function reportVideo(
   return request(`/videos/${encodeURIComponent(videoId)}/report`, {
     method: 'POST',
     body,
+  });
+}
+
+export function reportVideoEmbedError(videoId: string, errorCode: number) {
+  return request<{ flagged: boolean }>(`/videos/${encodeURIComponent(videoId)}/embed-error`, {
+    method: 'POST',
+    body: { errorCode },
   });
 }
 

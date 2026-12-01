@@ -3,23 +3,35 @@ import {
   ArrowLeft,
   Bookmark,
   Bot,
-  Clock,
   ExternalLink,
   Flag,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  MoreVertical,
   NotebookPen,
   Play,
   Send,
   Share2,
-  Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAppPath } from '../../app/basePath';
 import { useExperience } from '../../app/experience';
-import { Badge, Button, ErrorState, GlassCard, Modal, Skeleton, useToast } from '../../design';
+import {
+  Badge,
+  Button,
+  ErrorState,
+  GlassCard,
+  Modal,
+  Skeleton,
+  Tabs,
+  useToast,
+} from '../../design';
 import { ApiError } from '../../lib/apiClient';
-import { fetchCommunityGroupsHub } from '../community/communityApi';
+import { createCommunityPost, fetchCommunityGroupsHub } from '../community/communityApi';
 import { CommunityLayout } from '../community/CommunityLayout';
+import { VideoNotesPanel } from './VideoNotesPanel';
 import {
   askAwalAboutVideo,
   createVideoNote,
@@ -27,55 +39,53 @@ import {
   formatVideoDuration,
   getVideoDetail,
   reportVideo,
+  reportVideoEmbedError,
   saveVideo,
   shareVideoToGroup,
   unsaveVideo,
   updateVideoProgress,
+  type VideoCardItem,
 } from './videosApi';
+import { YoutubePlayer, type YoutubePlayerHandle } from './YoutubePlayer';
 
-declare global {
-  interface Window {
-    YT?: {
-      Player: new (
-        el: HTMLElement | string,
-        opts: {
-          videoId: string;
-          host?: string;
-          playerVars?: Record<string, string | number>;
-          events?: {
-            onReady?: (e: { target: YTPlayer }) => void;
-            onStateChange?: (e: { data: number; target: YTPlayer }) => void;
-          };
-        },
-      ) => YTPlayer;
-      PlayerState?: { PLAYING: number; PAUSED: number; ENDED: number };
-    };
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
+type WatchTab = 'about' | 'notes' | 'community';
 
-interface YTPlayer {
-  getCurrentTime(): number;
-  getDuration(): number;
-  destroy(): void;
-}
-
-function loadYoutubeIframeApi(): Promise<void> {
-  if (window.YT?.Player) return Promise.resolve();
-  return new Promise((resolve) => {
-    const existing = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
-    const prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      prev?.();
-      resolve();
-    };
-    if (!existing) {
-      const s = document.createElement('script');
-      s.src = 'https://www.youtube.com/iframe_api';
-      s.async = true;
-      document.head.appendChild(s);
-    }
-  });
+function CompactVideoCard({ video }: { video: VideoCardItem }) {
+  const path = useAppPath();
+  return (
+    <Link
+      to={path(`/community/videos/${video.id}`)}
+      className="group flex gap-3 rounded-xl border border-line/60 bg-surface/65 p-2 transition-colors hover:border-highlightYellow/60 hover:bg-surface"
+    >
+      <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-primary-950">
+        <img
+          src={video.thumbnailUrl}
+          alt={video.title}
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+        <span className="absolute inset-0 flex items-center justify-center bg-primary-950/20 opacity-0 transition-opacity group-hover:opacity-100">
+          <Play className="h-5 w-5 fill-highlightYellow text-highlightYellow" aria-hidden="true" />
+        </span>
+        {video.durationSeconds > 0 ? (
+          <span className="absolute bottom-1 right-1 rounded bg-primary-950/85 px-1.5 py-0.5 text-[10px] font-semibold text-onPrimary tabular-nums">
+            {formatVideoDuration(video.durationSeconds)}
+          </span>
+        ) : null}
+      </div>
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="line-clamp-2 text-xs font-semibold leading-snug text-fg group-hover:text-primary-600 dark:group-hover:text-highlightYellow">
+          {video.title}
+        </p>
+        <p className="truncate text-[11px] text-muted">{video.channelTitle}</p>
+        {video.courseLabel ? (
+          <span className="inline-block truncate text-[10px] font-medium text-primary-600 dark:text-primary-400">
+            {video.courseLabel}
+          </span>
+        ) : null}
+      </div>
+    </Link>
+  );
 }
 
 export function WatchVideoPage() {
@@ -85,14 +95,13 @@ export function WatchVideoPage() {
   const toast = useToast();
   const qc = useQueryClient();
 
-  const [playerActive, setPlayerActive] = useState(false);
-  const playerHostRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<YTPlayer | null>(null);
-  const lastSavedPosRef = useRef(0);
+  const playerRef = useRef<YoutubePlayerHandle | null>(null);
+  const noteInputRef = useRef<HTMLTextAreaElement>(null);
 
-  const [noteBody, setNoteBody] = useState('');
+  const [tab, setTab] = useState<WatchTab>('about');
+  const [theatreMode, setTheatreMode] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [noteTimestamp, setNoteTimestamp] = useState<number | null>(null);
-  const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [shareOpen, setShareOpen] = useState(false);
   const [shareGroupId, setShareGroupId] = useState('');
@@ -103,6 +112,10 @@ export function WatchVideoPage() {
     'inappropriate' | 'wrong_subject' | 'misleading' | 'broken' | 'other'
   >('inappropriate');
   const [reportDetails, setReportDetails] = useState('');
+
+  const [askCommunityOpen, setAskCommunityOpen] = useState(false);
+  const [communityQuestionTitle, setCommunityQuestionTitle] = useState('');
+  const [communityQuestionBody, setCommunityQuestionBody] = useState('');
 
   const [awalQuestion, setAwalQuestion] = useState('');
   const [awalPastedNotes, setAwalPastedNotes] = useState('');
@@ -121,69 +134,32 @@ export function WatchVideoPage() {
   });
 
   const detail = detailQuery.data;
-  const detailRef = useRef(detail);
-  detailRef.current = detail;
 
-  // Mount official YouTube IFrame API only when the student taps play
   useEffect(() => {
-    const currentDetail = detailRef.current;
-    if (!playerActive || !currentDetail || !playerHostRef.current) return;
-    let cancelled = false;
-    let intervalId: number | undefined;
-
-    const sendProgress = (deltaSeconds: number) => {
-      const player = playerRef.current;
-      const latest = detailRef.current;
-      if (!player || !latest) return;
-      const pos = Math.floor(player.getCurrentTime?.() ?? 0);
-      const dur = Math.floor(player.getDuration?.() ?? latest.video.durationSeconds ?? 0);
-      lastSavedPosRef.current = pos;
-      void updateVideoProgress(latest.video.id, {
-        courseId: latest.matchedCourse?.id ?? null,
-        positionSeconds: pos,
-        durationSeconds: dur,
-        deltaWatchedSeconds: deltaSeconds,
-      }).catch(() => undefined);
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'k' || e.key === ' ') {
+        e.preventDefault();
+        playerRef.current?.togglePlayPause();
+      } else if (e.key === 't') {
+        setTheatreMode((prev) => !prev);
+      } else if (e.key === 'n') {
+        setTab('notes');
+        window.setTimeout(() => noteInputRef.current?.focus(), 60);
+      }
     };
-
-    void loadYoutubeIframeApi().then(() => {
-      if (cancelled || !playerHostRef.current || !window.YT?.Player) return;
-      playerRef.current = new window.YT.Player(playerHostRef.current, {
-        videoId: currentDetail.video.id,
-        host: 'https://www.youtube-nocookie.com',
-        playerVars: {
-          autoplay: 1,
-          rel: 0,
-          modestbranding: 1,
-          playsinline: 1,
-          start:
-            currentDetail.progress.positionSeconds > 5 ? currentDetail.progress.positionSeconds : 0,
-        },
-        events: {
-          onStateChange: (ev) => {
-            if (ev.data === 1) {
-              if (!intervalId) {
-                intervalId = window.setInterval(() => sendProgress(15), 15_000);
-              }
-            } else if (ev.data === 2 || ev.data === 0) {
-              if (intervalId) {
-                window.clearInterval(intervalId);
-                intervalId = undefined;
-              }
-              sendProgress(ev.data === 0 ? 5 : 2);
-            }
-          },
-        },
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      if (intervalId) window.clearInterval(intervalId);
-      playerRef.current?.destroy?.();
-      playerRef.current = null;
-    };
-  }, [playerActive, videoId]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -198,11 +174,11 @@ export function WatchVideoPage() {
   });
 
   const addNoteMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: ({ body, timestampSeconds }: { body: string; timestampSeconds: number | null }) =>
       createVideoNote(videoId, {
         courseId: detail?.matchedCourse?.id ?? null,
-        timestampSeconds: noteTimestamp,
-        body: noteBody.trim(),
+        timestampSeconds,
+        body,
       }),
     onSuccess: () => {
       toast.show({
@@ -212,8 +188,6 @@ export function WatchVideoPage() {
           ? `Filed under ${detail.matchedCourse.name}.`
           : 'Added to your Notes.',
       });
-      setNoteBody('');
-      setNoteTimestamp(null);
       void qc.invalidateQueries({ queryKey: ['videos', 'detail', videoId] });
     },
   });
@@ -258,6 +232,33 @@ export function WatchVideoPage() {
     },
   });
 
+  const askCommunityMutation = useMutation({
+    mutationFn: () => {
+      const communityId = detail?.matchedCourse?.communityId;
+      if (!communityId) throw new Error('Join a course community first.');
+      return createCommunityPost(communityId, {
+        type: 'question',
+        title: communityQuestionTitle.trim(),
+        body: `${communityQuestionBody.trim()}\n\nVideo reference: ${detail?.video.title} (/community/videos/${videoId})`,
+        topicTag: 'video-help',
+      });
+    },
+    onSuccess: () => {
+      toast.show({ kind: 'success', title: 'Question posted to community' });
+      setAskCommunityOpen(false);
+      setCommunityQuestionTitle('');
+      setCommunityQuestionBody('');
+      void qc.invalidateQueries({ queryKey: ['videos', 'detail', videoId] });
+    },
+    onError: (err) => {
+      toast.show({
+        kind: 'error',
+        title: 'Could not post question',
+        description: err instanceof Error ? err.message : 'Try again shortly.',
+      });
+    },
+  });
+
   const awalMutation = useMutation({
     mutationFn: () =>
       askAwalAboutVideo(videoId, {
@@ -269,16 +270,21 @@ export function WatchVideoPage() {
     },
   });
 
-  const captureTimestamp = () => {
-    const t = Math.floor(playerRef.current?.getCurrentTime?.() ?? lastSavedPosRef.current ?? 0);
+  const handleAddToNotesClick = () => {
+    const t = playerRef.current?.getCurrentTime?.() ?? 0;
     setNoteTimestamp(t);
-    noteInputRef.current?.focus();
+    setTab('notes');
+    window.setTimeout(() => noteInputRef.current?.focus(), 60);
   };
 
+  const upNext = detail?.upNext ?? [];
+  const moreForCourse = detail?.moreForCourse ?? [];
+  const communityQuestions = detail?.communityQuestions ?? [];
+
   return (
-    <CommunityLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
+    <CommunityLayout focusMode>
+      <div className="min-w-0 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             to={path('/community/videos')}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg"
@@ -286,10 +292,33 @@ export function WatchVideoPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to Videos
           </Link>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setTheatreMode((prev) => !prev)}
+            className="hidden xl:inline-flex"
+          >
+            {theatreMode ? (
+              <>
+                <Minimize2 className="h-4 w-4" aria-hidden="true" />
+                Default view
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                Theatre mode
+              </>
+            )}
+          </Button>
         </div>
 
         {detailQuery.isLoading ? (
-          <Skeleton className="aspect-video w-full rounded-2xl" />
+          <div className="space-y-4">
+            <Skeleton className="aspect-video w-full rounded-2xl" />
+            <Skeleton className="h-28 w-full rounded-2xl" />
+          </div>
         ) : detailQuery.isError || !detail ? (
           <ErrorState
             title="Video unavailable"
@@ -297,261 +326,342 @@ export function WatchVideoPage() {
             onRetry={() => void detailQuery.refetch()}
           />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-3">
-            {/* Left 2 columns: Player + Details + Ask AWAL */}
-            <div className="space-y-5 lg:col-span-2">
-              <GlassCard className="overflow-hidden">
-                <div className="relative aspect-video w-full bg-primary-950">
-                  {playerActive ? (
-                    <div ref={playerHostRef} className="h-full w-full" />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setPlayerActive(true)}
-                      aria-label={`Play ${detail.video.title}`}
-                      className="group relative h-full w-full text-left"
-                    >
-                      <img
-                        src={detail.video.thumbnailUrl}
-                        alt={detail.video.title}
-                        className="h-full w-full object-cover"
-                      />
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-primary-950/40 transition-colors group-hover:bg-primary-950/55">
-                        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-highlightYellow text-onYellow shadow-xl transition-transform group-hover:scale-105">
-                          <Play className="ml-1 h-7 w-7 fill-current" aria-hidden="true" />
-                        </span>
-                        <span className="rounded-full bg-primary-950/80 px-3 py-1 text-xs font-semibold text-onPrimary">
-                          Tap to load player · {formatVideoDuration(detail.video.durationSeconds)}
-                        </span>
-                      </div>
-                    </button>
-                  )}
+          <div
+            className={
+              theatreMode
+                ? 'grid grid-cols-1 gap-6'
+                : 'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,68fr)_minmax(0,32fr)]'
+            }
+          >
+            <div className="min-w-0 space-y-4">
+              <GlassCard className="sticky top-14 z-10 overflow-hidden p-1.5 sm:static sm:p-2">
+                <YoutubePlayer
+                  ref={playerRef}
+                  videoId={detail.video.id}
+                  title={detail.video.title}
+                  thumbnailUrl={detail.video.thumbnailUrl}
+                  durationSeconds={detail.video.durationSeconds}
+                  startSeconds={detail.progress.positionSeconds}
+                  youtubeWatchUrl={detail.video.youtubeWatchUrl}
+                  isShs={exp.isShs}
+                  onProgress={(pos, dur, delta) => {
+                    void updateVideoProgress(detail.video.id, {
+                      courseId: detail.matchedCourse?.id ?? null,
+                      positionSeconds: pos,
+                      durationSeconds: dur,
+                      deltaWatchedSeconds: delta,
+                    }).catch(() => undefined);
+                  }}
+                  onEmbedError={(code) => {
+                    void reportVideoEmbedError(detail.video.id, code).catch(() => undefined);
+                  }}
+                  onReportClick={() => {
+                    setReportReason('broken');
+                    setReportOpen(true);
+                  }}
+                />
+              </GlassCard>
+
+              <GlassCard className="space-y-3.5 p-4 sm:p-5">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {detail.matchedCourse ? (
+                      <Badge tone="primary">
+                        {detail.matchedCourse.code
+                          ? `${detail.matchedCourse.code} · ${detail.matchedCourse.name}`
+                          : detail.matchedCourse.name}
+                      </Badge>
+                    ) : null}
+                    {detail.progress.percent > 0 ? (
+                      <Badge tone="yellow">{detail.progress.percent}% watched</Badge>
+                    ) : null}
+                  </div>
+                  <h1 className="break-words font-display text-lg font-bold text-fg sm:text-xl">
+                    {detail.video.title}
+                  </h1>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <span className="font-medium text-fg">{detail.video.channelTitle}</span>
+                    {detail.video.youtubeWatchUrl && !exp.isShs ? (
+                      <a
+                        href={detail.video.youtubeWatchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline dark:text-primary-400"
+                      >
+                        Watch on YouTube
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
 
-                <div className="space-y-4 p-5">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {detail.matchedCourse ? (
-                        <Badge tone="primary">
-                          {detail.matchedCourse.code
-                            ? `${detail.matchedCourse.code} · ${detail.matchedCourse.name}`
-                            : detail.matchedCourse.name}
-                        </Badge>
-                      ) : null}
-                      {detail.progress.percent > 0 ? (
-                        <Badge tone="yellow">{detail.progress.percent}% watched</Badge>
-                      ) : null}
-                    </div>
-                    <h1 className="font-display text-lg font-bold text-fg sm:text-xl">
-                      {detail.video.title}
-                    </h1>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                      <span>Channel: {detail.video.channelTitle}</span>
-                      {detail.video.youtubeWatchUrl && !exp.isShs ? (
-                        <a
-                          href={detail.video.youtubeWatchUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline dark:text-primary-400"
-                        >
-                          Watch on YouTube
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                        </a>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex flex-wrap gap-2 border-y border-line/60 py-3">
+                <div className="relative flex items-center justify-between gap-2 border-t border-line/60 pt-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
                     <Button
                       size="sm"
                       variant={detail.saved ? 'yellow' : 'secondary'}
                       onClick={() => saveMutation.mutate()}
                       loading={saveMutation.isPending}
+                      className="shrink-0"
                     >
                       <Bookmark className="h-4 w-4" aria-hidden="true" />
                       {detail.saved ? 'Saved' : 'Save for later'}
                     </Button>
 
-                    <Button size="sm" variant="secondary" onClick={() => setShareOpen(true)}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setShareOpen(true)}
+                      className="shrink-0"
+                    >
                       <Share2 className="h-4 w-4" aria-hidden="true" />
                       Share to study group
                     </Button>
 
-                    <Button size="sm" variant="secondary" onClick={captureTimestamp}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={handleAddToNotesClick}
+                      className="shrink-0"
+                    >
                       <NotebookPen className="h-4 w-4" aria-hidden="true" />
                       Add to my notes
                     </Button>
-
-                    <Button size="sm" variant="ghost" onClick={() => setReportOpen(true)}>
-                      <Flag className="h-4 w-4 text-accentRed" aria-hidden="true" />
-                      Report
-                    </Button>
                   </div>
 
-                  {detail.video.description ? (
-                    <p className="whitespace-pre-line text-xs leading-relaxed text-muted">
-                      {detail.video.description}
-                    </p>
-                  ) : null}
-                </div>
-              </GlassCard>
-
-              {/* Honest AI Help */}
-              <GlassCard bright className="p-5">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow">
-                    <Bot className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-3">
-                    <div>
-                      <h2 className="font-display text-sm font-semibold text-fg">
-                        Ask AWAL about this video
-                      </h2>
-                      <p className="mt-0.5 text-xs text-muted">
-                        AWAL cannot watch videos. It uses only the title, description, and the notes
-                        you write or paste.
-                      </p>
-                    </div>
-
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (awalQuestion.trim().length >= 2) awalMutation.mutate();
-                      }}
-                      className="space-y-2.5"
+                  <div className="relative shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label="More actions"
+                      aria-expanded={menuOpen}
+                      onClick={() => setMenuOpen((o) => !o)}
                     >
-                      <textarea
-                        rows={2}
-                        value={awalPastedNotes}
-                        onChange={(e) => setAwalPastedNotes(e.target.value)}
-                        placeholder="Optional: paste a section or key quote from the video..."
-                        className="w-full rounded-xl border border-line bg-surface/90 p-2.5 text-xs text-fg placeholder:text-muted focus:border-primary-500 focus:outline-none"
-                      />
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={awalQuestion}
-                          onChange={(e) => setAwalQuestion(e.target.value)}
-                          placeholder="Ask a question about the topic or your notes..."
-                          className="flex-1 rounded-xl border border-line bg-surface/90 px-3 py-2 text-xs text-fg placeholder:text-muted focus:border-primary-500 focus:outline-none"
-                        />
-                        <Button
-                          type="submit"
-                          size="sm"
-                          variant="yellow"
-                          loading={awalMutation.isPending}
+                      <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    {menuOpen ? (
+                      <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-line bg-surface p-1 shadow-lg">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setReportOpen(true);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-accentRed hover:bg-surface2"
                         >
-                          <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                          Ask
-                        </Button>
-                      </div>
-                    </form>
-
-                    {awalAnswer ? (
-                      <div className="rounded-xl border border-line/70 bg-surface/80 p-3.5 text-xs leading-relaxed text-fg whitespace-pre-line">
-                        {awalAnswer}
+                          <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                          Report video
+                        </button>
                       </div>
                     ) : null}
                   </div>
                 </div>
               </GlassCard>
-            </div>
 
-            {/* Right column: My Notes */}
-            <div className="space-y-4">
-              <GlassCard className="p-5">
-                <h2 className="font-display text-base font-semibold text-fg">My notes</h2>
-                <p className="mt-0.5 text-xs text-muted">
-                  Saved automatically to your Notes
-                  {detail.matchedCourse ? ` under ${detail.matchedCourse.name}` : ''}.
-                </p>
+              <Tabs
+                value={tab}
+                onChange={setTab}
+                items={[
+                  { id: 'about', label: 'About' },
+                  { id: 'notes', label: `My notes (${detail.notes.length})` },
+                  { id: 'community', label: `Ask the community (${communityQuestions.length})` },
+                ]}
+              />
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (noteBody.trim()) addNoteMutation.mutate();
-                  }}
-                  className="mt-3 space-y-2.5"
-                >
-                  {noteTimestamp !== null ? (
-                    <div className="flex items-center justify-between rounded-lg bg-highlightYellow/20 px-2.5 py-1 text-xs font-medium text-fg">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" aria-hidden="true" />
-                        Timestamp: {formatVideoDuration(noteTimestamp)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setNoteTimestamp(null)}
-                        className="text-[11px] text-muted hover:text-fg"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ) : null}
+              {tab === 'about' ? (
+                <div className="space-y-4">
+                  <GlassCard className="p-5">
+                    <h2 className="mb-2 font-display text-sm font-semibold text-fg">
+                      About this video
+                    </h2>
+                    {detail.video.description ? (
+                      <p className="whitespace-pre-line break-words text-xs leading-relaxed text-muted sm:text-sm">
+                        {detail.video.description}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted">No description provided.</p>
+                    )}
+                  </GlassCard>
 
-                  <textarea
-                    ref={noteInputRef}
-                    rows={3}
-                    value={noteBody}
-                    onChange={(e) => setNoteBody(e.target.value)}
-                    placeholder="Write a key takeaway or formula..."
-                    className="w-full rounded-xl border border-line bg-surface/90 p-2.5 text-xs text-fg placeholder:text-muted focus:border-primary-500 focus:outline-none"
-                  />
-
-                  <div className="flex items-center justify-between gap-2">
-                    <Button type="button" size="sm" variant="ghost" onClick={captureTimestamp}>
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      Timestamp
-                    </Button>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="yellow"
-                      loading={addNoteMutation.isPending}
-                      disabled={!noteBody.trim()}
-                    >
-                      Save note
-                    </Button>
-                  </div>
-                </form>
-
-                <div className="mt-4 space-y-2.5">
-                  {detail.notes.length === 0 ? (
-                    <p className="text-xs text-muted">No notes for this video yet.</p>
-                  ) : (
-                    detail.notes.map((n) => (
-                      <div
-                        key={n.id}
-                        className="rounded-xl border border-line/60 bg-surface/65 p-3 text-xs"
-                      >
-                        <div className="mb-1 flex items-center justify-between">
-                          {n.timestampSeconds !== null ? (
-                            <Badge tone="yellow">{formatVideoDuration(n.timestampSeconds)}</Badge>
-                          ) : (
-                            <span className="text-[10px] text-muted">Note</span>
-                          )}
-                          <button
-                            type="button"
-                            aria-label="Delete note"
-                            onClick={() => deleteNoteMutation.mutate(n.id)}
-                            className="text-muted hover:text-danger"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                        <p className="whitespace-pre-line text-fg">{n.body}</p>
+                  <GlassCard bright className="p-5">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow">
+                        <Bot className="h-4 w-4" aria-hidden="true" />
                       </div>
-                    ))
-                  )}
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <div>
+                          <h2 className="font-display text-sm font-semibold text-fg">
+                            Ask AWAL about this video
+                          </h2>
+                          <p className="mt-0.5 text-xs text-muted">
+                            AWAL cannot watch videos. It uses only the title, description, and the
+                            notes you write or paste.
+                          </p>
+                        </div>
+
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (awalQuestion.trim().length >= 2) awalMutation.mutate();
+                          }}
+                          className="space-y-2.5"
+                        >
+                          <textarea
+                            rows={2}
+                            value={awalPastedNotes}
+                            onChange={(e) => setAwalPastedNotes(e.target.value)}
+                            placeholder="Optional: paste a section or key quote from the video..."
+                            className="w-full rounded-xl border border-line bg-surface/90 p-2.5 text-xs text-fg placeholder:text-muted focus:border-primary-500 focus:outline-none"
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <input
+                              type="text"
+                              value={awalQuestion}
+                              onChange={(e) => setAwalQuestion(e.target.value)}
+                              placeholder="Ask a question about the topic or your notes..."
+                              className="min-w-0 flex-1 rounded-xl border border-line bg-surface/90 px-3 py-2 text-xs text-fg placeholder:text-muted focus:border-primary-500 focus:outline-none"
+                            />
+                            <Button
+                              type="submit"
+                              size="sm"
+                              variant="yellow"
+                              loading={awalMutation.isPending}
+                            >
+                              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                              Ask
+                            </Button>
+                          </div>
+                        </form>
+
+                        {awalAnswer ? (
+                          <div className="whitespace-pre-line rounded-xl border border-line/70 bg-surface/80 p-3.5 text-xs leading-relaxed text-fg">
+                            {awalAnswer}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </GlassCard>
                 </div>
-              </GlassCard>
+              ) : null}
+
+              {tab === 'notes' ? (
+                <VideoNotesPanel
+                  videoId={videoId}
+                  courseName={detail.matchedCourse?.name ?? null}
+                  notes={detail.notes}
+                  saving={addNoteMutation.isPending}
+                  inputRef={noteInputRef}
+                  externalTimestamp={noteTimestamp}
+                  onClearExternalTimestamp={() => setNoteTimestamp(null)}
+                  onCaptureTimestamp={() => playerRef.current?.getCurrentTime?.() ?? 0}
+                  onSaveNote={async (body, timestampSeconds) => {
+                    await addNoteMutation.mutateAsync({ body, timestampSeconds });
+                  }}
+                  onDeleteNote={(entryId) => deleteNoteMutation.mutate(entryId)}
+                  onSeekToTimestamp={(sec) => {
+                    playerRef.current?.seekTo(sec);
+                  }}
+                />
+              ) : null}
+
+              {tab === 'community' ? (
+                <GlassCard className="space-y-4 p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-base font-semibold text-fg">
+                        Ask the community
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted">
+                        Questions from classmates in {detail.matchedCourse?.name ?? 'this subject'}.
+                      </p>
+                    </div>
+                    {detail.matchedCourse?.communityId ? (
+                      <Button
+                        size="sm"
+                        variant="yellow"
+                        onClick={() => {
+                          setCommunityQuestionTitle(
+                            `Question on: ${detail.video.title.slice(0, 120)}`,
+                          );
+                          setAskCommunityOpen(true);
+                        }}
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                        Ask a question about this video
+                      </Button>
+                    ) : (
+                      <Link to={path('/community/discover')}>
+                        <Button size="sm" variant="yellow">
+                          Join course community to ask
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
+
+                  {communityQuestions.length === 0 ? (
+                    <p className="text-xs text-muted">
+                      No questions linked to this course yet. Start the discussion above!
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-line/60">
+                      {communityQuestions.map((q) => (
+                        <Link
+                          key={q.id}
+                          to={path(`/community/courses/${q.communityId}?post=${q.id}`)}
+                          className="block py-3 transition-colors hover:text-primary-600"
+                        >
+                          <p className="text-sm font-medium text-fg">{q.title}</p>
+                          <p className="mt-0.5 text-[11px] text-muted">
+                            {q.authorName} · {q.replyCount} replies · {q.status}
+                          </p>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </GlassCard>
+              ) : null}
             </div>
+
+            <aside
+              className={
+                theatreMode
+                  ? 'min-w-0 space-y-4'
+                  : 'min-w-0 space-y-4 xl:sticky xl:top-20 xl:self-start'
+              }
+            >
+              <GlassCard className="space-y-3 p-4">
+                <h2 className="font-display text-sm font-semibold text-fg">Up next</h2>
+                {upNext.length === 0 ? (
+                  <p className="text-xs text-muted">
+                    More curated videos for this course will appear here as they are synced.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {upNext.map((v) => (
+                      <CompactVideoCard key={v.id} video={v} />
+                    ))}
+                  </div>
+                )}
+              </GlassCard>
+
+              {moreForCourse.length > 0 ? (
+                <GlassCard className="space-y-3 p-4">
+                  <h2 className="font-display text-sm font-semibold text-fg">
+                    {exp.isShs ? 'More for your subject' : 'More for your course'}
+                  </h2>
+                  <div className="space-y-2.5">
+                    {moreForCourse.map((v) => (
+                      <CompactVideoCard key={v.id} video={v} />
+                    ))}
+                  </div>
+                </GlassCard>
+              ) : null}
+            </aside>
           </div>
         )}
       </div>
 
-      {/* Share to Study Group Modal */}
       <Modal
         open={shareOpen}
         onClose={() => setShareOpen(false)}
@@ -598,7 +708,6 @@ export function WatchVideoPage() {
         </form>
       </Modal>
 
-      {/* Report Modal */}
       <Modal open={reportOpen} onClose={() => setReportOpen(false)} title="Report this video">
         <form
           onSubmit={(e) => {
@@ -639,6 +748,47 @@ export function WatchVideoPage() {
             </Button>
             <Button type="submit" variant="danger" loading={reportMutation.isPending}>
               Submit Report
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={askCommunityOpen}
+        onClose={() => setAskCommunityOpen(false)}
+        title="Ask a question about this video"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (communityQuestionTitle.trim() && communityQuestionBody.trim()) {
+              askCommunityMutation.mutate();
+            }
+          }}
+          className="space-y-4"
+        >
+          <input
+            type="text"
+            value={communityQuestionTitle}
+            onChange={(e) => setCommunityQuestionTitle(e.target.value)}
+            placeholder="Question title"
+            required
+            className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg"
+          />
+          <textarea
+            rows={4}
+            value={communityQuestionBody}
+            onChange={(e) => setCommunityQuestionBody(e.target.value)}
+            placeholder="Describe what you need help with from this video..."
+            required
+            className="w-full rounded-xl border border-line bg-surface p-2.5 text-sm text-fg"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setAskCommunityOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="yellow" loading={askCommunityMutation.isPending}>
+              Post Question
             </Button>
           </div>
         </form>

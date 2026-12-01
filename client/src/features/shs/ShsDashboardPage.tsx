@@ -298,7 +298,7 @@ export function ShsDashboardPage() {
         </div>
       ) : null}
       {/* 1. SHS Greeting & Encouraging Hero */}
-      <Card className="app-hero-warm relative overflow-hidden rounded-[24px] p-5 sm:p-6">
+      <Card className="app-hero-warm specular-rim relative overflow-hidden rounded-[28px] p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
             {user ? (

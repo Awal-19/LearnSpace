@@ -285,3 +285,7 @@ Added in migration `20261201100000_community_videos`:
 - `watch_progress` — per-user playback position, completion %, watched seconds, and `completedAt`.
 - `video_notes` — timestamped entries linked to `notes` under the student's course/subject.
 - `video_reports` — moderation reports (`reason`, `details`, `learnerScope`, `status`).
+
+### Classmate Discovery Privacy (`20261201120000_classmate_opt_in`)
+
+- `user_community_profiles.showInClassmates` default changed from `true` to `false` so students must opt in via Settings before appearing in **Suggested Students**.

@@ -798,12 +798,15 @@ describe('Community Videos (student, SHS safety, quota, moderation)', () => {
     const adminSvc = createAdminService({
       prisma: fake.prisma,
       env,
+      email: {} as any,
+      storage: {} as any,
       logger,
     });
 
     app = createApp(
       env,
       {
+        checkDb: async () => undefined,
         dashboardPrisma: fake.prisma,
         videos: {
           service: videosSvc,
@@ -965,5 +968,17 @@ describe('Community Videos (student, SHS safety, quota, moderation)', () => {
     expect(askRes.status).toBe(200);
     expect(askRes.body.answer.toLowerCase()).toContain('cannot watch');
     expect(askRes.body.answer).toContain('Competitive bidding steps');
+  });
+
+  it('logs and auto-flags non-embeddable videos on embed-error 150', async () => {
+    const errRes = await request(app)
+      .post('/api/v1/videos/vidProc001/embed-error')
+      .set('Authorization', `Bearer ${tokenFor(uniStudentA)}`)
+      .send({ errorCode: 150 });
+
+    expect(errRes.status).toBe(200);
+    expect(errRes.body.flagged).toBe(true);
+    expect(fake.stores.videos.get('vidProc001')?.embeddable).toBe(false);
+    expect(fake.stores.videoReports.size).toBe(1);
   });
 });

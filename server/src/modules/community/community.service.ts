@@ -535,7 +535,7 @@ export function createCommunityService(deps: CommunityServiceDeps) {
           userId: { not: userId },
           user: {
             status: 'active',
-            OR: [{ communityProfile: null }, { communityProfile: { showInClassmates: true } }],
+            communityProfile: { is: { showInClassmates: true } },
           },
         },
         take: 30,

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookmarkPlus,
+  Bot,
   CheckCircle2,
   EyeOff,
   Flag,
@@ -14,7 +15,6 @@ import {
   Search,
   Share2,
   ShieldBan,
-  Sparkles,
   ThumbsUp,
   Trash2,
   Users,
@@ -851,7 +851,7 @@ export function CourseCommunityPage() {
                 loading={awalLoading}
                 onClick={() => void handleAskAwalFirst()}
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <Bot className="h-3.5 w-3.5" aria-hidden="true" />
                 Ask AWAL first
               </Button>
             </div>
@@ -1096,7 +1096,7 @@ export function CourseCommunityPage() {
                     loading={awalLoading}
                     onClick={() => void handleDraftWithAwal()}
                   >
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    <Bot className="h-3 w-3" aria-hidden="true" />
                     Draft with AWAL
                   </Button>
                 </div>

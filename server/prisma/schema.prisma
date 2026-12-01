@@ -1830,7 +1830,7 @@ model UserCommunityProfile {
   helpedCount      Int       @default(0)
   acceptedCount    Int       @default(0)
   hideStats        Boolean   @default(false)
-  showInClassmates Boolean   @default(true)
+  showInClassmates Boolean   @default(false)
   rulesAcceptedAt  DateTime? @db.Timestamptz(3)
   mutedUntil       DateTime? @db.Timestamptz(3)
   createdAt        DateTime  @default(now()) @db.Timestamptz(3)

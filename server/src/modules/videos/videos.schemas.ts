@@ -54,6 +54,12 @@ export const reportVideoSchema = z
   })
   .strict();
 
+export const embedErrorSchema = z
+  .object({
+    errorCode: z.number().int().min(0).max(999),
+  })
+  .strict();
+
 export const shareVideoSchema = z
   .object({
     groupId: z.string().uuid(),

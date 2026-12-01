@@ -164,6 +164,7 @@ export function createVideosService(deps: VideosServiceDeps) {
         code: true,
         type: true,
         enrollmentStatus: true,
+        communityId: true,
         catalogueSubjectId: true,
         catalogueSubject: {
           select: {
@@ -1029,6 +1030,86 @@ export function createVideosService(deps: VideosServiceDeps) {
               normalizeCourseKey(c.name) === sourceMatch.source.courseKey),
         ) ?? null;
 
+      // Up next & More for your course (single request, no per-card loops)
+      const relatedSourceItems = prisma.videoSourceItem?.findMany
+        ? await prisma.videoSourceItem.findMany({
+            where: {
+              videoId: { not: videoId },
+              source: {
+                learnerScope: user.learnerType,
+                status: 'approved',
+                ...(matchedCourse?.catalogueSubjectId
+                  ? { subjectId: matchedCourse.catalogueSubjectId }
+                  : matchedCourse
+                    ? { courseKey: normalizeCourseKey(matchedCourse.name) }
+                    : {}),
+              },
+            },
+            orderBy: { position: 'asc' },
+            take: 12,
+            select: { videoId: true, source: { select: { title: true } } },
+          })
+        : [];
+
+      const relatedIds = Array.from(new Set(relatedSourceItems.map((i) => i.videoId)));
+      const relatedMeta = new Map<
+        string,
+        {
+          courseId: string | null;
+          courseLabel: string | null;
+          reason: string;
+          sourceType: 'curated' | 'cache' | 'live';
+        }
+      >();
+      for (const item of relatedSourceItems) {
+        if (!relatedMeta.has(item.videoId)) {
+          relatedMeta.set(item.videoId, {
+            courseId: matchedCourse?.id ?? null,
+            courseLabel: matchedCourse?.name ?? item.source.title,
+            reason: matchedCourse ? `Up next in ${matchedCourse.name}` : item.source.title,
+            sourceType: 'curated',
+          });
+        }
+      }
+      const relatedCards = await hydrateVideoCards({
+        userId,
+        learnerScope: user.learnerType,
+        candidateIds: relatedIds,
+        metaByVideoId: relatedMeta,
+      });
+
+      const communityId =
+        (matchedCourse as { communityId?: string | null } | null)?.communityId ?? null;
+      const communityQuestions =
+        communityId && prisma.communityPost?.findMany
+          ? await prisma.communityPost
+              .findMany({
+                where: {
+                  communityId,
+                  hidden: false,
+                  type: 'question',
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 6,
+                include: {
+                  author: { select: { name: true } },
+                  _count: { select: { replies: true } },
+                },
+              })
+              .then((rows) =>
+                rows.map((r) => ({
+                  id: r.id,
+                  communityId,
+                  title: r.title,
+                  status: r.status,
+                  replyCount: r._count?.replies ?? 0,
+                  authorName: r.author?.name ?? 'Student',
+                  createdAt: r.createdAt.toISOString(),
+                })),
+              )
+              .catch(() => [])
+          : [];
+
       return {
         video: {
           id: video.id,
@@ -1046,7 +1127,12 @@ export function createVideosService(deps: VideosServiceDeps) {
             user.learnerType === 'shs' ? null : `https://www.youtube.com/watch?v=${video.id}`,
         },
         matchedCourse: matchedCourse
-          ? { id: matchedCourse.id, name: matchedCourse.name, code: matchedCourse.code }
+          ? {
+              id: matchedCourse.id,
+              name: matchedCourse.name,
+              code: matchedCourse.code,
+              communityId,
+            }
           : null,
         saved: Boolean(saved),
         progress: progress
@@ -1065,8 +1151,47 @@ export function createVideosService(deps: VideosServiceDeps) {
               completedAt: null,
             },
         notes,
+        upNext: relatedCards.slice(0, 6),
+        moreForCourse: relatedCards.slice(6, 12),
+        communityQuestions,
         learnerType: user.learnerType,
       };
+    },
+
+    async recordEmbedError(userId: string, videoId: string, errorCode: number) {
+      logger.warn({ userId, videoId, errorCode }, 'YouTube embed playback error');
+      const [user, video] = await Promise.all([
+        prisma.user.findUnique({ where: { id: userId }, select: { learnerType: true } }),
+        prisma.video.findUnique({ where: { id: videoId }, select: { id: true, embeddable: true } }),
+      ]);
+      if (!user || !video) return { flagged: false };
+
+      const isEmbedBlocked =
+        errorCode === 101 || errorCode === 150 || errorCode === 153 || errorCode === 100;
+      if (!isEmbedBlocked) return { flagged: false };
+
+      if (errorCode === 101 || errorCode === 150) {
+        await prisma.video
+          .update({
+            where: { id: videoId },
+            data: { embeddable: false },
+          })
+          .catch(() => undefined);
+      }
+
+      await prisma.videoReport
+        .create({
+          data: {
+            userId,
+            videoId,
+            reason: 'broken',
+            details: `Auto-flagged: YouTube player error code ${errorCode}`,
+            learnerScope: user.learnerType,
+          },
+        })
+        .catch(() => undefined);
+
+      return { flagged: true };
     },
 
     async updateProgress(

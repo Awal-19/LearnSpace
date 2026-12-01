@@ -33,6 +33,13 @@ export interface CommunityHubCoreDeps {
   }) => Promise<void>;
 }
 
+export function formatPeerDisplayName(rawName: string): string {
+  const parts = rawName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'Student';
+  if (parts.length === 1) return parts[0]!;
+  return `${parts[0]} ${parts[parts.length - 1]![0]!.toUpperCase()}.`;
+}
+
 export function createCommunityHubService(deps: CommunityHubCoreDeps) {
   const {
     prisma,
@@ -161,28 +168,30 @@ export function createCommunityHubService(deps: CommunityHubCoreDeps) {
           orderBy: [{ members: { _count: 'desc' } }, { createdAt: 'desc' }],
           take: 6,
         }),
-        prisma.user.findMany({
-          where: {
-            id: { notIn: [userId, ...blockedList] },
-            learnerType: scope,
-            status: 'active',
-            OR: [{ communityProfile: { showInClassmates: true } }, { communityProfile: null }],
-          },
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-            schoolYear: true,
-            programme: true,
-            university: true,
-            communityProfile: {
-              select: { helpedCount: true, acceptedCount: true, hideStats: true },
-            },
-            communityMemberships: { select: { communityId: true } },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 18,
-        }),
+        scope === 'shs'
+          ? Promise.resolve([])
+          : prisma.user.findMany({
+              where: {
+                id: { notIn: [userId, ...blockedList] },
+                learnerType: scope,
+                status: 'active',
+                communityProfile: { is: { showInClassmates: true } },
+              },
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                schoolYear: true,
+                programme: true,
+                university: true,
+                communityProfile: {
+                  select: { helpedCount: true, acceptedCount: true, hideStats: true },
+                },
+                communityMemberships: { select: { communityId: true } },
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 18,
+            }),
         prisma.communityPost.findMany({
           where: {
             hidden: false,
@@ -245,7 +254,7 @@ export function createCommunityHubService(deps: CommunityHubCoreDeps) {
           const hideStats = peer.communityProfile?.hideStats ?? false;
           return {
             id: peer.id,
-            name: peer.name,
+            name: formatPeerDisplayName(peer.name),
             avatarUrl: peer.avatarUrl,
             subtitle:
               scope === 'shs'
@@ -517,38 +526,40 @@ export function createCommunityHubService(deps: CommunityHubCoreDeps) {
           orderBy: [{ members: { _count: 'desc' } }, { displayName: 'asc' }],
           take: 30,
         }),
-        prisma.user.findMany({
-          where: {
-            id: { notIn: [userId, ...blockedList] },
-            learnerType: scope,
-            status: 'active',
-            OR: [{ communityProfile: { showInClassmates: true } }, { communityProfile: null }],
-            ...(search
-              ? {
-                  AND: [
-                    {
-                      OR: [
-                        { name: { contains: search, mode: 'insensitive' } },
-                        { programme: { contains: search, mode: 'insensitive' } },
-                        { university: { contains: search, mode: 'insensitive' } },
+        scope === 'shs'
+          ? Promise.resolve([])
+          : prisma.user.findMany({
+              where: {
+                id: { notIn: [userId, ...blockedList] },
+                learnerType: scope,
+                status: 'active',
+                communityProfile: { is: { showInClassmates: true } },
+                ...(search
+                  ? {
+                      AND: [
+                        {
+                          OR: [
+                            { name: { contains: search, mode: 'insensitive' } },
+                            { programme: { contains: search, mode: 'insensitive' } },
+                            { university: { contains: search, mode: 'insensitive' } },
+                          ],
+                        },
                       ],
-                    },
-                  ],
-                }
-              : {}),
-          },
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-            schoolYear: true,
-            programme: true,
-            university: true,
-            communityProfile: { select: { helpedCount: true, hideStats: true } },
-            communityMemberships: { select: { communityId: true } },
-          },
-          take: 24,
-        }),
+                    }
+                  : {}),
+              },
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                schoolYear: true,
+                programme: true,
+                university: true,
+                communityProfile: { select: { helpedCount: true, hideStats: true } },
+                communityMemberships: { select: { communityId: true } },
+              },
+              take: 24,
+            }),
         prisma.communityPost.findMany({
           where: {
             hidden: false,
@@ -590,7 +601,7 @@ export function createCommunityHubService(deps: CommunityHubCoreDeps) {
           const hideStats = s.communityProfile?.hideStats ?? false;
           return {
             id: s.id,
-            name: s.name,
+            name: formatPeerDisplayName(s.name),
             avatarUrl: s.avatarUrl,
             subtitle:
               scope === 'shs'
@@ -733,7 +744,7 @@ export function createCommunityHubService(deps: CommunityHubCoreDeps) {
       if (!target || target.status !== 'active' || target.learnerType !== user.learnerType) {
         throw new AppError('NOT_FOUND', 'Student not found');
       }
-      if (target.communityProfile?.showInClassmates === false) {
+      if (target.communityProfile?.showInClassmates !== true) {
         throw new AppError('FORBIDDEN', 'This student has disabled classmate connections.');
       }
 

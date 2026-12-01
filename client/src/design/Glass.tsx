@@ -18,7 +18,7 @@ export function GlassCard({
   return (
     <div
       className={cn(
-        'min-w-0 rounded-2xl p-5 shadow-md backdrop-blur-[var(--backdrop-blur)] transition-all duration-base ease-soft sm:p-6',
+        'specular-rim min-w-0 rounded-[28px] p-5 shadow-md backdrop-blur-[var(--backdrop-blur)] backdrop-saturate-150 transition-all duration-base ease-soft sm:p-6 dark:shadow-[0_16px_40px_-8px_rgba(0,0,0,0.45),inset_0_1px_1px_0_rgba(255,255,255,0.28)]',
         bright
           ? 'glass-white'
           : 'border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))]',

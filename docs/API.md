@@ -506,3 +506,9 @@ All student endpoints require authentication (`Authorization: Bearer <token>`), 
 - `GET /api/admin/videos/blocklist`, `POST /api/admin/videos/blocklist`, `DELETE /api/admin/videos/blocklist/:id` — Manage blocked channel IDs and outbound domains.
 - `GET /api/admin/videos/coverage` — Coverage gaps (SHS subjects & popular university courses without curated videos) and most-watched videos.
 - `PATCH /api/admin/videos/settings` — Update `featureVideosUniversity`, `featureVideosShs`, `videoDailySearchBudget`, `videoSearchCacheDays`, `videoMinSeconds`, `videoMaxSeconds`.
+
+### Watch Page Focus Layout & Embed Error Reporting
+
+- `GET /api/v1/videos/:videoId` also returns `upNext`, `moreForCourse`, and `communityQuestions` (for the course/subject community) in the same single response.
+- `POST /api/v1/videos/:videoId/embed-error` — Logs player error codes (`2`, `5`, `100`, `101`, `150`, `153`) and automatically flags non-embeddable/unavailable videos (`100`, `101`, `150`, `153`) into the admin report queue (marking `embeddable = false` for `101`/`150`).
+- **Suggested Students Privacy:** `GET /api/v1/community/dashboard` and `GET /api/v1/community/discover` return `suggestedStudents` / `students` only for university accounts that have opted into `showInClassmates = true` (off by default), formatted as `FirstName L.` with no emails. `POST /api/v1/community/follow/:userId` enforces same-`learnerType` and opt-in checks.

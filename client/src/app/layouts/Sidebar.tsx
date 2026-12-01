@@ -17,10 +17,10 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: string }) {
       end={item.end}
       className={({ isActive }) =>
         cn(
-          'group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-fast ease-soft',
+          'group relative flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-all duration-fast ease-soft',
           isActive
-            ? 'border border-primary-900/10 bg-primary-900 font-semibold text-onPrimary shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.14] dark:text-onPrimary'
-            : 'text-muted hover:bg-primary-900/[0.06] hover:text-fg dark:hover:bg-onPrimary/[0.08] dark:hover:text-onPrimary',
+            ? 'border border-primary-900/10 bg-primary-900 font-semibold text-onPrimary shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
+            : 'text-muted hover:bg-primary-900/[0.06] hover:text-fg dark:hover:bg-onPrimary/[0.09] dark:hover:text-onPrimary',
         )
       }
     >
@@ -77,7 +77,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar flex-col overflow-hidden border-r border-line/80 bg-gradient-to-b from-surface/98 via-surface/95 to-primary-50/75 backdrop-blur-md dark:border-onPrimary/12 dark:from-primary-950/98 dark:via-primary-900/95 dark:to-primary-950/98 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar flex-col overflow-hidden border-r border-line/80 bg-gradient-to-b from-surface/94 via-surface/90 to-primary-50/75 backdrop-blur-2xl backdrop-saturate-150 dark:border-onPrimary/14 dark:from-primary-950/80 dark:via-primary-900/82 dark:to-primary-950/88 lg:flex">
       {/* Faint warm sunrise glow near the bottom of the sidebar */}
       <div
         aria-hidden="true"

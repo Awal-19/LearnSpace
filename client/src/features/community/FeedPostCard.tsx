@@ -2,12 +2,12 @@ import {
   Award,
   Bookmark,
   BookOpen,
+  Bot,
   CheckCircle2,
   HelpCircle,
   MessageSquare,
   Paperclip,
   Pin,
-  Sparkles,
   ThumbsUp,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -131,7 +131,7 @@ export function FeedPostCard({
           ) : null}
           {post.aiAttempt ? (
             <span className="inline-flex items-center gap-1 rounded-lg bg-primary-500/10 px-2 py-1 text-primary-700 dark:text-primary-300">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <Bot className="h-3 w-3" aria-hidden="true" />
               Includes AWAL first-pass
             </span>
           ) : null}

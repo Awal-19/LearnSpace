@@ -182,7 +182,7 @@ export function ProgressAnalyticsSection() {
         <div
           role="group"
           aria-label="Analytics date range"
-          className="inline-flex rounded-xl border border-line/70 bg-surface2/80 p-1 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]"
+          className="liquid-glass-subcard inline-flex rounded-full p-1"
         >
           {RANGE_OPTIONS.map((opt) => {
             const active = range === opt.id;
@@ -192,7 +192,7 @@ export function ProgressAnalyticsSection() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setRange(opt.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                     : 'text-muted hover:text-fg'

@@ -117,3 +117,9 @@ LearnSpace is a calm, all-in-one academic workspace for university students.
 - **Planned Courses (University):** On the **Courses** page, check **Course I will study later (Planned)** when adding or editing a course to include its videos in your feed without adding it to your timetable or GPA.
 - **Filtering & Search:** Filter by course/subject chip (or **All**) and search within the selected course. SHS accounts see only admin-approved channels and playlists with strict safety filtering.
 - **Watch Page:** Videos load only when you tap play. You can **Save for later**, **Share to a study group**, take **My notes** with optional timestamps (automatically saved to **Notes** under that course), **Report** a video, or **Ask AWAL** (using only the video title, description, and your notes — AWAL cannot watch videos).
+
+### Watch Page Focus Layout & Classmate Privacy
+
+- **Focus Layout:** Opening a video collapses the Community sidebar into a slim icon rail and hides the right social rail so the 16:9 player, **My notes**, and **Up next** have full room. Use **Theatre mode** (or press `t`) to expand the player across the full width.
+- **Notes & Timestamps:** Open the **My notes** tab (or press `n`), tap **Add timestamp** to capture the current playback time, and click any saved timestamp pill to jump back to that exact second. Drafts auto-save locally while you type.
+- **Classmate Privacy:** **Suggested Students** is off by default (`Let classmates find me` in Settings), displays first name and last initial only, and is never shown on SHS accounts.
