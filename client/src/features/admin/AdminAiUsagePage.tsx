@@ -190,10 +190,28 @@ export function AdminAiUsagePage() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={byFeature}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="feature" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                  <Tooltip />
+                  <CartesianGrid
+                    stroke="rgb(var(--color-border))"
+                    strokeDasharray="3 3"
+                    opacity={0.35}
+                  />
+                  <XAxis
+                    dataKey="feature"
+                    tick={{ fontSize: 11, fill: 'rgb(var(--color-text-muted))' }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: 'rgb(var(--color-text-muted))' }}
+                    allowDecimals={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '0.75rem',
+                      border: '1px solid rgb(var(--color-border))',
+                      backgroundColor: 'rgb(var(--color-surface))',
+                      color: 'rgb(var(--color-text))',
+                      fontSize: '12px',
+                    }}
+                  />
                   <Bar
                     dataKey="requests"
                     name="Requests"
@@ -216,10 +234,28 @@ export function AdminAiUsagePage() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={daily}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                  <Tooltip />
+                  <CartesianGrid
+                    stroke="rgb(var(--color-border))"
+                    strokeDasharray="3 3"
+                    opacity={0.35}
+                  />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 11, fill: 'rgb(var(--color-text-muted))' }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: 'rgb(var(--color-text-muted))' }}
+                    allowDecimals={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '0.75rem',
+                      border: '1px solid rgb(var(--color-border))',
+                      backgroundColor: 'rgb(var(--color-surface))',
+                      color: 'rgb(var(--color-text))',
+                      fontSize: '12px',
+                    }}
+                  />
                   <Bar
                     dataKey="requests"
                     name="Requests"

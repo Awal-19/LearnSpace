@@ -57,6 +57,8 @@ import { timetableRouter } from './modules/timetable/timetable.routes';
 import type { TimetableService } from './modules/timetable/timetable.service';
 import { usersRouter } from './modules/users/users.routes';
 import type { UsersService } from './modules/users/users.service';
+import { videosRouter } from './modules/videos/videos.routes';
+import type { VideosService } from './modules/videos/videos.service';
 
 export interface AppDeps extends HealthDeps {
   auth?: AuthService;
@@ -91,7 +93,8 @@ export interface AppDeps extends HealthDeps {
     isEmailVerified: (userId: string) => Promise<boolean>;
   };
   documents?: { service: DocumentsService; isEmailVerified: (userId: string) => Promise<boolean> };
-  admin?: { service: AdminService; prisma: PrismaClient };
+  videos?: { service: VideosService; isEmailVerified: (userId: string) => Promise<boolean> };
+  admin?: { service: AdminService; prisma: PrismaClient; videos?: VideosService };
   dashboardPrisma?: PrismaClient;
   isEmailVerified?: (userId: string) => Promise<boolean>;
 }
@@ -390,6 +393,16 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
       }),
     );
   }
+  if (deps.videos) {
+    app.use(
+      API_PREFIX,
+      videosRouter({
+        videos: deps.videos.service,
+        env,
+        isEmailVerified: deps.videos.isEmailVerified,
+      }),
+    );
+  }
   if (deps.dashboardPrisma) {
     app.use(API_PREFIX, dashboardRouter(deps.dashboardPrisma, env));
     app.use(API_PREFIX, analyticsRouter(deps.dashboardPrisma, env));
@@ -398,7 +411,12 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
     app.use(API_PREFIX, studentEngagementRouter(deps.admin.service, env));
     app.use(
       '/api/admin',
-      adminRouter({ admin: deps.admin.service, prisma: deps.admin.prisma, env }),
+      adminRouter({
+        admin: deps.admin.service,
+        prisma: deps.admin.prisma,
+        env,
+        videos: deps.admin.videos ?? deps.videos?.service,
+      }),
     );
   }
 

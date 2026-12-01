@@ -1,34 +1,36 @@
 /**
- * Shared design-token palette references for charts, course badges, and SVG graphics.
- * All CSS colours flow from src/design/tokens.css so there are zero ad-hoc component hexes.
+ * Central TypeScript mirrors of design tokens in `src/design/tokens.css`
+ * for third-party canvas/SVG APIs (Recharts, `<meta name="theme-color">`, course swatches).
  */
 
 export const CHART_SERIES = [
-  'var(--chart-1)', // Primary Blue / Sky Blue
-  'var(--chart-2)', // Sun Yellow
-  'var(--chart-3)', // Coral Red
-  'var(--chart-4)', // Sky / Mid Blue
-  'var(--chart-5)', // Neutral Ink
+  'var(--chart-1)', // 1. Primary Blue (#2563EB / #3B82F6)
+  'var(--chart-2)', // 2. Sun Yellow (#FFC83D)
+  'var(--chart-3)', // 3. Coral Red (#E63946)
+  'var(--chart-4)', // 4. Sky Blue (#60A5FA)
+  'var(--chart-5)', // 5. Deep Navy / Soft White (#0F1B3D / #F7F9FC)
 ] as const;
 
 export const CHART_GRID_STROKE = 'rgb(var(--color-border))';
+export const CHART_TICK_FILL = 'rgb(var(--color-text-muted))';
 export const CHART_SURFACE = 'rgb(var(--color-surface))';
+export const CHART_TEXT = 'rgb(var(--color-text))';
 
-export const DEFAULT_SUBJECT_COLOR = '#1769E8';
+export const DEFAULT_SUBJECT_COLOR = '#2563EB';
 
 export const META_THEME_COLORS = {
-  light: '#071F55',
-  dark: '#051233',
+  light: '#0F1B3D',
+  dark: '#0B1220',
 } as const;
 
-/** Ordered LearnSpace brand subject/course tag swatches (Blue, Sky, Navy, Yellow, Amber, Brand Red, Deep Navy, Slate). */
+/** Approved Red / Yellow / Blue / White course & subject colour picker swatches */
 export const RYBW_SUBJECT_SWATCHES = [
-  '#1769E8', // Brand Blue
+  '#2563EB', // Primary Blue
+  '#FFC83D', // Sun Yellow
+  '#E63946', // Coral Red
   '#60A5FA', // Sky Blue
-  '#071F55', // Deep Navy
-  '#FFC107', // Brand Yellow
-  '#F59E0B', // Amber
-  '#E52525', // Brand Red
-  '#1254C2', // Royal Blue
+  '#F59E0B', // Warm Amber
+  '#0F1B3D', // Deep Navy
+  '#1D4ED8', // Royal Blue
   '#475569', // Neutral Slate
 ] as const;

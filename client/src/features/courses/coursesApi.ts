@@ -3,11 +3,11 @@ import { request } from '../../lib/apiClient';
 
 export const COURSE_COLORS = [
   { hex: RYBW_SUBJECT_SWATCHES[0], label: 'Brand Blue' },
-  { hex: RYBW_SUBJECT_SWATCHES[1], label: 'Sky Blue' },
-  { hex: RYBW_SUBJECT_SWATCHES[2], label: 'Deep Navy' },
-  { hex: RYBW_SUBJECT_SWATCHES[3], label: 'Brand Yellow' },
+  { hex: RYBW_SUBJECT_SWATCHES[1], label: 'Brand Yellow' },
+  { hex: RYBW_SUBJECT_SWATCHES[2], label: 'Brand Red' },
+  { hex: RYBW_SUBJECT_SWATCHES[3], label: 'Sky Blue' },
   { hex: RYBW_SUBJECT_SWATCHES[4], label: 'Amber' },
-  { hex: RYBW_SUBJECT_SWATCHES[5], label: 'Brand Red' },
+  { hex: RYBW_SUBJECT_SWATCHES[5], label: 'Deep Navy' },
   { hex: RYBW_SUBJECT_SWATCHES[6], label: 'Royal Blue' },
   { hex: RYBW_SUBJECT_SWATCHES[7], label: 'Neutral Slate' },
 ] as const;
@@ -32,6 +32,7 @@ export interface CourseSummary {
   quizCount: number;
   studySeconds: number;
   type?: 'course' | 'subject';
+  enrollmentStatus?: 'current' | 'planned';
   catalogueSubjectId?: string | null;
   recommendationCount?: number;
   recommendationJobStatus?: string | null;
@@ -106,6 +107,7 @@ export interface CourseMutationPayload {
   creditHours?: number | null;
   semester?: string | null;
   level?: string | null;
+  enrollmentStatus?: 'current' | 'planned';
   color?: string | null;
   notes?: string | null;
 }
@@ -113,10 +115,12 @@ export interface CourseMutationPayload {
 export function listCourses(params?: {
   archived?: 'active' | 'archived' | 'all';
   semester?: string;
+  enrollmentStatus?: 'current' | 'planned' | 'all';
 }): Promise<CourseSummary[]> {
   const sp = new URLSearchParams();
   if (params?.archived) sp.set('archived', params.archived);
   if (params?.semester) sp.set('semester', params.semester);
+  if (params?.enrollmentStatus) sp.set('enrollmentStatus', params.enrollmentStatus);
   const qs = sp.toString();
   return request<CourseSummary[]>(`/courses${qs ? `?${qs}` : ''}`);
 }

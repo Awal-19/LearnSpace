@@ -4,8 +4,8 @@
   "description": "AI study tutor, notes, quizzes, focus tools, and study community.",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#071F55",
-  "background_color": "#051233",
+  "theme_color": "#0F1B3D",
+  "background_color": "#0B1220",
   "icons": [
     {
       "src": "/brand/icon-192.png",

@@ -102,7 +102,7 @@ function AnnouncementsAndMaintenanceBanner() {
           key={item.id}
           role="region"
           aria-label={`Announcement: ${item.title}`}
-          className="mb-4 flex items-start justify-between gap-3 rounded-lg border -primary-600/30 -primary-600/10 px-4 py-3 text-sm"
+          className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-primary-600/30 bg-primary-600/10 px-4 py-3 text-sm"
         >
           <div className="flex items-start gap-3">
             <Megaphone
@@ -229,14 +229,14 @@ function FeedbackWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
-        className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-30 inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-white/85 bg-white/85 text-xs font-medium text-fg shadow-md backdrop-blur-md transition-all hover:border-primary-300 hover:bg-white dark:border-line dark:bg-surface dark:hover:bg-surface2 lg:bottom-5 lg:right-6 lg:h-auto lg:w-auto lg:px-3.5 lg:py-2 ${
+        className={`glass-white fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-30 inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full text-xs font-semibold text-fg shadow-md transition-all hover:border-highlightYellow lg:bottom-5 lg:right-6 lg:h-auto lg:w-auto lg:px-3.5 lg:py-2 ${
           hiddenMobile
             ? 'pointer-events-none translate-y-4 opacity-0 lg:pointer-events-auto lg:translate-y-0 lg:opacity-100'
             : 'opacity-100'
         }`}
       >
         <MessageSquarePlus
-          className="h-4 w-4 text-primary-600 dark:text-primary-400"
+          className="h-4 w-4 text-highlightYellowText dark:text-highlightYellow"
           aria-hidden="true"
         />
         <span className="hidden lg:inline">Feedback</span>
@@ -267,7 +267,7 @@ function FeedbackWidget() {
               id="feedback-category"
               value={category}
               onChange={(e) => setCategory(e.target.value as 'bug' | 'suggestion' | 'abuse')}
-              className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg focus:-primary-600 focus:outline-none"
+              className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg focus:border-primary-600 focus:outline-none"
             >
               <option value="suggestion">Suggestion</option>
               <option value="bug">Bug report</option>

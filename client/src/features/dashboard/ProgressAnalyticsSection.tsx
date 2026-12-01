@@ -17,6 +17,7 @@ import {
   CartesianGrid,
   Cell,
   ComposedChart,
+  LabelList,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -26,8 +27,23 @@ import {
 } from 'recharts';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '../../design';
-import { CHART_SERIES } from '../../design/palette';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  GlassCard,
+  Skeleton,
+  useToast,
+} from '../../design';
+import {
+  CHART_GRID_STROKE,
+  CHART_SERIES,
+  CHART_SURFACE,
+  CHART_TEXT,
+  CHART_TICK_FILL,
+} from '../../design/palette';
 import { ApiError } from '../../lib/apiClient';
 import { generateDeck } from '../study/studyApi';
 import {
@@ -116,8 +132,9 @@ export function ProgressAnalyticsSection() {
 
   const chartTooltipStyle = {
     borderRadius: '12px',
-    border: '1px solid rgb(var(--color-border))',
-    backgroundColor: 'rgb(var(--color-surface))',
+    border: `1px solid ${CHART_GRID_STROKE}`,
+    backgroundColor: CHART_SURFACE,
+    color: CHART_TEXT,
     fontSize: '12px',
   };
 
@@ -151,7 +168,7 @@ export function ProgressAnalyticsSection() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
             <BarChart3 className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
@@ -165,7 +182,7 @@ export function ProgressAnalyticsSection() {
         <div
           role="group"
           aria-label="Analytics date range"
-          className="inline-flex rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
+          className="inline-flex rounded-xl border border-line/70 bg-surface2/80 p-1 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]"
         >
           {RANGE_OPTIONS.map((opt) => {
             const active = range === opt.id;
@@ -177,7 +194,7 @@ export function ProgressAnalyticsSection() {
                 onClick={() => setRange(opt.id)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
+                    ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                     : 'text-muted hover:text-fg'
                 }`}
               >
@@ -188,10 +205,10 @@ export function ProgressAnalyticsSection() {
         </div>
       </div>
 
-      {/* Analytics KPI Summary Row */}
+      {/* Analytics KPI Summary Row (Blue, Sun Yellow, Sky Blue, Coral Red) */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+        <GlassCard className="flex items-center gap-3 p-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-700 dark:bg-primary-600/30 dark:text-primary-300">
             <Clock className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
@@ -203,10 +220,10 @@ export function ProgressAnalyticsSection() {
               </span>
             </p>
           </div>
-        </Card>
+        </GlassCard>
 
-        <Card className="p-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-yellow-50 text-highlightYellowText dark:bg-yellow-500/15 dark:text-highlightYellowText">
+        <GlassCard bright className="flex items-center gap-3 p-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
             <Flame className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
@@ -218,10 +235,10 @@ export function ProgressAnalyticsSection() {
               </span>
             </p>
           </div>
-        </Card>
+        </GlassCard>
 
-        <Card className="p-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+        <GlassCard className="flex items-center gap-3 p-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-400/22 dark:text-primary-300">
             <Layers className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
@@ -235,10 +252,10 @@ export function ProgressAnalyticsSection() {
               </span>
             </p>
           </div>
-        </Card>
+        </GlassCard>
 
-        <Card className="p-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-successScale-50 text-success dark:bg-successScale-500/15 dark:text-success">
+        <GlassCard bright className="flex items-center gap-3 p-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-coral-100 text-accentRed dark:bg-coral-500/22 dark:text-accentRed">
             <Timer className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
@@ -249,12 +266,12 @@ export function ProgressAnalyticsSection() {
                 : '—'}
             </p>
           </div>
-        </Card>
+        </GlassCard>
       </div>
 
-      {/* Charts 2x2 Grid */}
+      {/* Charts 2x2 Grid — Ordered Series: Blue, Sun Yellow, Coral Red, Sky Blue + direct labels */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="p-5 space-y-3">
+        <GlassCard className="space-y-3 p-5">
           <h3 className="text-sm font-semibold text-fg">Study time per course (minutes)</h3>
           {analytics.studyTimeByCourse.length === 0 ? (
             <EmptyState
@@ -265,23 +282,35 @@ export function ProgressAnalyticsSection() {
           ) : (
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height={224}>
-                <BarChart data={analytics.studyTimeByCourse}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                <BarChart
+                  data={analytics.studyTimeByCourse}
+                  margin={{ top: 18, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" opacity={0.35} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                  <YAxis tick={{ fontSize: 11, fill: CHART_TICK_FILL }} allowDecimals={false} />
                   <Tooltip contentStyle={chartTooltipStyle} />
                   <Bar dataKey="minutes" name="Minutes studied" radius={[6, 6, 0, 0]}>
+                    <LabelList
+                      dataKey="minutes"
+                      position="top"
+                      fontSize={10}
+                      fill={CHART_TICK_FILL}
+                    />
                     {analytics.studyTimeByCourse.map((entry, idx) => (
-                      <Cell key={`${entry.courseId ?? 'none'}-${idx}`} fill={entry.color} />
+                      <Cell
+                        key={`${entry.courseId ?? 'none'}-${idx}`}
+                        fill={CHART_SERIES[idx % 4] ?? entry.color}
+                      />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
-        </Card>
+        </GlassCard>
 
-        <Card className="p-5 space-y-3">
+        <GlassCard bright className="space-y-3 p-5">
           <h3 className="text-sm font-semibold text-fg">Quiz scores over time (%)</h3>
           {analytics.quizScoreTrend.length === 0 ? (
             <EmptyState
@@ -292,10 +321,13 @@ export function ProgressAnalyticsSection() {
           ) : (
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height={224}>
-                <LineChart data={analytics.quizScoreTrend}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+                <LineChart
+                  data={analytics.quizScoreTrend}
+                  margin={{ top: 18, right: 12, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" opacity={0.35} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
                   <Tooltip contentStyle={chartTooltipStyle} />
                   <Line
                     type="monotone"
@@ -303,15 +335,22 @@ export function ProgressAnalyticsSection() {
                     name="Score %"
                     stroke={CHART_SERIES[0]}
                     strokeWidth={2.5}
-                    dot={{ r: 4 }}
-                  />
+                    dot={{ r: 4, fill: CHART_SERIES[1], stroke: CHART_SERIES[0], strokeWidth: 2 }}
+                  >
+                    <LabelList
+                      dataKey="accuracyPct"
+                      position="top"
+                      fontSize={10}
+                      fill={CHART_TICK_FILL}
+                    />
+                  </Line>
                 </LineChart>
               </ResponsiveContainer>
             </div>
           )}
-        </Card>
+        </GlassCard>
 
-        <Card className="p-5 space-y-3">
+        <GlassCard className="space-y-3 p-5">
           <h3 className="text-sm font-semibold text-fg">Flashcard reviews &amp; accuracy</h3>
           {!hasFlashcardData ? (
             <EmptyState
@@ -322,15 +361,22 @@ export function ProgressAnalyticsSection() {
           ) : (
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height={224}>
-                <ComposedChart data={analytics.flashcardActivityTrend}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 11 }} allowDecimals={false} />
+                <ComposedChart
+                  data={analytics.flashcardActivityTrend}
+                  margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" opacity={0.35} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                  <YAxis
+                    yAxisId="left"
+                    tick={{ fontSize: 11, fill: CHART_TICK_FILL }}
+                    allowDecimals={false}
+                  />
                   <YAxis
                     yAxisId="right"
                     orientation="right"
                     domain={[0, 100]}
-                    tick={{ fontSize: 11 }}
+                    tick={{ fontSize: 11, fill: CHART_TICK_FILL }}
                   />
                   <Tooltip contentStyle={chartTooltipStyle} />
                   <Bar
@@ -345,28 +391,30 @@ export function ProgressAnalyticsSection() {
                     type="monotone"
                     dataKey="accuracyPct"
                     name="Accuracy %"
-                    stroke={CHART_SERIES[0]}
+                    stroke={CHART_SERIES[3]}
                     strokeDasharray="5 4"
-                    strokeWidth={2}
+                    strokeWidth={2.5}
                     connectNulls
                   />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}
-        </Card>
+        </GlassCard>
 
-        <Card className="p-5 space-y-3">
+        <GlassCard bright className="space-y-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-fg">
               {taskHourTab === 'tasks' ? 'Tasks completed' : 'Best study hours'}
             </h3>
-            <div className="inline-flex rounded-lg bg-surface2 p-0.5 text-xs">
+            <div className="inline-flex rounded-lg border border-line/70 bg-surface2 p-0.5 text-xs dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]">
               <button
                 type="button"
                 onClick={() => setTaskHourTab('tasks')}
-                className={`rounded-md px-2.5 py-1 font-medium ${
-                  taskHourTab === 'tasks' ? 'bg-surface text-primary-600 shadow-sm' : 'text-muted'
+                className={`rounded-md px-2.5 py-1 font-semibold ${
+                  taskHourTab === 'tasks'
+                    ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
+                    : 'text-muted'
                 }`}
               >
                 Tasks ({analytics.summary.tasksCompleted})
@@ -374,8 +422,10 @@ export function ProgressAnalyticsSection() {
               <button
                 type="button"
                 onClick={() => setTaskHourTab('hours')}
-                className={`rounded-md px-2.5 py-1 font-medium ${
-                  taskHourTab === 'hours' ? 'bg-surface text-primary-600 shadow-sm' : 'text-muted'
+                className={`rounded-md px-2.5 py-1 font-semibold ${
+                  taskHourTab === 'hours'
+                    ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
+                    : 'text-muted'
                 }`}
               >
                 Best hours
@@ -393,17 +443,31 @@ export function ProgressAnalyticsSection() {
             ) : (
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height={224}>
-                  <BarChart data={analytics.tasksCompletedTrend}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                    <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                  <BarChart
+                    data={analytics.tasksCompletedTrend}
+                    margin={{ top: 18, right: 8, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      stroke={CHART_GRID_STROKE}
+                      strokeDasharray="3 3"
+                      opacity={0.35}
+                    />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                    <YAxis tick={{ fontSize: 11, fill: CHART_TICK_FILL }} allowDecimals={false} />
                     <Tooltip contentStyle={chartTooltipStyle} />
                     <Bar
                       dataKey="completed"
                       name="Tasks completed"
                       fill={CHART_SERIES[2]}
                       radius={[6, 6, 0, 0]}
-                    />
+                    >
+                      <LabelList
+                        dataKey="completed"
+                        position="top"
+                        fontSize={10}
+                        fill={CHART_TICK_FILL}
+                      />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -417,22 +481,32 @@ export function ProgressAnalyticsSection() {
           ) : (
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height={224}>
-                <BarChart data={activeHourBuckets}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                <BarChart
+                  data={activeHourBuckets}
+                  margin={{ top: 18, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" opacity={0.35} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                  <YAxis tick={{ fontSize: 11, fill: CHART_TICK_FILL }} allowDecimals={false} />
                   <Tooltip contentStyle={chartTooltipStyle} />
                   <Bar
                     dataKey="minutes"
                     name="Minutes studied"
-                    fill={CHART_SERIES[0]}
+                    fill={CHART_SERIES[3]}
                     radius={[6, 6, 0, 0]}
-                  />
+                  >
+                    <LabelList
+                      dataKey="minutes"
+                      position="top"
+                      fontSize={10}
+                      fill={CHART_TICK_FILL}
+                    />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
-        </Card>
+        </GlassCard>
       </div>
 
       {/* Weak Topics Card */}

@@ -18,6 +18,7 @@ export function CourseFormModal({ open, onClose, course, onSubmit }: CourseFormM
   const [creditHours, setCreditHours] = useState('');
   const [semester, setSemester] = useState('');
   const [level, setLevel] = useState('');
+  const [enrollmentStatus, setEnrollmentStatus] = useState<'current' | 'planned'>('current');
   const [color, setColor] = useState<string>(COURSE_COLORS[0].hex);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export function CourseFormModal({ open, onClose, course, onSubmit }: CourseFormM
     );
     setSemester(course?.semester ?? '');
     setLevel(course?.level ?? '');
+    setEnrollmentStatus(course?.enrollmentStatus ?? 'current');
     setColor(course?.color ?? COURSE_COLORS[0].hex);
     setNotes(course?.notes ?? '');
     setError(null);
@@ -68,6 +70,7 @@ export function CourseFormModal({ open, onClose, course, onSubmit }: CourseFormM
         creditHours: parsedCredits,
         semester: semester.trim() || null,
         level: level.trim() || null,
+        ...(exp.isShs ? {} : { enrollmentStatus }),
         color,
         notes: notes.trim() || null,
       });
@@ -222,6 +225,26 @@ export function CourseFormModal({ open, onClose, course, onSubmit }: CourseFormM
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />
+
+        {!exp.isShs ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-line bg-surface2/40 px-3.5 py-2.5 text-sm">
+            <input
+              id="course-planned-toggle"
+              type="checkbox"
+              checked={enrollmentStatus === 'planned'}
+              onChange={(e) => setEnrollmentStatus(e.target.checked ? 'planned' : 'current')}
+              className="mt-0.5 h-4 w-4 rounded border-line accent-primary-600"
+            />
+            <div>
+              <label htmlFor="course-planned-toggle" className="block font-medium text-fg">
+                Course I will study later (Planned)
+              </label>
+              <p className="text-xs text-muted">
+                Shows up in Community Videos without adding it to your active timetable or GPA.
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         <div className="flex justify-end gap-2.5 pt-2">
           <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>

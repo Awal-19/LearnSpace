@@ -186,7 +186,7 @@ export function SuperAdminGate({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
         <GlassCard className="w-full max-w-md p-6">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10 text-primary-600">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-highlightYellow text-onYellow shadow-sm">
             <Lock className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-center font-display text-xl font-semibold">

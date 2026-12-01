@@ -88,6 +88,8 @@ const schema = z.object({
   TAVILY_API_KEY: optionalString,
   BRAVE_SEARCH_API_KEY: optionalString,
   SERPER_API_KEY: optionalString,
+  YOUTUBE_API_KEY: optionalString,
+  YOUTUBE_DAILY_UNIT_CAP: z.coerce.number().int().positive().default(10000),
   STT_PROVIDER: z.enum(['nvidia_riva', 'openai_http', 'gemini']).default('nvidia_riva'),
   NVIDIA_ASR_GRPC_URL: z.string().trim().min(1).default('grpc.nvcf.nvidia.com:443'),
   NVIDIA_ASR_FUNCTION_ID: z.string().trim().min(1).default('d3fe9151-442b-4204-a70d-5fcc597fd610'),

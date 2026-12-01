@@ -221,42 +221,50 @@ function UniversityDashboardPage() {
       label: 'AI Tutor',
       desc: 'Ask questions & get step-by-step help',
       icon: MessageSquare,
-      accent: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+      accent: 'bg-highlightYellow text-onYellow shadow-sm',
+      bright: true,
     },
     {
       to: '/documents',
       label: 'Study from Docs',
       desc: 'Past questions, slides & practice sets',
       icon: FileText,
-      accent: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+      accent: 'bg-primary-100 text-primary-700 dark:bg-primary-600/25 dark:text-primary-300',
+      bright: false,
     },
     {
       to: '/notes',
       label: 'Course Notes',
       desc: 'Organize & search your lecture notes',
       icon: BookOpen,
-      accent: 'bg-successScale-50 text-success dark:bg-successScale-500/15 dark:text-success',
+      accent:
+        'border border-line bg-surface text-primary-900 dark:border-onPrimary/25 dark:bg-onPrimary/15 dark:text-onPrimary',
+      bright: true,
     },
     {
       to: '/study',
       label: 'Flashcards & Quiz',
       desc: 'Active recall & spaced practice',
       icon: GraduationCap,
-      accent: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+      accent: 'bg-primary-50 text-primary-600 dark:bg-primary-400/20 dark:text-primary-300',
+      bright: false,
     },
     {
       to: '/planner',
       label: 'Study Planner',
       desc: 'Track deadlines & study tasks',
       icon: CalendarClock,
-      accent: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+      accent:
+        'bg-yellow-100 text-highlightYellowText dark:bg-highlightYellow/20 dark:text-highlightYellow',
+      bright: false,
     },
     {
       to: '/focus',
       label: 'Focus Timer',
       desc: 'Deep work Pomodoro sessions',
       icon: Timer,
-      accent: 'bg-coral-100 text-accentRed dark:bg-coral-900/40 dark:text-accentRed',
+      accent: 'bg-coral-100 text-accentRed dark:bg-coral-500/22 dark:text-accentRed',
+      bright: true,
     },
   ];
 
@@ -264,17 +272,17 @@ function UniversityDashboardPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Hero Welcome Banner */}
       <Card className="app-hero-glass relative overflow-hidden rounded-[24px] p-6 sm:p-7">
-        {/* Soft curved translucent wave ribbons inside right edge */}
+        {/* Soft curved translucent RYWB wave ribbons inside right edge */}
         <svg
           aria-hidden="true"
           viewBox="0 0 420 220"
-          className="pointer-events-none absolute -right-4 -top-6 z-0 h-[230px] w-[420px] opacity-80 dark:opacity-20"
+          className="pointer-events-none absolute -right-4 -top-6 z-0 h-[230px] w-[420px] opacity-85 dark:opacity-35"
         >
           <defs>
             <linearGradient id="heroBannerWave" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0.1" />
-              <stop offset="55%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.7" />
-              <stop offset="100%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.45" />
+              <stop offset="0%" stopColor="rgb(var(--color-primary-400))" stopOpacity="0.22" />
+              <stop offset="52%" stopColor="rgb(var(--color-yellow-400))" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="rgb(var(--color-coral-500))" stopOpacity="0.32" />
             </linearGradient>
           </defs>
           <path d="M40,220 C120,125 225,135 280,0 L420,0 L420,220 Z" fill="url(#heroBannerWave)" />
@@ -290,18 +298,18 @@ function UniversityDashboardPage() {
               <Link
                 to={path('/profile')}
                 aria-label="Open your profile"
-                className="mt-1 hidden shrink-0 rounded-full ring-4 ring-white/90 shadow-md transition-transform hover:scale-105 dark:ring-surface sm:inline-flex"
+                className="avatar-ring-rywb mt-1 hidden shrink-0 shadow-md transition-transform hover:scale-105 sm:inline-flex"
               >
                 <Avatar
                   name={user.name}
                   src={user.avatarUrl}
                   size="lg"
-                  className="h-14 w-14 text-lg"
+                  className="h-14 w-14 text-lg ring-2 ring-surface dark:ring-primary-950"
                 />
               </Link>
             ) : null}
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary-200/80 bg-primary-100/70 px-3 py-1 text-xs font-medium text-primary-700 shadow-sm dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-300">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/60 bg-yellow-100/85 px-3 py-1 text-xs font-semibold text-highlightYellowText shadow-sm dark:border-highlightYellow/40 dark:bg-highlightYellow/15 dark:text-highlightYellow">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
                   {data.isFirstVisit ? 'Welcome to Your Workspace' : greetingInfo.timeGreeting}
@@ -322,20 +330,13 @@ function UniversityDashboardPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link to={path('/chat')}>
-              <Button
-                size="md"
-                className="rounded-full bg-brand-gradient px-5 shadow-[var(--glow-primary)]"
-              >
+              <Button size="md" variant="yellow" className="rounded-full px-5">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 Ask AI Tutor
               </Button>
             </Link>
             <Link to={path('/focus')}>
-              <Button
-                size="md"
-                variant="secondary"
-                className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-5 shadow-sm hover:bg-surface"
-              >
+              <Button size="md" variant="whiteOutline" className="rounded-full px-5">
                 <Timer className="h-4 w-4" aria-hidden="true" />
                 Start Focus
               </Button>
@@ -381,12 +382,16 @@ function UniversityDashboardPage() {
                 to={path(to)}
                 className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors ${
                   done
-                    ? 'border-successScale-500/30 bg-successScale-500/10 text-success dark:text-success'
-                    : 'border-line/80 bg-surface2/50 text-fg hover:border-primary-300 hover:bg-primary-50/50 dark:hover:bg-white/[0.06]'
+                    ? 'border-yellow-400/65 bg-yellow-100/80 text-highlightYellowText shadow-sm dark:border-highlightYellow/45 dark:bg-highlightYellow/15 dark:text-highlightYellow'
+                    : 'border-primary-200/90 bg-surface text-fg hover:border-primary-400 hover:bg-primary-50/50 dark:border-onPrimary/40 dark:bg-onPrimary/[0.04] dark:text-onPrimary dark:hover:border-onPrimary/75 dark:hover:bg-onPrimary/[0.09]'
                 }`}
               >
                 <CheckCircle2
-                  className={`h-4 w-4 shrink-0 ${done ? 'text-success dark:text-success' : 'text-muted/50'}`}
+                  className={`h-4 w-4 shrink-0 ${
+                    done
+                      ? 'text-yellow-600 dark:text-highlightYellow'
+                      : 'text-muted/70 dark:text-onPrimary/65'
+                  }`}
                   aria-hidden="true"
                 />
                 <span>{label}</span>
@@ -397,7 +402,7 @@ function UniversityDashboardPage() {
       ) : null}
 
       {/* Daily Summary Card */}
-      <Card className="p-5 sm:p-6 space-y-4">
+      <GlassCard className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-fg">Daily summary</h2>
@@ -406,25 +411,25 @@ function UniversityDashboardPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Badge tone="warning">
+            <Badge tone="sunrise">
               <Flame className="mr-1 h-3 w-3" aria-hidden="true" />
               {data.stats.streakDays}d streak
             </Badge>
-            <Badge tone="primary">{data.stats.hoursLast7Days}h in 7d</Badge>
+            <Badge tone="whiteGlass">{data.stats.hoursLast7Days}h in 7d</Badge>
           </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {/* 1. Hours studied = Blue */}
           <Link
             to={path('/focus')}
-            className="rounded-xl border border-line/85 bg-surface2/40 p-3.5 transition-colors hover:border-primary-300"
+            className="rounded-xl border border-line/85 bg-surface2/55 p-3.5 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-primary-400 dark:border-onPrimary/16 dark:bg-onPrimary/[0.05]"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Hours studied</span>
-              <Clock
-                className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400"
-                aria-hidden="true"
-              />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-600/30 dark:text-primary-300">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
             </div>
             <p className="mt-1.5 font-display text-lg font-bold text-fg tabular-nums">
               {todayStudyHours}h today
@@ -434,55 +439,61 @@ function UniversityDashboardPage() {
             </p>
           </Link>
 
+          {/* 2. Tasks done = Sun Yellow + brighter white-tinted glass */}
           <Link
             to={path('/planner')}
-            className="rounded-xl border border-line/85 bg-surface2/40 p-3.5 transition-colors hover:border-primary-300"
+            className="glass-white rounded-xl p-3.5 transition-all hover:-translate-y-0.5 hover:border-highlightYellow"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Tasks done</span>
-              <CheckCircle2
-                className="h-3.5 w-3.5 text-success dark:text-success"
-                aria-hidden="true"
-              />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-highlightYellow text-onYellow shadow-sm">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
             </div>
             <p className="mt-1.5 font-display text-lg font-bold text-fg tabular-nums">
               {todayTasksDone} done
             </p>
             <p className="mt-0.5 text-[11px] text-muted">
               {totalToday} open today
-              {data.overdueCount > 0 ? ` · ${data.overdueCount} overdue` : ''}
+              {data.overdueCount > 0 ? (
+                <span className="font-semibold text-accentRed"> · {data.overdueCount} due</span>
+              ) : null}
             </p>
           </Link>
 
+          {/* 3. Due flashcards = Sky Blue */}
           <Link
             to={path('/study?tab=decks')}
-            className="rounded-xl border border-line/85 bg-surface2/40 p-3.5 transition-colors hover:border-primary-300"
+            className="rounded-xl border border-line/85 bg-surface2/55 p-3.5 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-primary-400 dark:border-onPrimary/16 dark:bg-onPrimary/[0.05]"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Due flashcards</span>
-              <Layers
-                className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400"
-                aria-hidden="true"
-              />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-400/22 dark:text-primary-300">
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
             </div>
             <p className="mt-1.5 font-display text-lg font-bold text-fg tabular-nums">
               {dueFlashcardsCount} due
             </p>
-            <p className="mt-0.5 text-[11px] text-primary-600 dark:text-primary-400">
+            <p
+              className={`mt-0.5 text-[11px] font-medium ${
+                dueFlashcardsCount > 0 ? 'text-accentRed' : 'text-primary-600 dark:text-primary-400'
+              }`}
+            >
               {dueFlashcardsCount > 0 ? 'Review queue →' : 'Caught up'}
             </p>
           </Link>
 
+          {/* 4. Next class = Crisp White badge + brighter white-tinted glass */}
           <Link
             to={path('/timetable')}
-            className="rounded-xl border border-line/85 bg-surface2/40 p-3.5 transition-colors hover:border-primary-300"
+            className="glass-white rounded-xl p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary-400"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Next class</span>
-              <CalendarDays
-                className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400"
-                aria-hidden="true"
-              />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-surface text-primary-900 shadow-sm dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary">
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
             </div>
             <p className="mt-1.5 truncate text-sm font-bold text-fg">
               {nextClass
@@ -500,28 +511,28 @@ function UniversityDashboardPage() {
             </p>
           </Link>
 
+          {/* 5. Next exam = Coral Red */}
           <Link
             to={path('/exams')}
-            className="rounded-xl border border-line/85 bg-surface2/40 p-3.5 transition-colors hover:border-primary-300"
+            className="rounded-xl border border-coral-200/80 bg-coral-50/45 p-3.5 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-coral-400 dark:border-coral-400/28 dark:bg-coral-500/[0.09]"
           >
             <div className="flex items-center justify-between text-xs text-muted">
               <span>Next exam</span>
-              <CalendarClock
-                className="h-3.5 w-3.5 text-highlightYellowText dark:text-highlightYellowText"
-                aria-hidden="true"
-              />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accentRedFill text-onPrimary shadow-sm">
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
             </div>
             <p className="mt-1.5 truncate text-sm font-bold text-fg">
               {nextExam ? nextExam.title : 'No upcoming exam'}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-muted">
+            <p className="mt-0.5 truncate text-[11px] font-medium text-accentRed">
               {nextExam
                 ? `${formatExamCountdown(nextExam.startsAt).label}${nextExam.courseCode ? ` · ${nextExam.courseCode}` : ''}`
                 : 'Schedule exams'}
             </p>
           </Link>
         </div>
-      </Card>
+      </GlassCard>
 
       {/* Progress Analytics (date range filter, charts, best study hours, weak topics) */}
       <ProgressAnalyticsSection />
@@ -552,18 +563,8 @@ function UniversityDashboardPage() {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-[1.05fr_1fr]">
-          {/* Next class spotlight */}
-          <div
-            className="flex flex-col justify-between rounded-2xl border border-line/90 bg-primary-50/40 p-4 dark:bg-surface2/50"
-            style={
-              nextClass
-                ? {
-                    borderLeftWidth: '4px',
-                    borderLeftColor: nextClass.courseColor ?? DEFAULT_SUBJECT_COLOR,
-                  }
-                : undefined
-            }
-          >
+          {/* Next class spotlight (frosted white-glass, no left-edge bar) */}
+          <div className="glass-white flex flex-col justify-between rounded-2xl p-4">
             {nextClass ? (
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -682,7 +683,7 @@ function UniversityDashboardPage() {
       <Card className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-coral-100 text-accentRed dark:bg-coral-500/20 dark:text-accentRed">
               <CalendarClock className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
@@ -720,13 +721,17 @@ function UniversityDashboardPage() {
                 <Link
                   key={ex.id}
                   to={path(`/courses/${ex.courseId}`)}
-                  style={{ borderTopWidth: '3px', borderTopColor: accent }}
-                  className="flex flex-col justify-between gap-2.5 rounded-xl border border-line/85 bg-surface p-3.5 shadow-sm transition-colors hover:border-primary-300"
+                  className="glass-white flex flex-col justify-between gap-2.5 rounded-xl p-3.5 transition-all hover:-translate-y-0.5 hover:border-coral-400"
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <Badge tone={cd.tone}>{cd.label}</Badge>
-                      <span className="text-[11px] font-medium text-muted">
+                      <Badge tone={cd.tone === 'danger' ? 'coral' : cd.tone}>{cd.label}</Badge>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: accent }}
+                        />
                         {EXAM_TYPE_LABELS[ex.examType] ?? ex.examType}
                         {ex.weightPercent !== null ? ` · ${ex.weightPercent}%` : ''}
                       </span>
@@ -755,7 +760,7 @@ function UniversityDashboardPage() {
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold text-fg">Today&apos;s tasks</h2>
                 {data.overdueCount > 0 ? (
-                  <Badge tone="danger">{data.overdueCount} overdue</Badge>
+                  <Badge tone="coral">{data.overdueCount} overdue</Badge>
                 ) : null}
               </div>
               <Link
@@ -793,12 +798,12 @@ function UniversityDashboardPage() {
                       className="group flex min-w-0 items-center gap-2.5 text-left text-sm hover:text-primary-600"
                     >
                       <CheckCircle2
-                        className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-successScale-500"
+                        className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-highlightYellow"
                         aria-hidden="true"
                       />
                       <span className="truncate font-medium">{t.title}</span>
                     </button>
-                    <Badge tone={t.priority === 'high' ? 'danger' : 'neutral'}>{t.priority}</Badge>
+                    <Badge tone={t.priority === 'high' ? 'coral' : 'neutral'}>{t.priority}</Badge>
                   </div>
                 ))}
               </div>
@@ -940,7 +945,11 @@ function UniversityDashboardPage() {
               <Link
                 key={item.to}
                 to={path(item.to)}
-                className="group flex items-center gap-3.5 rounded-2xl border border-line/80 bg-surface p-4 shadow-sm transition-all duration-fast ease-soft hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md dark:hover:border-primary-500/40"
+                className={`group flex items-center gap-3.5 rounded-2xl p-4 transition-all duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md ${
+                  item.bright
+                    ? 'glass-white hover:border-highlightYellow'
+                    : 'border border-line/80 bg-surface/90 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface/82'
+                }`}
               >
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.accent}`}

@@ -110,3 +110,10 @@ LearnSpace is a calm, all-in-one academic workspace for university students.
 
 - Open any SHS subject and **tap a topic** to read the full structured lesson (objectives, explanations, key terms, Ghanaian examples, worked examples, common mistakes, and 5-question Check Yourself).
 - Use **A-/A+** to adjust text size, **Read aloud** (with play/pause/speed), **Save to my notes**, **Make flashcards from this lesson**, **Take a quiz on this topic**, or **Report a mistake**.
+
+## Community Videos (`/community/videos`)
+
+- **Videos Tab (SHS: Learn):** Open **Community → Videos** (or **Learn** for SHS) to browse educational videos matched to your courses or subjects.
+- **Planned Courses (University):** On the **Courses** page, check **Course I will study later (Planned)** when adding or editing a course to include its videos in your feed without adding it to your timetable or GPA.
+- **Filtering & Search:** Filter by course/subject chip (or **All**) and search within the selected course. SHS accounts see only admin-approved channels and playlists with strict safety filtering.
+- **Watch Page:** Videos load only when you tap play. You can **Save for later**, **Share to a study group**, take **My notes** with optional timestamps (automatically saved to **Notes** under that course), **Report** a video, or **Ask AWAL** (using only the video title, description, and your notes — AWAL cannot watch videos).

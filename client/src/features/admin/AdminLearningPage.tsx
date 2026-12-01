@@ -109,10 +109,28 @@ export function AdminLearningPage() {
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={popularCourses}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                <Tooltip />
+                <CartesianGrid
+                  stroke="rgb(var(--color-border))"
+                  strokeDasharray="3 3"
+                  opacity={0.35}
+                />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 11, fill: 'rgb(var(--color-text-muted))' }}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: 'rgb(var(--color-text-muted))' }}
+                  allowDecimals={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: '0.75rem',
+                    border: '1px solid rgb(var(--color-border))',
+                    backgroundColor: 'rgb(var(--color-surface))',
+                    color: 'rgb(var(--color-text))',
+                    fontSize: '12px',
+                  }}
+                />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
                 <Bar dataKey="notes" name="Notes" fill={CHART_SERIES[0]} radius={[6, 6, 0, 0]} />
                 <Bar dataKey="tasks" name="Tasks" fill={CHART_SERIES[1]} radius={[6, 6, 0, 0]} />

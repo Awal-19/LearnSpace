@@ -158,7 +158,7 @@ function ChatPageView({
 
   const coursesQuery = useQuery({
     queryKey: ['courses', 'active'],
-    queryFn: () => listCourses({ archived: 'active' }).catch(() => []),
+    queryFn: () => listCourses({ archived: 'active', enrollmentStatus: 'current' }).catch(() => []),
   });
   const courses = useMemo(() => coursesQuery.data ?? [], [coursesQuery.data]);
   const courseById = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);

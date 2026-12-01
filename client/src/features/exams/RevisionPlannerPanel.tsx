@@ -392,7 +392,7 @@ export function RevisionPlannerPanel({ exams, courses }: RevisionPlannerPanelPro
                         onClick={() => toggleDayOff(d.value)}
                         className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                           active
-                            ? 'border-primary-500 bg-primary-600 text-white'
+                            ? 'border-primary-500 bg-primary-600 text-onPrimary'
                             : 'border-line bg-surface2/50 text-fg hover:border-primary-300'
                         }`}
                       >

@@ -65,14 +65,14 @@ export function DictationMicButton({
       title={isListening ? 'Stop dictation' : holdMode ? 'Hold to dictate' : 'Start dictation'}
       className={`relative inline-flex ${sizeClass} shrink-0 items-center justify-center rounded-full transition-all duration-base ease-soft disabled:opacity-40 ${
         isListening
-          ? 'bg-danger text-white shadow-[0_0_18px_rgba(239,68,68,0.45)] ring-4 ring-danger/25'
-          : 'text-muted hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-white/[0.08] dark:hover:text-primary-400'
+          ? 'bg-accentRedFill text-onPrimary shadow-[var(--glow-coral)] ring-4 ring-accentRed/25'
+          : 'text-muted hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-onPrimary/[0.08] dark:hover:text-primary-400'
       }`}
     >
       {isListening ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-danger/50 motion-safe:animate-ping"
+          className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-accentRed/50 motion-safe:animate-ping"
         />
       ) : null}
       {isBusy ? (
@@ -135,7 +135,7 @@ export function DictationStatusBar({
             <button
               type="button"
               onClick={() => void dictation.confirmPermissionAndStart()}
-              className="rounded-lg bg-primary-600 px-3 py-1 font-semibold text-white hover:bg-primary-700"
+              className="rounded-lg bg-primary-600 px-3 py-1 font-semibold text-onPrimary hover:bg-primary-700"
             >
               Allow microphone
             </button>
@@ -144,14 +144,14 @@ export function DictationStatusBar({
       ) : null}
 
       {isListening || isTranscribing || isRequesting ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line/70 bg-[rgb(var(--glass-bg))] px-3 py-2 text-xs shadow-sm backdrop-blur-xl dark:border-white/[0.08]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line/70 bg-[rgb(var(--glass-bg))] px-3 py-2 text-xs shadow-sm backdrop-blur-xl dark:border-onPrimary/[0.08]">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             {isListening ? (
               <>
                 <span className="flex h-4 items-end gap-0.5" aria-hidden="true">
                   {bars}
                 </span>
-                <span className="font-semibold text-danger">Listening...</span>
+                <span className="font-semibold text-accentRed">Listening...</span>
                 <span className="font-mono text-[11px] text-muted tabular-nums">
                   {formatSeconds(dictation.elapsedSeconds)} / {formatSeconds(dictation.maxSeconds)}
                 </span>
@@ -180,7 +180,7 @@ export function DictationStatusBar({
               <button
                 type="button"
                 onClick={dictation.stop}
-                className="rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-700"
+                className="rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-onPrimary hover:bg-primary-700"
               >
                 Done
               </button>
@@ -223,7 +223,7 @@ export function DictationStatusBar({
               <button
                 type="button"
                 onClick={() => void dictation.retryUpload()}
-                className="inline-flex items-center gap-1 rounded-lg bg-danger px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90"
+                className="inline-flex items-center gap-1 rounded-lg bg-dangerFill px-2.5 py-1 text-[11px] font-semibold text-onPrimary hover:opacity-90"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 Retry

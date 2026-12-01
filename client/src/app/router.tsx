@@ -69,6 +69,15 @@ const CourseCommunityPage = lazy(() =>
 const StudyGroupPage = lazy(() =>
   import('../features/community/StudyGroupPage').then((m) => ({ default: m.StudyGroupPage })),
 );
+const VideosPage = lazy(() =>
+  import('../features/videos/VideosPage').then((m) => ({ default: m.VideosPage })),
+);
+const WatchVideoPage = lazy(() =>
+  import('../features/videos/WatchVideoPage').then((m) => ({ default: m.WatchVideoPage })),
+);
+const AdminVideosPage = lazy(() =>
+  import('../features/admin/AdminVideosPage').then((m) => ({ default: m.AdminVideosPage })),
+);
 const RequireAdmin = lazy(() =>
   import('../features/admin/RequireAdmin').then((m) => ({ default: m.RequireAdmin })),
 );
@@ -275,6 +284,14 @@ export const appRoutes: RouteObject[] = [
     element: withSuspense(<StudyGroupPage />),
   },
   {
+    path: 'community/videos',
+    element: withSuspense(<VideosPage />),
+  },
+  {
+    path: 'community/videos/:videoId',
+    element: withSuspense(<WatchVideoPage />),
+  },
+  {
     path: 'profile',
     element: withSuspense(<ProfilePage />),
   },
@@ -361,6 +378,7 @@ export const routes: RouteObject[] = [
           { path: 'ai-usage', element: withSuspense(<AdminAiUsagePage />) },
           { path: 'content', element: withSuspense(<AdminContentPage />) },
           { path: 'learning', element: withSuspense(<AdminLearningPage />) },
+          { path: 'videos', element: withSuspense(<AdminVideosPage />) },
           { path: 'shs', element: withSuspense(<AdminShsPage />) },
           { path: 'announcements', element: withSuspense(<AdminAnnouncementsPage />) },
           { path: 'feedback', element: withSuspense(<AdminFeedbackPage />) },

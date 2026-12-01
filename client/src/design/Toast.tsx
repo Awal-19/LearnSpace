@@ -28,7 +28,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 
 const icons = { success: CheckCircle2, error: XCircle, info: Info };
 const accents: Record<ToastKind, string> = {
-  success: 'text-success',
+  success: 'text-highlightYellowText dark:text-highlightYellow',
   error: 'text-danger',
   info: 'text-info',
 };
@@ -88,7 +88,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={toast.id}
-              className="pointer-events-auto flex w-full max-w-sm animate-fade-up items-start gap-3 rounded-lg border border-line bg-surface p-4 shadow-lg"
+              className="pointer-events-auto flex w-full max-w-sm animate-fade-up items-start gap-3 rounded-xl border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] p-4 shadow-lg backdrop-blur-xl"
             >
               <Icon
                 className={cn('mt-0.5 h-5 w-5 shrink-0', accents[toast.kind])}

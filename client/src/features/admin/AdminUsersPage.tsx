@@ -114,9 +114,9 @@ export function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:p-6">
+      <div className="admin-hero-band flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 shadow-sm sm:p-6">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
             <Users className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -244,7 +244,7 @@ export function AdminUsersPage() {
         <GlassCard className="overflow-hidden !p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 border-b border-line bg-surface2/70 text-xs uppercase tracking-wider text-muted">
+              <thead className="sticky top-0 border-b border-line bg-surface2/80 text-xs uppercase tracking-wider text-muted dark:border-onPrimary/14 dark:bg-onPrimary/[0.08]">
                 <tr>
                   <th className="px-4 py-3">
                     <input
@@ -285,9 +285,12 @@ export function AdminUsersPage() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line/80">
+              <tbody className="divide-y divide-line/80 dark:divide-onPrimary/10">
                 {items.map((u) => (
-                  <tr key={u.id} className="transition-colors hover:bg-surface2/50">
+                  <tr
+                    key={u.id}
+                    className="bg-surface/65 transition-colors even:bg-primary-50/35 hover:bg-primary-50/80 dark:bg-onPrimary/[0.02] dark:even:bg-onPrimary/[0.06] dark:hover:bg-onPrimary/[0.12]"
+                  >
                     <td className="px-4 py-3">
                       <input
                         type="checkbox"
@@ -298,11 +301,17 @@ export function AdminUsersPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
-                        <Avatar name={u.name} size="sm" />
+                        <Avatar
+                          name={u.name}
+                          size="sm"
+                          className={
+                            u.role === 'super_admin' ? 'ring-2 ring-highlightYellow' : undefined
+                          }
+                        />
                         <div className="min-w-0">
                           <Link
                             to={`/admin/users/${u.id}`}
-                            className="inline-flex items-center gap-1 font-medium text-fg hover:text-primary-600 hover:underline"
+                            className="inline-flex items-center gap-1 font-medium text-fg hover:text-primary-600 hover:underline dark:hover:text-highlightYellow"
                           >
                             <span>{u.name}</span>
                             {u.emailVerified ? <VerifiedBadge /> : null}
@@ -312,13 +321,23 @@ export function AdminUsersPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge tone="neutral">{u.role}</Badge>
+                      <Badge
+                        tone={
+                          u.role === 'super_admin'
+                            ? 'gold'
+                            : u.role === 'admin'
+                              ? 'primary'
+                              : 'whiteGlass'
+                        }
+                      >
+                        {u.role}
+                      </Badge>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge tone={u.status === 'active' ? 'success' : 'danger'}>{u.status}</Badge>
+                      <Badge tone={u.status === 'active' ? 'primary' : 'danger'}>{u.status}</Badge>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge tone={u.emailVerified ? 'success' : 'warning'}>
+                      <Badge tone={u.emailVerified ? 'yellow' : 'coral'}>
                         {u.emailVerified ? 'Yes' : 'No'}
                       </Badge>
                     </td>

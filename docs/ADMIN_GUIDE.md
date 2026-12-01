@@ -89,3 +89,11 @@ This guide explains how to access and use each page of the LearnSpace Admin Cons
 ## Topic Lessons & Review Workflow (Admin)
 
 - **Lessons Panel (`/admin/shs`):** View every syllabus topic's lesson status (`MISSING`, `DRAFT`, `REVIEWED`, `APPROVED`), opens count, and completions; approve lessons, regenerate individual lessons, bulk-generate missing lessons per subject, and resolve student mistake reports.
+
+## Community Videos Administration (`/admin/videos`)
+
+- **Feature Switches:** Turn Community Videos on or off separately for **University** (`featureVideosUniversity`) and **SHS** (`featureVideosShs`) in the page header.
+- **Quota & Cache Monitoring:** View today's live search budget (`videoDailySearchBudget`, default 60 calls/day), total API units used (Pacific Time reset), and cache hit rate. An automatic warning banner and audit log (`videos.quota_80_warning`) trigger at **80%** usage; at **100%**, live search pauses automatically while curated and cached videos remain available.
+- **Curated Sources:** Attach trusted YouTube channels or playlists to a university course name (normalised across universities) or an SHS subject. Review student-suggested channels (`pending`), approve, block, or trigger an immediate `Sync`.
+- **Reports & Global Hide:** Review student reports in the **Reports** tab with one-click **Dismiss**, **Hide for everyone**, or **Block channel** actions. Every action writes to `audit_logs`.
+- **Blocklist & Coverage:** Block specific YouTube channel IDs or outbound domains in **Blocklist**, and inspect **Coverage & Popular** to see which SHS subjects or popular university courses still need curated channels.

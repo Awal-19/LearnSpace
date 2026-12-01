@@ -311,7 +311,7 @@ export function SettingsPage() {
                 onClick={() => setForm({ ...form, aiResponseStyle: style })}
                 className={`rounded-xl border px-3.5 py-2 text-sm font-medium capitalize transition-colors ${
                   active
-                    ? 'border-primary-600 bg-primary-600 text-white'
+                    ? 'border-primary-600 bg-primary-600 text-onPrimary'
                     : 'border-line bg-surface2/50 text-fg hover:border-primary-400'
                 }`}
               >

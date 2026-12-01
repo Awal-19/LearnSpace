@@ -25,6 +25,7 @@ export interface PublicCourse {
   quizCount: number;
   studySeconds: number;
   type: 'course' | 'subject';
+  enrollmentStatus: 'current' | 'planned';
   catalogueSubjectId: string | null;
   recommendationCount: number;
   recommendationJobStatus: string | null;
@@ -128,6 +129,8 @@ function toPublicCourse(
     quizCount: c._count?.quizzes ?? 0,
     studySeconds,
     type: (c as { type?: 'course' | 'subject' }).type ?? 'course',
+    enrollmentStatus:
+      (c as { enrollmentStatus?: 'current' | 'planned' }).enrollmentStatus ?? 'current',
     catalogueSubjectId: (c as { catalogueSubjectId?: string | null }).catalogueSubjectId ?? null,
     recommendationCount,
     recommendationJobStatus,
@@ -188,6 +191,9 @@ export function createCoursesService({
             ? { archivedAt: { not: null } }
             : {}),
         ...(query.semester ? { semester: query.semester } : {}),
+        ...(query.enrollmentStatus && query.enrollmentStatus !== 'all'
+          ? { enrollmentStatus: query.enrollmentStatus }
+          : {}),
       };
 
       const [courses, secondsMap, recCounts, latestJobs] = await Promise.all([
@@ -441,6 +447,7 @@ export function createCoursesService({
           semester: input.semester ?? null,
           level: input.level ?? null,
           type: input.type ?? 'course',
+          enrollmentStatus: input.enrollmentStatus ?? 'current',
           catalogueSubjectId: input.catalogueSubjectId ?? null,
           color: input.color ?? '#2563EB',
           courseNotes: input.notes ?? null,
@@ -482,6 +489,9 @@ export function createCoursesService({
         ...(input.creditHours !== undefined ? { creditHours: input.creditHours } : {}),
         ...(input.semester !== undefined ? { semester: input.semester } : {}),
         ...(input.level !== undefined ? { level: input.level } : {}),
+        ...(input.enrollmentStatus !== undefined
+          ? { enrollmentStatus: input.enrollmentStatus }
+          : {}),
         ...(input.color !== undefined ? { color: input.color } : {}),
         ...(input.notes !== undefined ? { courseNotes: input.notes } : {}),
         ...(input.archived !== undefined ? { archivedAt: input.archived ? new Date() : null } : {}),

@@ -213,7 +213,7 @@ export function AvatarCreatorPanel({
         {/* Live Preview Stage */}
         <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-line/80 bg-gradient-to-b from-primary-50/70 to-surface p-4 dark:from-primary-500/10 dark:to-surface2/50">
           <div className="flex flex-col items-center gap-3">
-            <div className="h-40 w-40 overflow-hidden rounded-full border-4 border-white shadow-[0_14px_32px_-12px_rgba(37,99,235,0.28)] dark:border-surface2">
+            <div className="h-40 w-40 overflow-hidden rounded-full border-4 border-surface shadow-glow dark:border-surface2">
               <AvatarIllustration ref={svgRef} config={config} className="h-full w-full" />
             </div>
 

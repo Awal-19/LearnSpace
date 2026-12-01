@@ -56,7 +56,7 @@ export function ExamsPage() {
 
   const coursesQuery = useQuery({
     queryKey: ['courses', 'active'],
-    queryFn: () => listCourses({ archived: 'active' }).catch(() => []),
+    queryFn: () => listCourses({ archived: 'active', enrollmentStatus: 'current' }).catch(() => []),
   });
 
   const exams = useMemo(() => examsQuery.data?.items ?? [], [examsQuery.data?.items]);
@@ -108,9 +108,9 @@ export function ExamsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Hero Header */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="app-hero-glass flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accentRedFill text-onPrimary shadow-sm">
             <CalendarClock className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -125,15 +125,16 @@ export function ExamsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button type="button" variant="secondary" onClick={() => setTab('revision')}>
+          <Button type="button" variant="whiteOutline" onClick={() => setTab('revision')}>
             <Sparkles
-              className="h-4 w-4 text-primary-600 dark:text-primary-400"
+              className="h-4 w-4 text-highlightYellowText dark:text-highlightYellow"
               aria-hidden="true"
             />
             AI Revision Plan
           </Button>
           <Button
             type="button"
+            variant="yellow"
             onClick={() => {
               setEditingExam(null);
               setModalOpen(true);

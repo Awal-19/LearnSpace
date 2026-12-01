@@ -251,7 +251,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
                     onClick={() => toggleType(opt.value)}
                     className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                       active
-                        ? 'border-primary-600 bg-primary-600 text-white'
+                        ? 'border-primary-600 bg-primary-600 text-onPrimary'
                         : 'border-line bg-app text-fg hover:bg-surface2'
                     }`}
                   >
@@ -330,7 +330,7 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
                       onClick={() => togglePage(p.index)}
                       className={`rounded px-2 py-1 text-xs ${
                         picked
-                          ? 'bg-primary-600 text-white'
+                          ? 'bg-primary-600 text-onPrimary'
                           : 'bg-surface2 text-fg hover:bg-surface'
                       }`}
                     >

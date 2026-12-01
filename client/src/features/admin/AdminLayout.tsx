@@ -4,6 +4,7 @@ import {
   BarChart3,
   Cpu,
   FileSearch,
+  Film,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -29,6 +30,7 @@ const ADMIN_NAV = [
   { to: '/admin/ai-usage', label: 'AI Usage', icon: Cpu, superOnly: false },
   { to: '/admin/content', label: 'Content', icon: FileSearch, superOnly: false },
   { to: '/admin/learning', label: 'Learning', icon: GraduationCap, superOnly: false },
+  { to: '/admin/videos', label: 'Videos', icon: Film, superOnly: false },
   { to: '/admin/shs', label: 'SHS & Safety', icon: ShieldCheck, superOnly: false },
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone, superOnly: false },
   { to: '/admin/feedback', label: 'Feedback', icon: MessageSquareWarning, superOnly: false },
@@ -95,29 +97,20 @@ export function AdminLayout() {
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden border-r border-line/80 bg-surface/90 backdrop-blur-xl transition-transform duration-base ease-soft lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden border-r border-line/80 bg-gradient-to-b from-surface/98 via-surface/95 to-primary-50/75 backdrop-blur-xl transition-transform duration-base ease-soft dark:border-onPrimary/12 dark:from-primary-950/98 dark:via-primary-900/95 dark:to-primary-950/98 lg:translate-x-0',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <svg
+        <div
           aria-hidden="true"
-          viewBox="0 0 260 220"
-          className="pointer-events-none absolute bottom-0 left-0 z-0 h-56 w-full opacity-55 dark:opacity-15"
-        >
-          <defs>
-            <linearGradient id="adminSidebarWave" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0.1" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M0,45 C75,85 110,145 190,185 C225,202 248,212 260,220 L0,220 Z"
-            fill="url(#adminSidebarWave)"
-          />
-          <path d="M0,105 C60,135 95,180 155,220 L0,220 Z" fill="url(#adminSidebarWave)" />
-        </svg>
+          className="pointer-events-none absolute -bottom-12 -left-10 z-0 h-56 w-64 rounded-full opacity-55 blur-2xl dark:opacity-30"
+          style={{
+            background:
+              'radial-gradient(circle, rgb(var(--color-yellow-400) / 0.26) 0%, rgb(var(--color-coral-500) / 0.2) 55%, transparent 78%)',
+          }}
+        />
 
-        <div className="relative z-10 flex h-16 items-center justify-between border-b border-line/50 px-5">
+        <div className="relative z-10 flex h-16 items-center justify-between border-b border-line/60 px-5 dark:border-onPrimary/12">
           <NavLink
             to="/admin"
             aria-label="LearnSpace Admin Console"
@@ -142,46 +135,82 @@ export function AdminLayout() {
           <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted/80">
             Console
           </p>
-          {ADMIN_NAV.filter((item) => !item.superOnly || user?.role === 'super_admin').map(
-            (item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setSidebarOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-fast ease-soft',
-                      isActive
-                        ? 'bg-gradient-to-r from-primary-50 via-primary-50/90 to-primary-100/50 font-semibold text-primary-600 shadow-sm dark:from-primary-500/20 dark:to-primary-500/10 dark:text-primary-300'
-                        : 'text-muted hover:bg-primary-50/50 hover:text-fg dark:hover:bg-surface2',
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      {isActive ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-primary-600 dark:bg-primary-400"
-                        />
-                      ) : null}
-                      <Icon
-                        className={cn(
-                          'h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105',
-                          isActive ? 'text-primary-600 dark:text-primary-400' : '',
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </>
-                  )}
-                </NavLink>
-              );
-            },
-          )}
+          {ADMIN_NAV.filter((item) => !item.superOnly).map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) =>
+                  cn(
+                    'group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-fast ease-soft',
+                    isActive
+                      ? 'border border-primary-900/10 bg-primary-900 font-semibold text-onPrimary shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.14] dark:text-onPrimary'
+                      : 'text-muted hover:bg-primary-900/[0.06] hover:text-fg dark:hover:bg-onPrimary/[0.08] dark:hover:text-onPrimary',
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon
+                      className={cn(
+                        'h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105',
+                        isActive ? 'text-highlightYellow' : '',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+
+          {user?.role === 'super_admin' ? (
+            <div className="pt-3">
+              <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-highlightYellowText dark:text-highlightYellow">
+                Super Admin
+              </p>
+              <div className="space-y-1">
+                {ADMIN_NAV.filter((item) => item.superOnly).map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setSidebarOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-fast ease-soft',
+                          isActive
+                            ? 'border border-yellow-500/45 bg-primary-900 font-semibold text-onPrimary shadow-sm dark:border-highlightYellow/45 dark:bg-onPrimary/[0.14] dark:text-onPrimary'
+                            : 'text-muted hover:bg-yellow-50/70 hover:text-fg dark:hover:bg-highlightYellow/12 dark:hover:text-highlightYellow',
+                        )
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <Icon
+                            className={cn(
+                              'h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105',
+                              isActive
+                                ? 'text-highlightYellow'
+                                : 'text-highlightYellowText dark:text-highlightYellow',
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </nav>
 
         <div className="relative z-10 space-y-1.5 border-t border-line/70 px-3 py-3">
@@ -241,7 +270,7 @@ export function AdminLayout() {
       </aside>
 
       <div className="relative z-10 flex min-h-screen min-w-0 flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center justify-between gap-2 border-b border-line/70 bg-surface/80 px-4 backdrop-blur-xl sm:gap-3 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center justify-between gap-2 border-b border-line/80 bg-surface/88 px-4 backdrop-blur-xl dark:border-onPrimary/16 dark:bg-primary-950/88 sm:gap-3 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -264,8 +293,15 @@ export function AdminLayout() {
 
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <div className="flex items-center gap-2 rounded-full border border-line/80 bg-surface2/60 py-1 pl-1.5 pr-3 text-sm">
-              {user ? <Avatar name={user.name} src={user.avatarUrl} size="sm" /> : null}
+            <div className="glass-white flex items-center gap-2 rounded-full py-1 pl-1.5 pr-3 text-sm">
+              {user ? (
+                <Avatar
+                  name={user.name}
+                  src={user.avatarUrl}
+                  size="sm"
+                  className="ring-2 ring-highlightYellow"
+                />
+              ) : null}
               <span className="hidden font-medium text-fg sm:inline">{user?.name}</span>
               {user?.emailVerified ? (
                 <VerifiedBadge
@@ -273,7 +309,7 @@ export function AdminLayout() {
                   className="hidden h-3.5 w-3.5 sm:inline-flex"
                 />
               ) : null}
-              <Badge tone={user?.role === 'super_admin' ? 'primary' : 'neutral'}>
+              <Badge tone={user?.role === 'super_admin' ? 'gold' : 'whiteGlass'}>
                 {user?.role === 'super_admin' ? 'Super Admin' : 'Admin'}
               </Badge>
             </div>

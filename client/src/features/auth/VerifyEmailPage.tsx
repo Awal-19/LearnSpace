@@ -152,7 +152,7 @@ export function VerifyEmailPage() {
         <p className="text-sm text-muted">Your email is confirmed.</p>
         <Link
           to={authStatus === 'authenticated' ? '/' : '/login'}
-          className="inline-flex h-11 items-center justify-center rounded-md bg-primary-600 px-5 text-sm font-medium text-white hover:bg-primary-700"
+          className="inline-flex h-11 items-center justify-center rounded-full bg-highlightYellow px-5 text-sm font-semibold text-onYellow shadow-[var(--glow-sun)] hover:bg-highlightYellowHover"
         >
           {authStatus === 'authenticated' ? 'Go to dashboard' : 'Log in'}
         </Link>

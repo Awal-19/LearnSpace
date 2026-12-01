@@ -243,8 +243,9 @@ export function LoginPage() {
           <Button
             type="submit"
             size="lg"
+            variant="yellow"
             loading={isSubmitting}
-            className="h-11 w-full rounded-full bg-brand-gradient text-sm font-medium shadow-[var(--glow-primary)] hover:brightness-105"
+            className="h-11 w-full rounded-full text-sm"
           >
             Log in
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

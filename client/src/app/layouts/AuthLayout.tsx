@@ -113,7 +113,8 @@ export function AuthLayout() {
           {/* Left Branding Section */}
           <div className="space-y-6">
             {/* Eyebrow badge */}
-            <div className="inline-flex items-center rounded-full border border-primary-200/80 bg-primary-50/90 px-3.5 py-1.5 text-xs font-medium text-primary-700 shadow-sm backdrop-blur-sm dark:border-primary-500/25 dark:bg-primary-500/15 dark:text-primary-300">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/60 bg-yellow-100/85 px-3.5 py-1.5 text-xs font-semibold text-highlightYellowText shadow-sm backdrop-blur-sm dark:border-highlightYellow/40 dark:bg-highlightYellow/15 dark:text-highlightYellow">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Smarter Learning. Brighter Future.</span>
             </div>
 
@@ -121,7 +122,7 @@ export function AuthLayout() {
               <h2 className="font-display text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-fg sm:text-[42px] xl:text-[46px]">
                 Your learning
                 <br className="hidden sm:block" /> journey,{' '}
-                <span className="bg-gradient-to-r from-primary-600 to-primary-400 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-primary-500 via-highlightYellow to-coral-500 bg-clip-text text-transparent">
                   reimagined.
                 </span>
               </h2>

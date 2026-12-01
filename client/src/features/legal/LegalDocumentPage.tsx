@@ -25,12 +25,12 @@ export function LegalDocumentPage({ kind }: LegalDocumentPageProps) {
               to={isAuthenticated ? '/' : '/login'}
               className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight transition-opacity hover:opacity-85"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_8px_18px_rgba(37,99,235,0.28)]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-onPrimary shadow-glow">
                 <GraduationCap className="h-5 w-5" aria-hidden="true" />
               </span>
               <span>
                 <span className="text-fg">Learn</span>
-                <span className="text-primary-600 dark:text-primary-400">Space</span>
+                <span className="text-accentRed">Space</span>
               </span>
             </Link>
           </div>
@@ -44,7 +44,7 @@ export function LegalDocumentPage({ kind }: LegalDocumentPageProps) {
             </Link>
             <Link
               to={isAuthenticated ? '/' : '/signup'}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-primary-700"
+              className="inline-flex items-center gap-1.5 rounded-full bg-highlightYellow px-3.5 py-1.5 text-xs font-semibold text-onYellow shadow-sm transition-colors hover:bg-highlightYellowHover"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               {isAuthenticated ? 'Back to Workspace' : 'Back to Sign up'}
@@ -56,7 +56,7 @@ export function LegalDocumentPage({ kind }: LegalDocumentPageProps) {
 
       <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-10">
         {/* Document Hero Card */}
-        <div className="rounded-3xl border border-primary-100 bg-gradient-to-br from-white via-primary-50/70 to-primary-50/80 p-6 shadow-card sm:p-8 dark:border-line dark:from-surface dark:via-surface dark:to-primary-950/30">
+        <div className="rounded-3xl border border-primary-100 bg-gradient-to-br from-surface via-primary-50/70 to-primary-50/80 p-6 shadow-card sm:p-8 dark:border-line dark:from-surface dark:via-surface dark:to-primary-950/30">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700 dark:border-primary-800 dark:bg-primary-500/15 dark:text-primary-300">
               {doc.kind === 'terms' ? (
@@ -93,7 +93,7 @@ export function LegalDocumentPage({ kind }: LegalDocumentPageProps) {
             </span>
           </div>
 
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-primary-200/80 bg-white/85 px-4 py-3.5 text-xs leading-relaxed text-muted dark:border-primary-800/70 dark:bg-surface2/60">
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-primary-200/80 bg-surface/85 px-4 py-3.5 text-xs leading-relaxed text-muted dark:border-primary-800/70 dark:bg-surface2/60">
             <Info
               className="mt-0.5 h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
               aria-hidden="true"

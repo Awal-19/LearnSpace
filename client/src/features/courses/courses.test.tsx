@@ -177,7 +177,7 @@ describe('CoursesPage', () => {
       name: 'Operating Systems',
       code: 'CSCD 301',
       creditHours: 3,
-      color: '#FFC107',
+      color: '#FFC83D',
     });
     expect(await screen.findByText('Operating Systems')).toBeInTheDocument();
 

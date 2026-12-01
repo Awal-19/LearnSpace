@@ -129,11 +129,29 @@ describe('RYBW design tokens & colour guardrails', () => {
     expect(rootVars['--color-coral-500']).not.toEqual(rootVars['--color-danger-700']);
   });
 
+  it('defines all required RYWB semantic & gradient tokens', () => {
+    for (const token of [
+      '--accent-blue',
+      '--accent-yellow',
+      '--accent-coral',
+      '--accent-white',
+      '--glow-yellow',
+      '--glow-coral',
+      '--glow-blue',
+      '--brand-gradient',
+      '--sunrise-gradient',
+    ]) {
+      expect(tokensCss).toContain(`${token}:`);
+    }
+  });
+
   it('contains zero legacy indigo/purple hexes and zero hard-coded colours outside allowlisted token/SVG files', () => {
     const legacyIndigoHex = /#(?:4F46E5|6366F1|4338CA|818CF8|A5B4FC|EEF2FF|E0E7FF)\b/i;
     const hexColor = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g;
     const rawPaletteClass =
-      /\b(?:indigo|purple|violet|fuchsia|sky|amber|emerald|rose|slate|neutral|zinc|stone|red|blue|green|orange|pink|teal|cyan)-(?:50|100|200|300|400|500|600|700|800|900|950)\b/g;
+      /\b(?:indigo|purple|violet|fuchsia|sky|amber|emerald|rose|slate|gray|neutral|zinc|stone|red|blue|green|orange|pink|teal|cyan)-(?:50|100|200|300|400|500|600|700|800|900|950)\b/g;
+    const bannedArbitraryRgb = /rgba\((?:37,\s*99,\s*235|239,\s*68,\s*68)/g;
+    const unsafeDangerTextPair = /\bbg-danger\b[^"'`\n]*\btext-white\b/g;
 
     const hexAllowlist = new Set([
       path.join(clientRoot, 'src', 'design', 'tokens.css'),
@@ -161,6 +179,14 @@ describe('RYBW design tokens & colour guardrails', () => {
         offenders.push(
           `${path.relative(clientRoot, file)}: non-token Tailwind classes (${[...new Set(rawTailwind)].join(', ')})`,
         );
+      }
+
+      if (file !== tokensPath && bannedArbitraryRgb.test(content)) {
+        offenders.push(`${path.relative(clientRoot, file)}: non-token arbitrary rgba() shadow`);
+      }
+
+      if (unsafeDangerTextPair.test(content)) {
+        offenders.push(`${path.relative(clientRoot, file)}: unsafe bg-danger text-white contrast`);
       }
 
       if (!hexAllowlist.has(file)) {

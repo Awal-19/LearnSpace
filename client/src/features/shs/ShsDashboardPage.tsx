@@ -18,7 +18,17 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
-import { Badge, Button, Card, ErrorState, Input, Skeleton, useToast } from '../../design';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  GlassCard,
+  Input,
+  Skeleton,
+  useToast,
+} from '../../design';
 import { RYBW_SUBJECT_SWATCHES } from '../../design/palette';
 import { ApiError, request } from '../../lib/apiClient';
 import { buildDashboardGreeting } from '../dashboard/greeting';
@@ -290,31 +300,43 @@ export function ShsDashboardPage() {
       {/* 1. SHS Greeting & Encouraging Hero */}
       <Card className="app-hero-warm relative overflow-hidden rounded-[24px] p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="primary">{d.schoolYear}</Badge>
-              {d.programme ? <Badge tone="neutral">{d.programme}</Badge> : null}
-              <Badge tone="yellow" className="bg-sunrise-gradient inline-flex items-center gap-1">
-                <Flame className="h-3 w-3" aria-hidden="true" />
-                {d.streakDays}d streak
-              </Badge>
+          <div className="flex items-start gap-4">
+            {user ? (
+              <span className="avatar-ring-rywb mt-1 hidden shrink-0 shadow-md sm:inline-flex">
+                <Avatar
+                  name={d.greetingName}
+                  src={user.avatarUrl}
+                  size="lg"
+                  className="h-14 w-14 text-lg ring-2 ring-surface dark:ring-primary-950"
+                />
+              </span>
+            ) : null}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="primary">{d.schoolYear}</Badge>
+                {d.programme ? <Badge tone="whiteGlass">{d.programme}</Badge> : null}
+                <Badge tone="sunrise" className="inline-flex items-center gap-1">
+                  <Flame className="h-3 w-3" aria-hidden="true" />
+                  {d.streakDays}d streak
+                </Badge>
+              </div>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
+                {greeting.heading}
+              </h1>
+              <p className="text-sm text-muted">
+                {greeting.intro} One focused step at a time builds your WASSCE confidence.
+              </p>
             </div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
-              {greeting.heading}
-            </h1>
-            <p className="text-sm text-muted">
-              {greeting.intro} One focused step at a time builds your WASSCE confidence.
-            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             <Link to={path('/chat')}>
-              <Button type="button" size="sm">
+              <Button type="button" size="md" variant="yellow" className="rounded-full px-5">
                 <MessageSquare className="h-4 w-4" aria-hidden="true" />
                 Ask AWAL
               </Button>
             </Link>
             <Link to={path('/exams')}>
-              <Button type="button" size="sm" variant="secondary">
+              <Button type="button" size="md" variant="whiteOutline" className="rounded-full px-5">
                 <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                 Start Mock Exam
               </Button>
@@ -325,7 +347,7 @@ export function ShsDashboardPage() {
 
       {/* First-Time Getting Started Checklist */}
       {showChecklist ? (
-        <Card className="space-y-3 border-successScale-100/80 bg-successScale-50/40 p-5 dark:border-successScale-500/20 dark:bg-successScale-500/5">
+        <GlassCard className="space-y-3 p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-fg">
               Getting Started ({checklistDoneCount}/4)
@@ -342,52 +364,73 @@ export function ShsDashboardPage() {
               <Link
                 key={step.label}
                 to={path(step.to)}
-                className="flex items-center gap-2.5 rounded-xl border border-line bg-surface/80 px-3 py-2.5 text-xs font-medium text-fg transition hover:border-primary-300"
+                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition ${
+                  step.done
+                    ? 'border-yellow-400/65 bg-yellow-100/80 text-highlightYellowText dark:border-highlightYellow/45 dark:bg-highlightYellow/15 dark:text-highlightYellow'
+                    : 'border-primary-200/90 bg-surface text-fg hover:border-primary-400 dark:border-onPrimary/40 dark:bg-onPrimary/[0.04] dark:text-onPrimary'
+                }`}
               >
                 <CheckCircle2
-                  className={`h-4 w-4 shrink-0 ${step.done ? 'text-successScale-500' : 'text-muted'}`}
+                  className={`h-4 w-4 shrink-0 ${
+                    step.done
+                      ? 'text-yellow-600 dark:text-highlightYellow'
+                      : 'text-muted/70 dark:text-onPrimary/65'
+                  }`}
                 />
-                <span className={step.done ? 'line-through text-muted' : ''}>{step.label}</span>
+                <span>{step.label}</span>
               </Link>
             ))}
           </div>
-        </Card>
+        </GlassCard>
       ) : null}
 
-      {/* 2. Quick Actions Bar */}
+      {/* 2. Quick Actions Bar (Blue, Sun Yellow, Coral Red, White-Sky) */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: 'Ask AWAL', icon: MessageSquare, to: '/chat', tone: 'text-primary-600' },
+          {
+            label: 'Ask AWAL',
+            icon: MessageSquare,
+            to: '/chat',
+            badge: 'bg-primary-100 text-primary-700 dark:bg-primary-600/30 dark:text-primary-300',
+            bright: false,
+          },
           {
             label: 'Scan a question',
             icon: Camera,
             to: '/chat?camera=1',
-            tone: 'text-primary-600',
+            badge: 'bg-highlightYellow text-onYellow shadow-sm',
+            bright: true,
           },
           {
             label: 'Start mock exam',
             icon: ClipboardCheck,
             to: '/exams',
-            tone: 'text-success',
+            badge: 'bg-coral-100 text-accentRed dark:bg-coral-500/22 dark:text-accentRed',
+            bright: false,
           },
           {
             label: 'Make flashcards',
             icon: Layers,
             to: '/study',
-            tone: 'text-highlightYellowText',
+            badge:
+              'border border-line bg-surface text-primary-900 dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary',
+            bright: true,
           },
         ].map((action) => {
           const Icon = action.icon;
           return (
             <Link key={action.label} to={path(action.to)}>
-              <Card className="flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:border-primary-300">
+              <GlassCard
+                bright={action.bright}
+                className="flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:border-highlightYellow"
+              >
                 <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl bg-surface2 ${action.tone}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${action.badge}`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span className="text-xs font-semibold text-fg sm:text-sm">{action.label}</span>
-              </Card>
+              </GlassCard>
             </Link>
           );
         })}
@@ -395,48 +438,63 @@ export function ShsDashboardPage() {
 
       {/* 3. WASSCE Countdown + My Subjects */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="flex flex-col justify-between space-y-4 p-5">
+        <GlassCard bright className="flex flex-col space-y-4 p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-fg">WASSCE Countdown</h2>
             <Badge tone="coral">Target</Badge>
           </div>
           {d.wassceTarget ? (
-            <div className="flex items-center gap-4">
-              <svg viewBox="0 0 100 100" className="h-24 w-24 shrink-0">
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="8"
-                  className="text-surface2"
-                />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  strokeDasharray="251.2"
-                  strokeDashoffset={ringOffset}
-                  transform="rotate(-90 50 50)"
-                  className="text-accentRed"
-                />
-                <text x="50" y="54" textAnchor="middle" className="fill-fg text-lg font-bold">
-                  {daysLeft}d
-                </text>
-              </svg>
-              <div className="space-y-1 text-xs">
-                <p className="font-semibold text-fg">{d.wassceTarget.title}</p>
-                <p className="text-muted">
-                  {new Date(d.wassceTarget.targetDate).toLocaleDateString()}
-                </p>
-                <Link to={path('/exams')} className="inline-block font-medium text-primary-600">
-                  Open Exam Prep →
-                </Link>
+            <div className="my-auto flex flex-col gap-3.5 py-1">
+              <div className="flex items-center gap-4">
+                <svg viewBox="0 0 100 100" className="h-24 w-24 shrink-0">
+                  <defs>
+                    <linearGradient id="wassceSunriseRing" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="rgb(var(--color-yellow-400))" />
+                      <stop offset="52%" stopColor="rgb(var(--color-yellow-500))" />
+                      <stop offset="100%" stopColor="rgb(var(--color-coral-500))" />
+                    </linearGradient>
+                  </defs>
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="40"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="8"
+                    className="text-surface2 dark:text-onPrimary/15"
+                  />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="40"
+                    fill="none"
+                    stroke="url(#wassceSunriseRing)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray="251.2"
+                    strokeDashoffset={ringOffset}
+                    transform="rotate(-90 50 50)"
+                  />
+                  <text x="50" y="54" textAnchor="middle" className="fill-fg text-lg font-bold">
+                    {daysLeft}d
+                  </text>
+                </svg>
+                <div className="space-y-1 text-xs">
+                  <p className="font-semibold text-fg">{d.wassceTarget.title}</p>
+                  <p className="text-muted">
+                    {new Date(d.wassceTarget.targetDate).toLocaleDateString()}
+                  </p>
+                  <Link
+                    to={path('/exams')}
+                    className="inline-block font-semibold text-accentRed hover:underline"
+                  >
+                    Open Exam Prep →
+                  </Link>
+                </div>
+              </div>
+              <div className="rounded-xl border border-line/70 bg-surface2/55 px-3 py-2 text-[11px] text-muted dark:border-onPrimary/12 dark:bg-onPrimary/[0.05]">
+                Steady daily practice across your core &amp; elective subjects keeps you ahead of
+                schedule.
               </div>
             </div>
           ) : (
@@ -449,19 +507,22 @@ export function ShsDashboardPage() {
                 onChange={(e) => setWassceDateInput(e.target.value)}
                 required
               />
-              <Button type="submit" size="sm" loading={savingDate}>
+              <Button type="submit" size="sm" variant="yellow" loading={savingDate}>
                 Set WASSCE Date
               </Button>
             </form>
           )}
-        </Card>
+        </GlassCard>
 
-        <Card className="space-y-3 p-5 lg:col-span-2">
+        <GlassCard className="space-y-3 p-5 lg:col-span-2">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-fg">
               My Subjects ({d.subjects.length})
             </h2>
-            <Link to={path('/courses')} className="text-xs font-medium text-primary-600">
+            <Link
+              to={path('/courses')}
+              className="text-xs font-semibold text-primary-600 dark:text-primary-400"
+            >
               Manage subjects →
             </Link>
           </div>
@@ -469,7 +530,7 @@ export function ShsDashboardPage() {
             <div className="rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
               <p>You haven&apos;t picked your SHS subjects yet.</p>
               <Link to={path('/courses')} className="mt-2 inline-block">
-                <Button size="sm">
+                <Button size="sm" variant="yellow">
                   <BookMarked className="h-3.5 w-3.5" aria-hidden="true" />
                   Pick SHS Subjects
                 </Button>
@@ -477,41 +538,64 @@ export function ShsDashboardPage() {
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
-              {d.subjects.slice(0, 6).map((subj) => (
-                <div
-                  key={subj.id}
-                  className="flex flex-col justify-between gap-2 rounded-xl border border-line bg-surface2/40 p-3.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-3 w-3 shrink-0 rounded-full"
-                        style={{ backgroundColor: subj.color }}
-                      />
-                      <span className="truncate text-sm font-semibold text-fg">{subj.name}</span>
+              {d.subjects.slice(0, 6).map((subj, idx) => {
+                const rywbBadges = [
+                  'bg-primary-100 text-primary-700 dark:bg-primary-600/30 dark:text-primary-300',
+                  'bg-highlightYellow text-onYellow shadow-sm',
+                  'bg-coral-100 text-accentRed dark:bg-coral-500/22 dark:text-accentRed',
+                  'border border-line bg-surface text-primary-900 dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary',
+                ];
+                const barColors = [
+                  RYBW_SUBJECT_SWATCHES[0],
+                  RYBW_SUBJECT_SWATCHES[1],
+                  RYBW_SUBJECT_SWATCHES[2],
+                  RYBW_SUBJECT_SWATCHES[3],
+                ];
+                const badgeStyle = rywbBadges[idx % rywbBadges.length];
+                const barColor = barColors[idx % barColors.length] ?? subj.color;
+                return (
+                  <div
+                    key={subj.id}
+                    className={`flex flex-col justify-between gap-2.5 rounded-xl p-3.5 ${
+                      idx % 2 === 1
+                        ? 'glass-white'
+                        : 'border border-line/85 bg-surface2/50 dark:border-onPrimary/15 dark:bg-onPrimary/[0.04]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badgeStyle}`}
+                        >
+                          <BookMarked className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <span className="truncate text-sm font-semibold text-fg">{subj.name}</span>
+                      </div>
+                      <span className="text-xs font-semibold text-fg tabular-nums">
+                        {subj.progressPct}%
+                      </span>
                     </div>
-                    <span className="text-xs font-medium text-muted">{subj.progressPct}%</span>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface2 dark:bg-onPrimary/12">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{ width: `${subj.progressPct}%`, backgroundColor: barColor }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-muted">
+                      <span>{subj.topicsCount} syllabus topics</span>
+                      <Link
+                        to={path(`/courses/${subj.id}`)}
+                        className="font-semibold text-primary-600 hover:underline dark:text-primary-400"
+                      >
+                        Study now →
+                      </Link>
+                    </div>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface2">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{ width: `${subj.progressPct}%`, backgroundColor: subj.color }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-muted">
-                    <span>{subj.topicsCount} syllabus topics</span>
-                    <Link
-                      to={path(`/courses/${subj.id}`)}
-                      className="font-semibold text-primary-600 hover:underline"
-                    >
-                      Study now →
-                    </Link>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
-        </Card>
+        </GlassCard>
       </div>
 
       {/* 4. Today's Study Plan + Daily Challenge */}
@@ -678,7 +762,7 @@ export function ShsDashboardPage() {
         <Card className="space-y-3 p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Award className="h-4 w-4 text-successScale-500" aria-hidden="true" />
+              <Award className="h-4 w-4 text-highlightYellow" aria-hidden="true" />
               <h2 className="font-display text-base font-semibold text-fg">Focus &amp; Badges</h2>
             </div>
             <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
@@ -687,11 +771,17 @@ export function ShsDashboardPage() {
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {d.badges.map((b) => (
-              <Badge key={b.id} tone={b.earned ? 'success' : 'neutral'}>
-                {b.label}
-              </Badge>
-            ))}
+            {d.badges.map((b, idx) => {
+              const earnedTones = ['sunrise', 'yellow', 'coral', 'primary'] as const;
+              return (
+                <Badge
+                  key={b.id}
+                  tone={b.earned ? earnedTones[idx % earnedTones.length] : 'neutral'}
+                >
+                  {b.label}
+                </Badge>
+              );
+            })}
           </div>
           <div className="rounded-xl border border-primary-200/70 bg-primary-50/40 p-3 text-xs dark:border-primary-500/20 dark:bg-primary-500/10">
             <p className="flex items-center gap-1.5 font-semibold text-fg">

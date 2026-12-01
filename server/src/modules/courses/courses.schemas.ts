@@ -14,6 +14,7 @@ const optionalTrimmed = (max: number) =>
 export const listCoursesQuerySchema = z.object({
   archived: z.enum(['active', 'archived', 'all']).default('active'),
   semester: z.string().trim().max(60).optional(),
+  enrollmentStatus: z.enum(['current', 'planned', 'all']).default('all'),
 });
 
 export const createCourseSchema = z
@@ -37,6 +38,7 @@ export const createCourseSchema = z
     semester: optionalTrimmed(60),
     level: optionalTrimmed(30),
     type: z.enum(['course', 'subject']).default('course').optional(),
+    enrollmentStatus: z.enum(['current', 'planned']).default('current').optional(),
     catalogueSubjectId: z.string().uuid().nullable().optional(),
     color: hexColorSchema.optional(),
     notes: optionalTrimmed(4000),
@@ -64,6 +66,7 @@ export const updateCourseSchema = z
     ),
     semester: optionalTrimmed(60),
     level: optionalTrimmed(30),
+    enrollmentStatus: z.enum(['current', 'planned']).optional(),
     color: z.union([hexColorSchema, z.null()]).optional(),
     notes: optionalTrimmed(4000),
     archived: z.boolean().optional(),

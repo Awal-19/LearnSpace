@@ -129,7 +129,7 @@ export function AdminPlatformSettingsPage() {
   return (
     <SuperAdminGate>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-yellow-400/70 bg-gradient-to-br from-yellow-50/80 via-surface to-primary-50/70 p-5 shadow-sm dark:border-yellow-400/35 dark:from-yellow-400/10 dark:via-surface dark:to-primary-800/30 sm:p-6">
+        <div className="app-hero-warm flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 shadow-sm sm:p-6">
           <div className="flex items-start gap-3.5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
               <ShieldAlert className="h-5 w-5" aria-hidden="true" />
@@ -147,10 +147,10 @@ export function AdminPlatformSettingsPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={aiApiConfigured ? 'success' : 'warning'}>
+            <Badge tone={aiApiConfigured ? 'primary' : 'warning'}>
               AI Provider: {aiApiConfigured ? 'Configured' : 'Unconfigured'}
             </Badge>
-            <Badge tone="neutral">
+            <Badge tone="coral">
               Month Spend: ${monthlyAiSpendUsd.toFixed(2)} / $
               {(form.monthlyCostCapUsd ?? 100).toFixed(2)}
             </Badge>

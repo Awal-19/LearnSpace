@@ -480,3 +480,29 @@ Errors: `401 UNAUTHENTICATED`, `403 EMAIL_NOT_VERIFIED`, `413 PAYLOAD_TOO_LARGE`
 - `POST /api/v1/shs/lessons/:topicId/report` (SHS only) — Submits a `LessonReport` for admin/teacher review.
 - `POST /api/v1/shs/lessons/:topicId/save-note`, `/flashcards`, `/quiz` (SHS only) — Copies the lesson into Notes or creates a linked Deck/Quiz.
 - `GET /api/admin/shs/lessons`, `PATCH /api/admin/shs/lessons/:topicId`, `POST /api/admin/shs/lessons/:topicId/regenerate`, `POST /api/admin/shs/subjects/:id/lessons/bulk-generate`, `PATCH /api/admin/shs/lesson-reports/:id` — Audit-logged admin lesson management & review workflow.
+
+## Community Videos Endpoints
+
+All student endpoints require authentication (`Authorization: Bearer <token>`), a verified email, and (for SHS) approved guardian consent. Results are isolated by `learnerType` (`university` vs `shs`) on the server.
+
+### Student
+
+- `GET /api/v1/videos/feed?courseId=` — Returns the student's course/subject chips, `recommended`, `continueWatching`, `savedForLater`, `popular`, and any quota/API `notices` in one request. University includes both `current` and `planned` courses; SHS returns only admin-approved SHS sources.
+- `GET /api/v1/videos/search?q=&courseId=` — Searches videos for the selected course/subject. SHS searches only approved SHS sources in PostgreSQL; University checks the shared `video_search_cache` before falling back to YouTube Data API `search.list` (guarded by `videoDailySearchBudget`).
+- `GET /api/v1/videos/:videoId` — Video metadata, student's saved status, watch progress, and timestamped notes. Returns `404` if hidden, non-embeddable, blocklisted, or not approved for SHS.
+- `PUT /api/v1/videos/:videoId/progress` — Saves playback position, completion %, and increments `StudySession` (`source = 'video'`) when `deltaWatchedSeconds >= 10`.
+- `POST /api/v1/videos/:videoId/save` & `DELETE /api/v1/videos/:videoId/save` — Save/remove a video for later.
+- `POST /api/v1/videos/:videoId/notes`, `PATCH /api/v1/videos/notes/:noteEntryId`, `DELETE /api/v1/videos/notes/:noteEntryId` — Create/update/delete timestamped notes synced to the student's `notes` table under the matching course/subject.
+- `POST /api/v1/videos/:videoId/share` — Share a video to a Community study group the student belongs to (`SharedResource.sourceType = 'video'`).
+- `POST /api/v1/videos/:videoId/report` — Report a video into the admin moderation queue.
+- `POST /api/v1/videos/:videoId/ask-awal` — Honest AI Q&A using only the video's title, description, and student's notes.
+- `POST /api/v1/videos/suggest-source` — Student suggestion creating a `pending` `VideoSource`.
+
+### Admin (`/api/admin/videos/*`, `can_moderate_content`)
+
+- `GET /api/admin/videos/overview` — Daily quota units/search calls, 80% warning flag, cache hit rate, source/report counts, feature switches.
+- `GET /api/admin/videos/sources`, `POST /api/admin/videos/sources`, `PATCH /api/admin/videos/sources/:id`, `POST /api/admin/videos/sources/:id/sync` — Manage and sync curated channels and playlists.
+- `GET /api/admin/videos/reports`, `PATCH /api/admin/videos/reports/:id`, `PATCH /api/admin/videos/catalog/:videoId/hide` — Moderate reports (`dismiss`, `hide_video`, `block_channel`) or hide/unhide any video globally.
+- `GET /api/admin/videos/blocklist`, `POST /api/admin/videos/blocklist`, `DELETE /api/admin/videos/blocklist/:id` — Manage blocked channel IDs and outbound domains.
+- `GET /api/admin/videos/coverage` — Coverage gaps (SHS subjects & popular university courses without curated videos) and most-watched videos.
+- `PATCH /api/admin/videos/settings` — Update `featureVideosUniversity`, `featureVideosShs`, `videoDailySearchBudget`, `videoSearchCacheDays`, `videoMinSeconds`, `videoMaxSeconds`.

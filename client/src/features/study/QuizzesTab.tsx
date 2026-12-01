@@ -233,7 +233,7 @@ export function QuizzesTab() {
               type="button"
               onClick={() => setSourceMode('topic')}
               className={`flex-1 rounded-md py-1 text-xs font-medium ${
-                sourceMode === 'topic' ? 'bg-primary-600 text-white' : 'bg-surface2 text-muted'
+                sourceMode === 'topic' ? 'bg-primary-600 text-onPrimary' : 'bg-surface2 text-muted'
               }`}
             >
               From topic
@@ -242,7 +242,7 @@ export function QuizzesTab() {
               type="button"
               onClick={() => setSourceMode('note')}
               className={`flex-1 rounded-md py-1 text-xs font-medium ${
-                sourceMode === 'note' ? 'bg-primary-600 text-white' : 'bg-surface2 text-muted'
+                sourceMode === 'note' ? 'bg-primary-600 text-onPrimary' : 'bg-surface2 text-muted'
               }`}
             >
               From note

@@ -27,7 +27,7 @@ export function LegalDocumentModal({ kind, onClose, onSwitchDocument }: LegalDoc
           <div className="border-b border-line bg-primary-50/60 px-6 py-4 dark:bg-primary-950/30">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-white px-2.5 py-1 font-medium text-primary-700 dark:border-primary-800 dark:bg-surface2 dark:text-primary-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-surface px-2.5 py-1 font-medium text-primary-700 dark:border-primary-800 dark:bg-surface2 dark:text-primary-300">
                   {doc.kind === 'terms' ? (
                     <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
@@ -68,7 +68,7 @@ export function LegalDocumentModal({ kind, onClose, onSwitchDocument }: LegalDoc
               </div>
             </div>
 
-            <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-primary-200/80 bg-white/85 px-3.5 py-2.5 text-xs leading-relaxed text-muted dark:border-primary-800/70 dark:bg-surface/80">
+            <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-primary-200/80 bg-surface/85 px-3.5 py-2.5 text-xs leading-relaxed text-muted dark:border-primary-800/70 dark:bg-surface/80">
               <Info
                 className="mt-0.5 h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
                 aria-hidden="true"

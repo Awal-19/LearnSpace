@@ -479,7 +479,7 @@ export function TopicLessonPage() {
       {/* Reading progress bar */}
       <div className="sticky top-16 z-10 h-1.5 w-full overflow-hidden rounded-full bg-surface2">
         <div
-          className="h-full bg-primary-600 transition-[width] duration-150 dark:bg-primary-400"
+          className="bg-sunrise-gradient h-full transition-[width] duration-150"
           style={{ width: `${Math.max(scrollPct, progress.positionPct)}%` }}
         />
       </div>
@@ -527,27 +527,22 @@ export function TopicLessonPage() {
       </div>
 
       {/* 1. Lesson Header */}
-      <Card className="space-y-3 p-5 sm:p-7">
+      <Card className="app-hero-warm space-y-3 p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Badge tone="primary">{topic.subjectName}</Badge>
-          {topic.schoolYear ? <Badge tone="neutral">{topic.schoolYear}</Badge> : null}
-          <Badge tone="neutral">{c.estimatedMinutes} min read</Badge>
+          {topic.schoolYear ? <Badge tone="whiteGlass">{topic.schoolYear}</Badge> : null}
+          <Badge tone="coral">{c.estimatedMinutes} min read</Badge>
           {lesson.status === 'approved' ? (
-            <Badge tone="success">Approved</Badge>
+            <Badge tone="yellow">Approved</Badge>
           ) : lesson.status === 'reviewed' ? (
             <Badge tone="primary">Reviewed</Badge>
           ) : lesson.status === 'needs_review' ? (
-            <Badge
-              tone="neutral"
-              className="bg-yellow-100 text-highlightYellowText dark:bg-yellow-500/20 dark:text-highlightYellowText"
-            >
-              AI-prepared notes, not yet reviewed
-            </Badge>
+            <Badge tone="warning">AI-prepared notes, not yet reviewed</Badge>
           ) : (
             <Badge tone="neutral">Draft</Badge>
           )}
           {isCompleted ? (
-            <Badge tone="success" className="inline-flex items-center gap-1">
+            <Badge tone="sunrise" className="inline-flex items-center gap-1">
               <CheckCircle2 className="h-3 w-3" /> Completed
             </Badge>
           ) : null}
@@ -659,8 +654,8 @@ export function TopicLessonPage() {
           ) : null}
 
           {sec.localExample ? (
-            <div className="rounded-xl border border-successScale-300/60 bg-successScale-50/50 p-3.5 text-sm text-fg dark:border-successScale-500/25 dark:bg-successScale-500/10">
-              <p className="text-xs font-semibold uppercase tracking-wide text-success dark:text-success">
+            <div className="rounded-xl border border-yellow-400/60 bg-yellow-50/75 p-3.5 text-sm text-fg dark:border-highlightYellow/35 dark:bg-highlightYellow/12">
+              <p className="text-xs font-semibold uppercase tracking-wide text-highlightYellowText dark:text-highlightYellow">
                 Ghanaian Example
               </p>
               <p className="mt-1 whitespace-pre-line">{sec.localExample}</p>
@@ -713,16 +708,18 @@ export function TopicLessonPage() {
 
       {/* 6. Common Mistakes & Remember This */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="space-y-2 border-dangerScale-200/80 bg-dangerScale-50/40 p-5 dark:border-dangerScale-500/20 dark:bg-dangerScale-500/5">
-          <h2 className="font-display text-base font-semibold text-fg">Common Mistakes</h2>
+        <Card className="space-y-2 border-coral-300/80 bg-coral-50/50 p-5 dark:border-coral-400/30 dark:bg-coral-500/10">
+          <h2 className="font-display text-base font-semibold text-accentRed">Common Mistakes</h2>
           <ul className="list-disc space-y-1 pl-4 text-xs text-fg/90">
             {c.commonMistakes.map((m, i) => (
               <li key={i}>{m}</li>
             ))}
           </ul>
         </Card>
-        <Card className="space-y-2 border-successScale-100/80 bg-successScale-50/40 p-5 dark:border-successScale-500/20 dark:bg-successScale-500/5">
-          <h2 className="font-display text-base font-semibold text-fg">Remember This</h2>
+        <Card className="space-y-2 border-yellow-400/60 bg-yellow-50/60 p-5 dark:border-highlightYellow/35 dark:bg-highlightYellow/12">
+          <h2 className="font-display text-base font-semibold text-highlightYellowText dark:text-highlightYellow">
+            Remember This
+          </h2>
           <ul className="list-disc space-y-1 pl-4 text-xs text-fg/90">
             {c.rememberThis.map((r, i) => (
               <li key={i}>{r}</li>

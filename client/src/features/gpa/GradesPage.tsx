@@ -52,7 +52,7 @@ export function GradesPage() {
 
   const coursesQuery = useQuery({
     queryKey: ['courses'],
-    queryFn: () => listCourses().catch(() => [] as CourseSummary[]),
+    queryFn: () => listCourses({ enrollmentStatus: 'current' }).catch(() => [] as CourseSummary[]),
     staleTime: 60_000,
     enabled: exp.features.showGpa,
   });

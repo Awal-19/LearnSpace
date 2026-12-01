@@ -39,7 +39,13 @@ import {
   StatCard,
   VerifiedBadge,
 } from '../../design';
-import { CHART_SERIES } from '../../design/palette';
+import {
+  CHART_GRID_STROKE,
+  CHART_SERIES,
+  CHART_SURFACE,
+  CHART_TEXT,
+  CHART_TICK_FILL,
+} from '../../design/palette';
 import { fetchAdminOverview, type AdminRange } from './adminApi';
 
 export function AdminOverviewPage() {
@@ -94,72 +100,83 @@ export function AdminOverviewPage() {
       value: stats.totalUsers,
       sub: `+${stats.newToday} today · +${stats.new7d} (7d) · +${stats.new30d} (30d)`,
       icon: Users,
-      accent: 'bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+      accent: 'bg-primary-100 text-primary-700 dark:bg-primary-600/30 dark:text-primary-300',
+      bright: false,
     },
     {
       label: 'Active users',
       value: `${stats.dau} / ${stats.wau} / ${stats.mau}`,
       sub: 'DAU / WAU / MAU',
       icon: Activity,
-      accent: 'bg-successScale-500/15 text-success dark:text-success',
+      accent: 'bg-highlightYellow text-onYellow shadow-sm',
+      bright: true,
     },
     {
       label: 'Verified / Unverified',
       value: `${stats.verifiedUsers} / ${stats.unverifiedUsers}`,
       sub: 'Email verification status',
       icon: CheckCircle2,
-      accent: 'bg-primary-500/15 text-primary-600 dark:text-primary-400',
+      accent: 'bg-primary-50 text-primary-600 dark:bg-primary-400/22 dark:text-primary-300',
+      bright: false,
     },
     {
       label: 'AI messages',
       value: stats.totalAiMessages,
       sub: 'Total chat messages',
       icon: MessageSquare,
-      accent: 'bg-primary-500/15 text-primary-600 dark:text-primary-400',
+      accent: 'bg-coral-100 text-accentRed dark:bg-coral-500/22 dark:text-accentRed',
+      bright: true,
     },
     {
       label: 'Uploads',
       value: stats.totalUploads,
       sub: 'Chat files & documents',
       icon: UploadCloud,
-      accent: 'bg-yellow-500/15 text-highlightYellowText dark:text-highlightYellowText',
+      accent:
+        'bg-yellow-100 text-highlightYellowText dark:bg-highlightYellow/20 dark:text-highlightYellow',
+      bright: true,
     },
     {
       label: 'Documents processed',
       value: stats.totalDocumentsProcessed,
       sub: 'Ready study documents',
       icon: FileText,
-      accent: 'bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+      accent: 'bg-primary-100 text-primary-700 dark:bg-primary-600/30 dark:text-primary-300',
+      bright: false,
     },
     {
       label: 'Notes created',
       value: stats.totalNotes,
       sub: 'Total student notes',
       icon: BookOpen,
-      accent: 'bg-successScale-500/15 text-success dark:text-success',
+      accent:
+        'border border-line bg-surface text-primary-900 dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary',
+      bright: true,
     },
     {
       label: 'Quizzes taken',
       value: stats.totalQuizzesTaken,
       sub: 'Completed quiz attempts',
       icon: GraduationCap,
-      accent: 'bg-coral-100 text-accentRed dark:bg-coral-900/40 dark:text-accentRed',
+      accent: 'bg-coral-100 text-accentRed dark:bg-coral-500/22 dark:text-accentRed',
+      bright: false,
     },
   ];
 
   const chartTooltipStyle = {
     borderRadius: '0.75rem',
-    border: '1px solid rgb(var(--color-border))',
-    backgroundColor: 'rgb(var(--color-surface))',
+    border: `1px solid ${CHART_GRID_STROKE}`,
+    backgroundColor: CHART_SURFACE,
+    color: CHART_TEXT,
     fontSize: '12px',
   };
 
   return (
     <div className="space-y-6">
-      <GlassCard className="relative overflow-hidden border-primary-200/80 bg-gradient-to-br from-primary-50/90 via-surface/85 to-primary-50/75 dark:border-primary-500/20 dark:from-primary-600/15 dark:via-surface/80 dark:to-primary-500/10">
+      <GlassCard className="admin-hero-band relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-primary-500/25 bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:text-primary-300">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/60 bg-yellow-100/85 px-2.5 py-0.5 text-xs font-semibold text-highlightYellowText dark:border-highlightYellow/40 dark:bg-highlightYellow/15 dark:text-highlightYellow">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Platform Command Center</span>
             </div>
@@ -175,7 +192,7 @@ export function AdminOverviewPage() {
             <div
               role="group"
               aria-label="Date range"
-              className="inline-flex flex-wrap gap-1 rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
+              className="inline-flex flex-wrap gap-1 rounded-xl border border-line/70 bg-surface2/80 p-1 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]"
             >
               {(['7d', '30d', '90d', 'custom'] as AdminRange[]).map((r) => {
                 const active = range === r;
@@ -186,7 +203,7 @@ export function AdminOverviewPage() {
                     onClick={() => setRange(r)}
                     className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-base ease-soft ${
                       active
-                        ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
+                        ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                         : 'text-muted hover:text-fg'
                     }`}
                   >
@@ -225,12 +242,17 @@ export function AdminOverviewPage() {
             sub={c.sub}
             icon={c.icon}
             accent={c.accent}
+            bright={c.bright}
           />
         ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ChartCard title="Sign-ups & Daily Active Users" icon={TrendingUp}>
+        <ChartCard
+          title="Sign-ups & Daily Active Users"
+          icon={TrendingUp}
+          iconClassName="bg-highlightYellow text-onYellow shadow-sm"
+        >
           {!hasSeriesData ? (
             <EmptyState
               icon={Users}
@@ -241,9 +263,9 @@ export function AdminOverviewPage() {
             <div className="mt-4 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={series}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                  <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" opacity={0.35} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                  <YAxis tick={{ fontSize: 11, fill: CHART_TICK_FILL }} allowDecimals={false} />
                   <Tooltip contentStyle={chartTooltipStyle} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Area
@@ -251,9 +273,9 @@ export function AdminOverviewPage() {
                     dataKey="signups"
                     name="Sign-ups"
                     stroke={CHART_SERIES[0]}
-                    strokeWidth={2}
+                    strokeWidth={2.5}
                     fill={CHART_SERIES[0]}
-                    fillOpacity={0.18}
+                    fillOpacity={0.22}
                   />
                   <Area
                     type="monotone"
@@ -261,9 +283,9 @@ export function AdminOverviewPage() {
                     name="DAU"
                     stroke={CHART_SERIES[1]}
                     strokeDasharray="5 4"
-                    strokeWidth={2}
+                    strokeWidth={2.5}
                     fill={CHART_SERIES[1]}
-                    fillOpacity={0.18}
+                    fillOpacity={0.2}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -274,7 +296,7 @@ export function AdminOverviewPage() {
         <ChartCard
           title="AI Messages & Uploads per Day"
           icon={MessageSquare}
-          iconClassName="bg-primary-500/15 text-primary-600 dark:text-primary-400"
+          iconClassName="bg-coral-100 text-accentRed dark:bg-coral-500/22 dark:text-accentRed"
         >
           {!hasSeriesData ? (
             <EmptyState
@@ -286,9 +308,9 @@ export function AdminOverviewPage() {
             <div className="mt-4 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={series}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                  <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" opacity={0.35} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                  <YAxis tick={{ fontSize: 11, fill: CHART_TICK_FILL }} allowDecimals={false} />
                   <Tooltip contentStyle={chartTooltipStyle} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Bar

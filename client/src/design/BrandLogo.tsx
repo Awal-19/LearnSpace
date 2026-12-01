@@ -68,7 +68,7 @@ export function BrandLogo({
     return (
       <span
         className={cn(
-          'inline-flex shrink-0 items-center justify-center bg-onPrimary/95 shadow-sm ring-1 ring-primary-900/10 dark:ring-onPrimary/20',
+          'inline-flex shrink-0 items-center justify-center bg-onPrimary/95 shadow-[0_0_16px_rgb(var(--color-yellow-400)/0.24)] ring-1 ring-yellow-500/35 dark:ring-highlightYellow/40',
           MARK_BOX[size],
           className,
         )}
@@ -99,7 +99,7 @@ export function BrandLogo({
             <span className="text-accentRed">Space</span>
           </span>
           {badge ? (
-            <span className="rounded-md border border-primary-200/80 bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary-700 dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-300">
+            <span className="rounded-md bg-highlightYellow px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-onYellow shadow-sm">
               {badge}
             </span>
           ) : null}

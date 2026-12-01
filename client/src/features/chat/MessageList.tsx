@@ -42,7 +42,8 @@ const STARTER_PROMPTS = [
     title: 'Explain a difficult concept',
     description: 'Break down any tricky idea with clear steps and analogies',
     icon: Lightbulb,
-    tint: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+    tint: 'bg-highlightYellow text-onYellow shadow-sm',
+    bright: true,
     prompt:
       'Walk me through a difficult concept step by step. Ask me which subject or topic I want to understand, then explain it clearly with an analogy and an example.',
   },
@@ -50,7 +51,8 @@ const STARTER_PROMPTS = [
     title: 'Summarize my lecture notes',
     description: 'Turn long readings or uploaded PDFs into key takeaways',
     icon: FileText,
-    tint: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+    tint: 'bg-primary-100 text-primary-700 dark:bg-primary-600/30 dark:text-primary-300',
+    bright: false,
     prompt:
       'Summarize my lecture notes into clear, structured key takeaways. Use any uploaded lecture PDFs if available, or ask me to paste or attach my notes.',
   },
@@ -58,7 +60,8 @@ const STARTER_PROMPTS = [
     title: 'Help me solve a problem',
     description: 'Work through equations, code, or coursework step by step',
     icon: Compass,
-    tint: 'bg-successScale-50 text-success dark:bg-successScale-500/15 dark:text-success',
+    tint: 'bg-coral-100 text-accentRed dark:bg-coral-500/22 dark:text-accentRed',
+    bright: false,
     prompt:
       'Help me solve an academic problem step by step. Ask me to share or attach the problem so we can reason through it together.',
   },
@@ -66,7 +69,8 @@ const STARTER_PROMPTS = [
     title: 'Generate practice questions',
     description: 'Test what you know with tailored revision questions',
     icon: HelpCircle,
-    tint: 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+    tint: 'border border-line bg-surface text-primary-900 dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary',
+    bright: true,
     prompt:
       'Generate practice questions to test my understanding. Use my uploaded study materials if available, or ask me which topic and difficulty level I want.',
   },
@@ -498,8 +502,10 @@ export function MessageList({
   if (messages.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10 text-center sm:px-8">
-        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_12px_28px_-6px_rgba(37,99,235,0.38)]">
-          <Sparkles className="h-5 w-5" aria-hidden="true" />
+        <div className="avatar-ring-rywb mb-5 inline-flex shadow-md">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-900 text-highlightYellow">
+            <Sparkles className="h-5 w-5" aria-hidden="true" />
+          </div>
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
           Where should we start learning?
@@ -516,7 +522,11 @@ export function MessageList({
                 key={item.title}
                 type="button"
                 onClick={() => onSelectStarterPrompt?.(item.prompt)}
-                className="group flex items-start gap-3.5 rounded-2xl border border-line/80 bg-surface p-4 text-left shadow-sm transition-all duration-fast ease-soft hover:-translate-y-0.5 hover:border-primary-300 hover:bg-primary-50/35 hover:shadow-md dark:bg-surface2/60 dark:hover:border-primary-500/40 dark:hover:bg-surface2"
+                className={`group flex items-start gap-3.5 rounded-2xl p-4 text-left transition-all duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md ${
+                  item.bright
+                    ? 'glass-white hover:border-highlightYellow'
+                    : 'border border-line/80 bg-surface p-4 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface2/60'
+                }`}
               >
                 <span
                   className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.tint}`}

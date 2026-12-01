@@ -457,7 +457,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                   onClick={() => setSourceMode(m.id)}
                   className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
                     sourceMode === m.id
-                      ? 'bg-primary-600 text-white'
+                      ? 'bg-primary-600 text-onPrimary'
                       : 'bg-surface2 text-muted hover:text-fg'
                   }`}
                 >

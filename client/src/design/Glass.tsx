@@ -9,12 +9,19 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from './cn';
 import { Modal } from './Modal';
 
-/** Translucent liquid-glass card matching the student workspace aesthetic. */
-export function GlassCard({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
+/** Translucent liquid-glass card matching the RYWB workspace aesthetic. */
+export function GlassCard({
+  className,
+  bright = false,
+  ...rest
+}: HTMLAttributes<HTMLDivElement> & { bright?: boolean }) {
   return (
     <div
       className={cn(
-        'min-w-0 rounded-2xl border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] p-5 shadow-md backdrop-blur-[var(--backdrop-blur)] transition-all duration-base ease-soft sm:p-6',
+        'min-w-0 rounded-2xl p-5 shadow-md backdrop-blur-[var(--backdrop-blur)] transition-all duration-base ease-soft sm:p-6',
+        bright
+          ? 'glass-white'
+          : 'border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))]',
         className,
       )}
       {...rest}
@@ -27,7 +34,7 @@ export function GlassPanel({ className, ...rest }: HTMLAttributes<HTMLDivElement
   return (
     <div
       className={cn(
-        'min-w-0 rounded-xl border border-line/80 bg-surface2/60 p-3.5 backdrop-blur-[var(--backdrop-blur)]',
+        'min-w-0 rounded-xl border border-line/80 bg-surface2/60 p-3.5 backdrop-blur-[var(--backdrop-blur)] dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]',
         className,
       )}
       {...rest}
@@ -41,20 +48,22 @@ export interface StatCardProps {
   sub?: ReactNode;
   icon: LucideIcon;
   accent?: string;
+  bright?: boolean;
   className?: string;
 }
 
-/** KPI metric card with liquid-glass depth and icon badge. */
+/** KPI metric card with liquid-glass depth and RYWB tinted icon badge. */
 export function StatCard({
   label,
   value,
   sub,
   icon: Icon,
-  accent = 'bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400',
+  accent = 'bg-primary-600/12 text-primary-600 dark:bg-primary-500/20 dark:text-primary-400',
+  bright = false,
   className,
 }: StatCardProps) {
   return (
-    <GlassCard className={cn('hover:-translate-y-0.5 hover:shadow-lg', className)}>
+    <GlassCard bright={bright} className={cn('hover:-translate-y-0.5 hover:shadow-lg', className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="text-xs font-medium text-muted">{label}</span>
@@ -86,7 +95,7 @@ export interface ChartCardProps {
 export function ChartCard({
   title,
   icon: Icon,
-  iconClassName = 'bg-primary-600/10 text-primary-600 dark:text-primary-400',
+  iconClassName = 'bg-primary-600/12 text-primary-600 dark:bg-primary-500/20 dark:text-primary-400',
   action,
   children,
   className,
@@ -129,7 +138,7 @@ export interface TabOption<T extends string> {
   icon?: LucideIcon;
 }
 
-/** Liquid-glass segmented pill tab bar. */
+/** Liquid-glass segmented pill tab bar with Sun Yellow active accent. */
 export function Tabs<T extends string>({
   items,
   value,
@@ -148,7 +157,7 @@ export function Tabs<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex flex-wrap gap-1 rounded-xl border border-line/60 bg-surface2/75 p-1 backdrop-blur-md dark:border-white/[0.08] dark:bg-white/[0.04]',
+        'inline-flex flex-wrap gap-1 rounded-xl border border-line/70 bg-surface2/80 p-1 backdrop-blur-md dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]',
         className,
       )}
     >
@@ -165,11 +174,19 @@ export function Tabs<T extends string>({
             className={cn(
               'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-base ease-soft',
               active
-                ? 'bg-surface text-primary-600 shadow-sm dark:bg-surface2 dark:text-primary-400'
-                : 'text-muted hover:text-fg',
+                ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
+                : 'text-muted hover:bg-onPrimary/[0.08] hover:text-fg',
             )}
           >
-            {Icon ? <Icon className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+            {Icon ? (
+              <Icon
+                className={cn(
+                  'h-3.5 w-3.5',
+                  active ? 'text-highlightYellow dark:text-onYellow' : '',
+                )}
+                aria-hidden="true"
+              />
+            ) : null}
             <span>{item.label}</span>
           </button>
         );
@@ -217,7 +234,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
         ref={ref}
         type={type}
         className={cn(
-          'inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted transition-colors hover:bg-primary-50/70 hover:text-primary-600 dark:hover:bg-white/[0.08] dark:hover:text-primary-400',
+          'inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted transition-colors hover:bg-primary-50/70 hover:text-primary-600 dark:hover:bg-onPrimary/[0.08] dark:hover:text-highlightYellow',
           className,
         )}
         {...rest}

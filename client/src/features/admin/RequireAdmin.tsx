@@ -212,7 +212,7 @@ export function RequireAdmin() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-app rybw-canvas p-6">
         <GlassCard className="w-full max-w-md p-6">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full -primary-600/10 text-primary-600 dark:text-primary-400">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-highlightYellow text-onYellow shadow-sm">
             <Lock className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-center font-display text-xl font-semibold">

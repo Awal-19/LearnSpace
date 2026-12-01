@@ -85,11 +85,11 @@ export function otpTemplate(name: string, code: string) {
       'LearnSpace',
     ].join('\n'),
     html: [
-      '<div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#FFFFFF;color:#071F55;border-top:4px solid #FFC107;line-height:1.5;">',
-      '<p title="LearnSpace" style="margin:0 0 12px;font-size:18px;font-weight:700;"><span style="color:#071F55;">Learn</span><span style="color:#E52525;">Space</span></p>',
+      '<div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#FFFFFF;color:#0B1220;border-top:4px solid #FFC83D;line-height:1.5;">',
+      '<p title="LearnSpace" style="margin:0 0 12px;font-size:18px;font-weight:700;"><span style="color:#0F1B3D;">Learn</span><span style="color:#E63946;">Space</span></p>',
       `<p style="margin:0 0 12px;">Hi ${safeName},</p>`,
       '<p style="margin:0 0 16px;">Use this verification code to confirm your email address:</p>',
-      `<p style="margin:0 0 16px;padding:14px 18px;background:#F7F9FC;border:1px solid #D9E2EC;border-radius:10px;font-family:monospace;font-size:24px;font-weight:700;letter-spacing:6px;color:#071F55;display:inline-block;">${safeCode}</p>`,
+      `<p style="margin:0 0 16px;padding:14px 18px;background:#F7F9FC;border:1px solid #D9E2EC;border-radius:10px;font-family:monospace;font-size:24px;font-weight:700;letter-spacing:6px;color:#0F1B3D;display:inline-block;">${safeCode}</p>`,
       `<p style="margin:0 0 12px;font-size:14px;color:#475569;">This code expires in ${OTP_EXPIRY_MINUTES} minutes.</p>`,
       '<p style="margin:0;font-size:13px;color:#475569;">If you did not request this, you can safely ignore this email.</p>',
       '</div>',
@@ -117,12 +117,12 @@ function guardianConsentTemplate(params: GuardianConsentEmailParams) {
       'LearnSpace',
     ].join('\n'),
     html: [
-      '<div style="font-family:Inter,system-ui,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#FFFFFF;color:#071F55;border-top:4px solid #FFC107;line-height:1.6;">',
-      '<h2 title="LearnSpace" style="margin:0 0 12px;"><span style="color:#071F55;">Learn</span><span style="color:#E52525;">Space</span> <span style="color:#1769E8;">— Guardian Consent</span></h2>',
+      '<div style="font-family:Inter,system-ui,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#FFFFFF;color:#0B1220;border-top:4px solid #FFC83D;line-height:1.6;">',
+      '<h2 title="LearnSpace" style="margin:0 0 12px;"><span style="color:#0F1B3D;">Learn</span><span style="color:#E63946;">Space</span> <span style="color:#2563EB;">— Guardian Consent</span></h2>',
       `<p style="margin:0 0 12px;">Hello Parent or Guardian,</p>`,
       `<p style="margin:0 0 12px;"><strong>${safeStudent}</strong> created a LearnSpace Senior High School (SHS) study account and listed this email for parent/guardian permission.</p>`,
       '<p style="margin:0 0 16px;font-size:14px;color:#475569;">LearnSpace helps students organise subjects, notes, flashcards, and WASSCE revision. Accounts for under-18 students are private by default, have no ads, and block private direct messages.</p>',
-      `<p style="margin:0 0 16px;"><a href="${safeApprove}" style="display:inline-block;padding:12px 20px;background:#1769E8;color:#FFFFFF;text-decoration:none;border-radius:10px;font-weight:600;">Approve Student Account</a></p>`,
+      `<p style="margin:0 0 16px;"><a href="${safeApprove}" style="display:inline-block;padding:12px 20px;background:#2563EB;color:#FFFFFF;text-decoration:none;border-radius:10px;font-weight:600;">Approve Student Account</a></p>`,
       `<p style="margin:0;font-size:13px;color:#475569;">Need to deny or withdraw permission later? <a href="${safeWithdraw}" style="color:#B91C1C;">Withdraw consent here</a>.</p>`,
       '</div>',
     ].join(''),
@@ -136,12 +136,12 @@ function verificationTemplate(name: string, verifyUrl: string) {
     subject: 'Verify your LearnSpace email',
     text: `Hi ${name},\n\nVerify your LearnSpace email address by opening this link (valid for 24 hours):\n${verifyUrl}\n\nIf you did not create an account, you can safely ignore this email.`,
     html: `
-      <div style="font-family:Inter,system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#FFFFFF;color:#071F55;border-top:4px solid #FFC107;">
-        <h2 title="LearnSpace" style="margin:0 0 12px;"><span style="color:#071F55;">Learn</span><span style="color:#E52525;">Space</span></h2>
+      <div style="font-family:Inter,system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#FFFFFF;color:#0B1220;border-top:4px solid #FFC83D;">
+        <h2 title="LearnSpace" style="margin:0 0 12px;"><span style="color:#0F1B3D;">Learn</span><span style="color:#E63946;">Space</span></h2>
         <p>Hi ${safeName},</p>
         <p>Welcome to LearnSpace. Please confirm your email address to access your workspace.</p>
         <p style="margin:24px 0;">
-          <a href="${safeUrl}" style="background:#1769E8;color:#FFFFFF;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
+          <a href="${safeUrl}" style="background:#2563EB;color:#FFFFFF;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
             Verify email
           </a>
         </p>
@@ -158,12 +158,12 @@ function resetTemplate(name: string, resetUrl: string) {
     subject: 'Reset your LearnSpace password',
     text: `Hi ${name},\n\nReset your LearnSpace password using this link (valid for 1 hour):\n${resetUrl}\n\nIf you did not request a password reset, you can safely ignore this email.`,
     html: `
-      <div style="font-family:Inter,system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#FFFFFF;color:#071F55;border-top:4px solid #FFC107;">
-        <h2 title="LearnSpace" style="margin:0 0 12px;"><span style="color:#071F55;">Learn</span><span style="color:#E52525;">Space</span></h2>
+      <div style="font-family:Inter,system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#FFFFFF;color:#0B1220;border-top:4px solid #FFC83D;">
+        <h2 title="LearnSpace" style="margin:0 0 12px;"><span style="color:#0F1B3D;">Learn</span><span style="color:#E63946;">Space</span></h2>
         <p>Hi ${safeName},</p>
         <p>We received a request to reset your LearnSpace password. Click below to choose a new one.</p>
         <p style="margin:24px 0;">
-          <a href="${safeUrl}" style="background:#1769E8;color:#FFFFFF;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
+          <a href="${safeUrl}" style="background:#2563EB;color:#FFFFFF;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
             Reset password
           </a>
         </p>

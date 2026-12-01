@@ -97,7 +97,7 @@ export function TimetablePage() {
 
   const coursesQuery = useQuery({
     queryKey: ['courses', 'active'],
-    queryFn: () => listCourses({ archived: 'active' }).catch(() => []),
+    queryFn: () => listCourses({ archived: 'active', enrollmentStatus: 'current' }).catch(() => []),
   });
 
   const allEntries = useMemo(
@@ -549,7 +549,7 @@ export function TimetablePage() {
                     onClick={() => setSelectedDay(day)}
                     className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
                       active
-                        ? 'border-primary-500 bg-primary-600 text-white shadow-sm'
+                        ? 'border-primary-500 bg-primary-600 text-onPrimary shadow-sm'
                         : 'border-line bg-surface text-fg hover:border-primary-300'
                     }`}
                   >
@@ -557,7 +557,7 @@ export function TimetablePage() {
                     {count > 0 ? (
                       <span
                         className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                          active ? 'bg-white/20 text-white' : 'bg-surface2 text-muted'
+                          active ? 'bg-onPrimary/20 text-onPrimary' : 'bg-surface2 text-muted'
                         }`}
                       >
                         {count}

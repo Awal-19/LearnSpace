@@ -43,9 +43,9 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
       onClose={onClose}
       aria-labelledby={titleId}
       className={cn(
-        'w-[calc(100%-2rem)] rounded-xl border border-line bg-surface p-0 text-fg shadow-lg',
+        'w-[calc(100%-2rem)] rounded-2xl border border-[rgb(var(--glass-border))] bg-surface p-0 text-fg shadow-lg dark:border-onPrimary/20',
         !className?.includes('max-w-') && 'max-w-md',
-        'backdrop:bg-primary-950/60 backdrop:backdrop-blur-sm',
+        'backdrop:bg-primary-950/70 backdrop:backdrop-blur-sm',
         className,
       )}
     >

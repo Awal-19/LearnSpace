@@ -156,9 +156,9 @@ export function CoursesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="app-hero-glass flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
             <BookMarked className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -175,13 +175,14 @@ export function CoursesPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {isShs ? (
-            <Button type="button" variant="secondary" onClick={() => setShsPickerOpen(true)}>
+            <Button type="button" variant="whiteOutline" onClick={() => setShsPickerOpen(true)}>
               <BookMarked className="h-4 w-4" aria-hidden="true" />
               Pick SHS Subjects
             </Button>
           ) : null}
           <Button
             type="button"
+            variant="yellow"
             onClick={() => {
               setEditingCourse(null);
               setFormOpen(true);
@@ -198,16 +199,16 @@ export function CoursesPage() {
         <div
           role="tablist"
           aria-label="Course status"
-          className="inline-flex rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
+          className="inline-flex rounded-full border border-line/80 bg-surface/85 p-1 backdrop-blur-md dark:border-onPrimary/14 dark:bg-surface/65"
         >
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'active'}
             onClick={() => setTab('active')}
-            className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-all ${
               tab === 'active'
-                ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
+                ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                 : 'text-muted hover:text-fg'
             }`}
           >
@@ -218,9 +219,9 @@ export function CoursesPage() {
             role="tab"
             aria-selected={tab === 'archived'}
             onClick={() => setTab('archived')}
-            className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-all ${
               tab === 'archived'
-                ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
+                ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                 : 'text-muted hover:text-fg'
             }`}
           >
@@ -327,6 +328,9 @@ export function CoursesPage() {
                           <Badge tone="primary" className="font-semibold">
                             {course.code}
                           </Badge>
+                        ) : null}
+                        {course.enrollmentStatus === 'planned' ? (
+                          <Badge tone="yellow">Planned</Badge>
                         ) : null}
                         {course.creditHours !== null ? (
                           <Badge tone="neutral">{course.creditHours} cr</Badge>

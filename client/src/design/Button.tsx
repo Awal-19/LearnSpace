@@ -2,7 +2,8 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cn } from './cn';
 import { Spinner } from './Spinner';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'coral' | 'yellow';
+export type ButtonVariant =
+  'primary' | 'secondary' | 'whiteOutline' | 'ghost' | 'danger' | 'coral' | 'yellow';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,11 +15,15 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-brand-gradient text-onPrimary shadow-sm hover:shadow-md',
-  secondary: 'border border-line bg-surface text-fg shadow-sm hover:bg-surface2',
-  ghost: 'text-fg hover:bg-surface2',
+  secondary:
+    'border border-line bg-surface text-fg shadow-sm hover:bg-surface2 dark:border-onPrimary/20 dark:bg-surface2/70 dark:hover:bg-surface2',
+  whiteOutline:
+    'border border-primary-300 bg-surface/90 text-fg shadow-sm hover:border-primary-500 hover:bg-surface dark:border-onPrimary/55 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:border-onPrimary dark:hover:bg-onPrimary/[0.14]',
+  ghost: 'text-fg hover:bg-surface2 dark:hover:bg-onPrimary/[0.08]',
   danger: 'bg-dangerFill text-onPrimary shadow-sm hover:bg-dangerScale-800',
   coral: 'bg-accentRedFill text-onPrimary shadow-sm hover:bg-coral-700',
-  yellow: 'bg-highlightYellow text-onYellow shadow-sm hover:bg-highlightYellowHover',
+  yellow:
+    'bg-highlightYellow font-semibold text-onYellow shadow-[var(--glow-sun)] hover:bg-highlightYellowHover',
 };
 
 const sizes: Record<ButtonSize, string> = {

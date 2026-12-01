@@ -42,6 +42,8 @@ import { createRagService } from './modules/rag/rag.service';
 import { createStudyService } from './modules/study/study.service';
 import { createTimetableService } from './modules/timetable/timetable.service';
 import { createUsersService } from './modules/users/users.service';
+import { createYoutubeClient } from './lib/youtube';
+import { createVideosService } from './modules/videos/videos.service';
 
 const execFileAsync = promisify(execFile);
 
@@ -319,6 +321,14 @@ function main(): void {
     storage,
     dailyTokenLimit: aiDailyTokenLimit,
   });
+  const youtube = createYoutubeClient(env.YOUTUBE_API_KEY);
+  const videos = createVideosService({
+    prisma,
+    youtube,
+    llm,
+    logger,
+    dailyUnitCap: env.YOUTUBE_DAILY_UNIT_CAP,
+  });
 
   const shouldRunStartupMigrations =
     (env.NODE_ENV === 'production' || process.env.RUN_STARTUP_MIGRATIONS === 'true') &&
@@ -360,7 +370,8 @@ function main(): void {
       rag: { service: rag, isEmailVerified },
       attachments: { service: attachments, isEmailVerified },
       documents: { service: documents, isEmailVerified },
-      admin: { service: admin, prisma },
+      videos: { service: videos, isEmailVerified },
+      admin: { service: admin, prisma, videos },
       dashboardPrisma: prisma,
     },
     logger,

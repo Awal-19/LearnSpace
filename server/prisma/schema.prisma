@@ -175,6 +175,7 @@ enum SharedResourceSourceType {
   document
   link
   recommendation
+  video
 }
 
 enum CommunityReportTargetType {
@@ -328,6 +329,54 @@ enum StudySessionKind {
 enum StudySessionSource {
   pomodoro
   manual
+  video
+}
+
+enum CourseEnrollmentStatus {
+  current
+  planned
+}
+
+enum VideoSourceKind {
+  channel
+  playlist
+}
+
+enum VideoSourceStatus {
+  pending
+  approved
+  blocked
+}
+
+enum VideoTargetType {
+  course_key
+  subject
+  subject_topic
+}
+
+enum VideoStatus {
+  active
+  hidden
+  unavailable
+}
+
+enum VideoBlockKind {
+  channel
+  domain
+}
+
+enum VideoReportReason {
+  inappropriate
+  wrong_subject
+  misleading
+  broken
+  other
+}
+
+enum VideoReportStatus {
+  open
+  dismissed
+  actioned
 }
 
 enum ReviewRating {
@@ -516,6 +565,15 @@ model User {
   reviewedTopicLessons     TopicLesson[]       @relation("TopicLessonReviewer")
   lessonProgresses         LessonProgress[]
   lessonReports            LessonReport[]
+  videoSourcesAdded        VideoSource[]       @relation("VideoSourceAddedBy")
+  videoSourcesApproved     VideoSource[]       @relation("VideoSourceApprovedBy")
+  videosHidden             Video[]             @relation("VideoHiddenBy")
+  videoBlocklists          VideoBlocklist[]    @relation("VideoBlockCreatedBy")
+  savedVideos              SavedVideo[]
+  watchProgresses          WatchProgress[]
+  videoNotes               VideoNote[]
+  videoReportsFiled        VideoReport[]       @relation("VideoReportReporter")
+  videoReportsResolved     VideoReport[]       @relation("VideoReportResolver")
 
   @@index([role])
   @@index([status])
@@ -708,8 +766,9 @@ model Course {
   archivedAt              DateTime? @db.Timestamptz(3)
   useResourcesInAssistant Boolean        @default(false)
   communityId             String?        @db.Uuid
-  type                    CourseItemType @default(course)
-  catalogueSubjectId      String?        @db.Uuid
+  type                    CourseItemType         @default(course)
+  enrollmentStatus        CourseEnrollmentStatus @default(current)
+  catalogueSubjectId      String?                @db.Uuid
   createdAt               DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
 
@@ -733,9 +792,12 @@ model Course {
   recommendations     CourseRecommendation[]
   resources           CourseResource[]
   recommendationJobs  RecommendationJob[]
+  savedVideos         SavedVideo[]
+  watchProgresses     WatchProgress[]
 
   @@index([userId])
   @@index([userId, archivedAt])
+  @@index([userId, enrollmentStatus])
   @@index([userId, semester])
   @@map("courses")
 }
@@ -752,10 +814,11 @@ model Note {
   createdAt    DateTime                 @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime                 @updatedAt @db.Timestamptz(3)
 
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  decks  Deck[]
-  quizzes Quiz[]
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course?     @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  decks      Deck[]
+  quizzes    Quiz[]
+  videoNotes VideoNote[]
 
   @@index([userId, updatedAt(sort: Desc)])
   @@index([userId, courseId])
@@ -1315,6 +1378,12 @@ model AppSettings {
   communityPausedCourseSlugsJson Json    @default("[]")
   featureShsSignups             Boolean  @default(false)
   featureShsCommunity           Boolean  @default(true)
+  featureVideosUniversity       Boolean  @default(true)
+  featureVideosShs              Boolean  @default(true)
+  videoDailySearchBudget        Int      @default(60)
+  videoSearchCacheDays          Int      @default(7)
+  videoMinSeconds               Int      @default(120)
+  videoMaxSeconds               Int      @default(3600)
   shsDailyTokenLimit            Int      @default(50000)
   shsBannedWordsJson            Json     @default("[]")
   shsSyllabusSource             String   @default("NaCCA / GES Senior High School Curriculum Framework (nacca.gov.gh)") @db.VarChar(300)
@@ -2110,8 +2179,9 @@ model SubjectCatalogue {
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
 
-  topics  SubjectTopic[]
-  courses Course[]
+  topics       SubjectTopic[]
+  courses      Course[]
+  videoSources VideoSource[]
 
   @@index([active, isCore, name])
   @@map("subject_catalogue")
@@ -2129,10 +2199,11 @@ model SubjectTopic {
   active         Boolean  @default(true)
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
-  subject    SubjectCatalogue @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  lesson     TopicLesson?
-  progresses LessonProgress[]
-  reports    LessonReport[]
+  subject      SubjectCatalogue @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  lesson       TopicLesson?
+  progresses   LessonProgress[]
+  reports      LessonReport[]
+  videoSources VideoSource[]
 
   @@unique([subjectId, title])
   @@index([subjectId, active, sortOrder])
@@ -2260,4 +2331,215 @@ model ShsModerationFlag {
   @@index([reviewed, createdAt(sort: Desc)])
   @@index([userId])
   @@map("shs_moderation_flags")
+}
+
+// ---------------------------------------------------------------- community videos
+
+model VideoSource {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind               VideoSourceKind
+  youtubeId          String            @db.VarChar(80)
+  title              String            @db.VarChar(240)
+  channelId          String?           @db.VarChar(80)
+  channelTitle       String?           @db.VarChar(180)
+  uploadsPlaylistId  String?           @db.VarChar(80)
+  learnerScope       LearnerType       @default(university)
+  targetType         VideoTargetType
+  courseKey          String?           @db.VarChar(120)
+  courseCode         String?           @db.VarChar(24)
+  subjectId          String?           @db.Uuid
+  topicId            String?           @db.Uuid
+  status             VideoSourceStatus @default(pending)
+  suggestedByStudent Boolean           @default(false)
+  addedById          String            @db.Uuid
+  approvedById       String?           @db.Uuid
+  lastSyncedAt       DateTime?         @db.Timestamptz(3)
+  syncError          String?           @db.VarChar(400)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
+
+  addedBy    User              @relation("VideoSourceAddedBy", fields: [addedById], references: [id], onDelete: Cascade)
+  approvedBy User?             @relation("VideoSourceApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  subject    SubjectCatalogue? @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topic      SubjectTopic?     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  items      VideoSourceItem[]
+
+  @@unique([kind, youtubeId, learnerScope, targetType, courseKey, subjectId, topicId])
+  @@index([learnerScope, status, targetType])
+  @@index([courseKey])
+  @@index([subjectId, topicId])
+  @@map("video_sources")
+}
+
+model Video {
+  id              String      @id @db.VarChar(32)
+  title           String      @db.VarChar(240)
+  description     String      @default("") @db.VarChar(4000)
+  channelId       String      @db.VarChar(80)
+  channelTitle    String      @db.VarChar(180)
+  durationSeconds Int         @default(0)
+  embeddable      Boolean     @default(true)
+  language        String?     @db.VarChar(24)
+  thumbnailUrl    String      @db.VarChar(600)
+  publishedAt     DateTime?   @db.Timestamptz(3)
+  viewCount       Int?
+  status          VideoStatus @default(active)
+  hiddenReason    String?     @db.VarChar(300)
+  hiddenById      String?     @db.Uuid
+  cachedAt        DateTime    @default(now()) @db.Timestamptz(3)
+  refreshedAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  hiddenBy        User?             @relation("VideoHiddenBy", fields: [hiddenById], references: [id], onDelete: SetNull)
+  sourceItems     VideoSourceItem[]
+  savedVideos     SavedVideo[]
+  watchProgresses WatchProgress[]
+  videoNotes      VideoNote[]
+  videoReports    VideoReport[]
+
+  @@index([status, embeddable])
+  @@index([channelId])
+  @@index([cachedAt])
+  @@map("videos")
+}
+
+model VideoSourceItem {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceId  String   @db.Uuid
+  videoId   String   @db.VarChar(32)
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  source VideoSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  video  Video       @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, videoId])
+  @@index([videoId])
+  @@index([sourceId, position])
+  @@map("video_source_items")
+}
+
+model VideoSearchCache {
+  cacheKey     String      @id @db.VarChar(160)
+  learnerScope LearnerType @default(university)
+  courseKey    String?     @db.VarChar(120)
+  subjectId    String?     @db.Uuid
+  query        String      @db.VarChar(240)
+  videoIdsJson Json        @default("[]")
+  hits         Int         @default(0)
+  expiresAt    DateTime    @db.Timestamptz(3)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@index([learnerScope, courseKey])
+  @@index([learnerScope, subjectId])
+  @@map("video_search_cache")
+}
+
+model VideoApiUsageDaily {
+  day         String    @id @db.VarChar(10)
+  unitsUsed   Int       @default(0)
+  searchCalls Int       @default(0)
+  listCalls   Int       @default(0)
+  cacheHits   Int       @default(0)
+  cacheMisses Int       @default(0)
+  errors      Int       @default(0)
+  warned80At  DateTime? @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@map("video_api_usage_daily")
+}
+
+model VideoBlocklist {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind        VideoBlockKind
+  value       String         @db.VarChar(200)
+  reason      String?        @db.VarChar(300)
+  createdById String         @db.Uuid
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+
+  createdBy User @relation("VideoBlockCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([kind, value])
+  @@index([kind])
+  @@map("video_blocklist")
+}
+
+model SavedVideo {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  videoId   String   @db.VarChar(32)
+  courseId  String?  @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video  Video   @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, videoId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("saved_videos")
+}
+
+model WatchProgress {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @db.Uuid
+  videoId         String    @db.VarChar(32)
+  courseId        String?   @db.Uuid
+  positionSeconds Int       @default(0)
+  durationSeconds Int       @default(0)
+  percent         Int       @default(0)
+  watchedSeconds  Int       @default(0)
+  completedAt     DateTime? @db.Timestamptz(3)
+  lastWatchedAt   DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video  Video   @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, videoId])
+  @@index([userId, lastWatchedAt(sort: Desc)])
+  @@index([videoId])
+  @@map("watch_progress")
+}
+
+model VideoNote {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String   @db.Uuid
+  videoId          String   @db.VarChar(32)
+  noteId           String   @db.Uuid
+  timestampSeconds Int?
+  body             String   @db.VarChar(2000)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  note  Note  @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([userId, videoId, createdAt(sort: Desc)])
+  @@index([noteId])
+  @@map("video_notes")
+}
+
+model VideoReport {
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String            @db.Uuid
+  videoId      String            @db.VarChar(32)
+  reason       VideoReportReason
+  details      String?           @db.VarChar(600)
+  learnerScope LearnerType       @default(university)
+  status       VideoReportStatus @default(open)
+  resolvedById String?           @db.Uuid
+  resolvedAt   DateTime?         @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+
+  user       User  @relation("VideoReportReporter", fields: [userId], references: [id], onDelete: Cascade)
+  video      Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  resolvedBy User? @relation("VideoReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([videoId])
+  @@map("video_reports")
 }

@@ -139,21 +139,24 @@ export function AdminTeamPage() {
   return (
     <SuperAdminGate>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:p-6">
+        <div className="app-hero-warm flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 shadow-sm sm:p-6">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-fg">
-                Team &amp; Admins
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-2xl font-bold tracking-tight text-fg">
+                  Team &amp; Admins
+                </h1>
+                <Badge tone="gold">SUPER ADMIN</Badge>
+              </div>
               <p className="mt-0.5 text-sm text-muted">
                 Manage administrator accounts, 24-hour invites, and granular permissions.
               </p>
             </div>
           </div>
-          <Button onClick={() => setInviteOpen(true)}>
+          <Button variant="yellow" onClick={() => setInviteOpen(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             Invite Admin
           </Button>
@@ -164,7 +167,7 @@ export function AdminTeamPage() {
         ) : (
           <DataTable>
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-line bg-surface2/70 text-xs uppercase tracking-wider text-muted">
+              <thead className="border-b border-line bg-surface2/80 text-xs uppercase tracking-wider text-muted dark:border-onPrimary/14 dark:bg-onPrimary/[0.08]">
                 <tr>
                   <th className="px-4 py-3">Admin</th>
                   <th className="px-4 py-3">Role &amp; Status</th>
@@ -174,21 +177,24 @@ export function AdminTeamPage() {
                   <th className="px-4 py-3 text-right">Controls</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-line dark:divide-onPrimary/10">
                 {members.map((m) => {
                   const isSelf = m.id === user?.id;
                   return (
-                    <tr key={m.id} className="align-top">
+                    <tr
+                      key={m.id}
+                      className="align-top bg-surface/65 transition-colors even:bg-primary-50/35 hover:bg-primary-50/80 dark:bg-onPrimary/[0.02] dark:even:bg-onPrimary/[0.06] dark:hover:bg-onPrimary/[0.12]"
+                    >
                       <td className="px-4 py-3">
                         <p className="font-medium text-fg">{m.name}</p>
                         <p className="text-xs text-muted">{m.email}</p>
                       </td>
                       <td className="px-4 py-3 space-y-1">
                         <div className="flex flex-wrap gap-1.5">
-                          <Badge tone={m.role === 'super_admin' ? 'primary' : 'neutral'}>
+                          <Badge tone={m.role === 'super_admin' ? 'gold' : 'primary'}>
                             {m.role}
                           </Badge>
-                          <Badge tone={m.status === 'active' ? 'success' : 'danger'}>
+                          <Badge tone={m.status === 'active' ? 'whiteGlass' : 'danger'}>
                             {m.status}
                           </Badge>
                         </div>

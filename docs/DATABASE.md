@@ -268,3 +268,20 @@ Index: **UK** `(userId, startedAt)` (also makes `POST /study-sessions` idempoten
 - **`topic_lessons`**: Stores AI-prepared structured JSON lessons once per topic (`topicId` unique, `contentJson`, `status: draft | reviewed | approved`, `version`, `reviewerId`, `reviewedAt`, `model`, `promptVersion`, `opensCount`).
 - **`lesson_progress`**: Per-student progress (`userId`, `topicId` unique, `status: not_started | in_progress | completed`, `positionPct`, `timeSpentSeconds`, `completedAt`).
 - **`lesson_reports`**: Student mistake reports (`userId`, `topicId`, `reason`, `status`).
+
+## Community Videos Tables
+
+Added in migration `20261201100000_community_videos`:
+
+- `courses.enrollmentStatus` (`CourseEnrollmentStatus`: `current` | `planned`, default `current`) — lets university students track `"Courses I will study"` for Community Videos without affecting timetables or GPA.
+- `app_settings` — adds `featureVideosUniversity`, `featureVideosShs`, `videoDailySearchBudget` (default `60`), `videoSearchCacheDays` (default `7`), `videoMinSeconds` (`120`), `videoMaxSeconds` (`3600`).
+- `video_sources` — admin-curated and student-suggested YouTube channels/playlists linked to a `courseKey` (university), `subjectId`, or `topicId` (SHS), with `status` (`pending`, `approved`, `blocked`) and `learnerScope`.
+- `videos` — cached YouTube metadata (`id`, `title`, `description`, `channelId`, `channelTitle`, `durationSeconds`, `embeddable`, `language`, `thumbnailUrl`, `status`: `active` | `hidden` | `unavailable`).
+- `video_source_items` — maps `video_sources` to `videos` with display position.
+- `video_search_cache` — shared search result cache keyed by SHA-256 of `(learnerScope, courseKey/subjectId, normalizedQuery)` with `expiresAt`.
+- `video_api_usage_daily` — Pacific-date daily YouTube Data API quota ledger (`unitsUsed`, `searchCalls`, `listCalls`, `cacheHits`, `cacheMisses`, `errors`, `warned80At`).
+- `video_blocklist` — blocked YouTube channel IDs (`kind = 'channel'`) and outbound domains (`kind = 'domain'`).
+- `saved_videos` — per-user saved videos (`@@unique([userId, videoId])`).
+- `watch_progress` — per-user playback position, completion %, watched seconds, and `completedAt`.
+- `video_notes` — timestamped entries linked to `notes` under the student's course/subject.
+- `video_reports` — moderation reports (`reason`, `details`, `learnerScope`, `status`).

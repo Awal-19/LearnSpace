@@ -9,7 +9,7 @@ export interface PublicStudySession {
   kind: 'focus';
   startedAt: Date;
   durationSeconds: number;
-  source: 'pomodoro' | 'manual';
+  source: 'pomodoro' | 'manual' | 'video';
   createdAt: Date;
 }
 

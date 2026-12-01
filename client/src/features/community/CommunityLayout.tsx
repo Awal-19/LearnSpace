@@ -4,6 +4,7 @@ import {
   Award,
   BookOpen,
   Compass,
+  Film,
   Flame,
   Home,
   MessageSquare,
@@ -31,6 +32,7 @@ import { CommunityRulesModal } from './CommunityRulesModal';
 
 const COMMUNITY_NAV = [
   { to: '/community', label: 'Home', icon: Home, end: true },
+  { to: '/community/videos', label: 'Videos', shsLabel: 'Learn', icon: Film },
   { to: '/community/discover', label: 'Discover', icon: Compass },
   { to: '/community/groups', label: 'Study Groups', icon: Users },
   { to: '/community/discussions', label: 'Discussions', icon: MessageSquare },
@@ -133,13 +135,13 @@ export function CommunityLayout({
               className={({ isActive }) =>
                 `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
                   isActive
-                    ? 'bg-primary-600 text-white shadow-sm'
+                    ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                     : 'border border-line bg-surface text-muted hover:bg-surface2 hover:text-fg'
                 }`
               }
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              {item.label}
+              {exp.isShs && item.shsLabel ? item.shsLabel : item.label}
             </NavLink>
           );
         })}
@@ -170,13 +172,13 @@ export function CommunityLayout({
                       className={({ isActive }) =>
                         `flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all ${
                           isActive
-                            ? 'bg-primary-600 text-white shadow-sm'
+                            ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                             : 'text-muted hover:bg-surface2 hover:text-fg'
                         }`
                       }
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{item.label}</span>
+                      <span>{exp.isShs && item.shsLabel ? item.shsLabel : item.label}</span>
                     </NavLink>
                   );
                 })}

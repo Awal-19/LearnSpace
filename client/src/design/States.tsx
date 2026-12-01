@@ -27,14 +27,14 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center rounded-lg border border-dashed border-line px-6 py-12 text-center',
+        'flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface/60 px-6 py-12 text-center backdrop-blur-sm dark:border-onPrimary/18 dark:bg-onPrimary/[0.04]',
         className,
       )}
     >
       {brand ? (
         <BrandLogo variant="mark" size="lg" className="mb-4" decorative />
       ) : (
-        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 text-primary-700 dark:text-primary-300">
+        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-yellow-400/40 bg-yellow-100/80 text-highlightYellowText shadow-sm dark:border-highlightYellow/30 dark:bg-highlightYellow/15 dark:text-highlightYellow">
           <Icon className="h-6 w-6" aria-hidden="true" />
         </span>
       )}

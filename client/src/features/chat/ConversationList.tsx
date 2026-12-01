@@ -149,8 +149,8 @@ export function ConversationList({
       <div className="space-y-2.5 px-3 pb-3">
         <Button
           type="button"
-          variant="primary"
-          className="h-10 w-full justify-start gap-2.5 rounded-xl bg-gradient-to-r from-primary-600 to-primary-500 px-3.5 text-sm font-medium text-white shadow-[0_6px_18px_-4px_rgba(37,99,235,0.34)] transition-all hover:from-primary-700 hover:to-primary-600"
+          variant="yellow"
+          className="h-10 w-full justify-start gap-2.5 rounded-xl px-3.5 text-sm font-semibold"
           loading={isCreating}
           onClick={onCreate}
         >

@@ -49,14 +49,25 @@ import {
   uuidParamSchema,
 } from './admin.schemas';
 import type { AdminService } from './admin.service';
+import type { VideosService } from '../videos/videos.service';
+import {
+  adminAddBlocklistSchema,
+  adminCreateSourceSchema,
+  adminHideVideoSchema,
+  adminResolveReportSchema,
+  adminUpdateSourceStatusSchema,
+  adminUpdateVideoSettingsSchema,
+  videoIdParamSchema,
+} from '../videos/videos.schemas';
 
 export interface AdminRouterDeps {
   admin: AdminService;
   prisma: PrismaClient;
   env: Env;
+  videos?: VideosService;
 }
 
-export function adminRouter({ admin, prisma, env }: AdminRouterDeps): Router {
+export function adminRouter({ admin, prisma, env, videos }: AdminRouterDeps): Router {
   const router = Router();
   const auth = requireAuth(env.JWT_SECRET);
   const adminOnly = requireAdmin(prisma);
@@ -1325,6 +1336,141 @@ export function adminRouter({ admin, prisma, env }: AdminRouterDeps): Router {
       );
     }),
   );
+
+  if (videos) {
+    const modVideos = requirePermission('can_moderate_content');
+
+    router.get(
+      '/videos/overview',
+      modVideos,
+      asyncHandler(async (_req, res) => {
+        res.json(await videos.getAdminOverview());
+      }),
+    );
+
+    router.get(
+      '/videos/sources',
+      modVideos,
+      asyncHandler(async (req, res) => {
+        const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+        res.json({ items: await videos.listAdminSources(status) });
+      }),
+    );
+
+    router.post(
+      '/videos/sources',
+      modVideos,
+      validate({ body: adminCreateSourceSchema }),
+      asyncHandler(async (req, res) => {
+        const created = await videos.createAdminSource(req.user!.id, req.body, req.ip);
+        res.status(201).json(created);
+      }),
+    );
+
+    router.patch(
+      '/videos/sources/:id',
+      modVideos,
+      validate({ body: adminUpdateSourceStatusSchema }),
+      asyncHandler(async (req, res) => {
+        const id = uuidParamSchema.safeParse(req.params.id);
+        if (!id.success) throw new AppError('NOT_FOUND', 'Source not found');
+        res.json(
+          await videos.updateAdminSourceStatus(req.user!.id, id.data, req.body.status, req.ip),
+        );
+      }),
+    );
+
+    router.post(
+      '/videos/sources/:id/sync',
+      modVideos,
+      asyncHandler(async (req, res) => {
+        const id = uuidParamSchema.safeParse(req.params.id);
+        if (!id.success) throw new AppError('NOT_FOUND', 'Source not found');
+        res.json(await videos.syncAdminSource(req.user!.id, id.data, req.ip));
+      }),
+    );
+
+    router.get(
+      '/videos/reports',
+      modVideos,
+      asyncHandler(async (req, res) => {
+        const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+        res.json({ items: await videos.listAdminReports(status) });
+      }),
+    );
+
+    router.patch(
+      '/videos/reports/:id',
+      modVideos,
+      validate({ body: adminResolveReportSchema }),
+      asyncHandler(async (req, res) => {
+        const id = uuidParamSchema.safeParse(req.params.id);
+        if (!id.success) throw new AppError('NOT_FOUND', 'Report not found');
+        res.json(await videos.resolveAdminReport(req.user!.id, id.data, req.body, req.ip));
+      }),
+    );
+
+    router.patch(
+      '/videos/catalog/:videoId/hide',
+      modVideos,
+      validate({ params: videoIdParamSchema, body: adminHideVideoSchema }),
+      asyncHandler(async (req, res) => {
+        res.json(
+          await videos.setVideoHidden(
+            req.user!.id,
+            req.params.videoId!,
+            req.body.hidden,
+            req.body.reason,
+            req.ip,
+          ),
+        );
+      }),
+    );
+
+    router.get(
+      '/videos/blocklist',
+      modVideos,
+      asyncHandler(async (_req, res) => {
+        res.json({ items: await videos.listBlocklist() });
+      }),
+    );
+
+    router.post(
+      '/videos/blocklist',
+      modVideos,
+      validate({ body: adminAddBlocklistSchema }),
+      asyncHandler(async (req, res) => {
+        res.status(201).json(await videos.addBlocklistEntry(req.user!.id, req.body, req.ip));
+      }),
+    );
+
+    router.delete(
+      '/videos/blocklist/:id',
+      modVideos,
+      asyncHandler(async (req, res) => {
+        const id = uuidParamSchema.safeParse(req.params.id);
+        if (!id.success) throw new AppError('NOT_FOUND', 'Blocklist entry not found');
+        res.json(await videos.removeBlocklistEntry(req.user!.id, id.data, req.ip));
+      }),
+    );
+
+    router.get(
+      '/videos/coverage',
+      modVideos,
+      asyncHandler(async (_req, res) => {
+        res.json(await videos.getCoverageAndPopular());
+      }),
+    );
+
+    router.patch(
+      '/videos/settings',
+      modVideos,
+      validate({ body: adminUpdateVideoSettingsSchema }),
+      asyncHandler(async (req, res) => {
+        res.json(await videos.updateVideoSettings(req.user!.id, req.body, req.ip));
+      }),
+    );
+  }
 
   return router;
 }

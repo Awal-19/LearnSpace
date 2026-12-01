@@ -181,7 +181,7 @@ export function Composer({
 
   const coursesQuery = useQuery({
     queryKey: ['courses', 'active'],
-    queryFn: () => listCourses({ archived: 'active' }),
+    queryFn: () => listCourses({ archived: 'active', enrollmentStatus: 'current' }),
     staleTime: 5 * 60_000,
   });
   const vocabularyHints = (coursesQuery.data ?? []).map((c) => c.name);
@@ -320,7 +320,7 @@ export function Composer({
                   onClick={() => setAction(selected ? null : opt.id)}
                   className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-all ${
                     selected
-                      ? 'border-primary-600 bg-primary-600 text-white shadow-sm'
+                      ? 'border-primary-600 bg-primary-600 text-onPrimary shadow-sm'
                       : 'border-line/80 bg-surface text-muted shadow-sm hover:border-primary-300 hover:text-primary-600 dark:bg-surface2 dark:hover:text-primary-300'
                   }`}
                 >
@@ -331,7 +331,7 @@ export function Composer({
           </div>
         ) : null}
 
-        <div className="rounded-[22px] border border-line/90 bg-surface p-2 shadow-[0_8px_30px_-10px_rgba(15,23,42,0.09)] transition-all focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-500/10 dark:bg-surface2/80 sm:p-2.5">
+        <div className="rounded-[22px] border border-line/90 bg-surface p-2 shadow-md transition-all focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-500/10 dark:border-onPrimary/16 dark:bg-surface2/80 sm:p-2.5">
           {attachments.length > 0 ? (
             <div className="mb-2 max-h-28 space-y-1.5 overflow-y-auto px-1">
               <div className="flex flex-wrap gap-2" aria-label="Selected attachments">
@@ -518,8 +518,8 @@ export function Composer({
                         type="button"
                         aria-pressed={active}
                         onClick={() => onResponseStyleChange(style)}
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize transition-colors ${
-                          active ? 'bg-primary-600 text-white' : 'text-muted hover:text-fg'
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize transition-colors ${
+                          active ? 'bg-highlightYellow text-onYellow' : 'text-muted hover:text-fg'
                         }`}
                       >
                         {style}
@@ -536,7 +536,7 @@ export function Composer({
                   type="button"
                   onClick={onStop}
                   aria-label="Stop generating"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 text-white shadow-sm transition-opacity hover:bg-primary-700"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 text-onPrimary shadow-sm transition-opacity hover:bg-primary-700"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 </button>
@@ -547,8 +547,8 @@ export function Composer({
                   aria-label="Send message"
                   className={`flex h-9 w-9 items-center justify-center rounded-full transition-all ${
                     canSend
-                      ? 'bg-primary-600 text-white shadow-[0_4px_12px_rgba(37,99,235,0.32)] hover:scale-[1.03] hover:bg-primary-700'
-                      : 'bg-surface2 text-muted/60 dark:bg-white/[0.08]'
+                      ? 'bg-highlightYellow text-onYellow shadow-[var(--glow-sun)] hover:scale-[1.03] hover:bg-highlightYellowHover'
+                      : 'bg-surface2 text-muted/60 dark:bg-onPrimary/[0.08]'
                   }`}
                 >
                   <ArrowUp className="h-4 w-4" aria-hidden="true" />
