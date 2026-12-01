@@ -19,7 +19,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '../../design';
+import { Badge, Button, EmptyState, ErrorState, GlassCard, Skeleton, useToast } from '../../design';
 import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 import { ApiError } from '../../lib/apiClient';
 import { CourseFormModal } from './CourseFormModal';
@@ -156,13 +156,13 @@ export function CoursesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Header Banner */}
-      <div className="app-hero-glass flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="app-hero-glass specular-rim flex flex-col gap-4 rounded-[28px] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-highlightYellow text-onYellow shadow-sm">
             <BookMarked className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-fg">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
               {isShs ? 'Subjects' : 'Courses'}
             </h1>
             <p className="mt-0.5 text-sm text-muted">
@@ -173,9 +173,14 @@ export function CoursesPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {isShs ? (
-            <Button type="button" variant="whiteOutline" onClick={() => setShsPickerOpen(true)}>
+            <Button
+              type="button"
+              variant="whiteOutline"
+              className="rounded-full px-4"
+              onClick={() => setShsPickerOpen(true)}
+            >
               <BookMarked className="h-4 w-4" aria-hidden="true" />
               Pick SHS Subjects
             </Button>
@@ -183,6 +188,7 @@ export function CoursesPage() {
           <Button
             type="button"
             variant="yellow"
+            className="rounded-full px-5"
             onClick={() => {
               setEditingCourse(null);
               setFormOpen(true);
@@ -199,7 +205,7 @@ export function CoursesPage() {
         <div
           role="tablist"
           aria-label="Course status"
-          className="inline-flex rounded-full border border-line/80 bg-surface/85 p-1 backdrop-blur-md dark:border-onPrimary/14 dark:bg-surface/65"
+          className="liquid-glass-subcard inline-flex rounded-full p-1"
         >
           <button
             type="button"
@@ -231,14 +237,14 @@ export function CoursesPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
+            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-muted" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, code, lecturer..."
               aria-label="Search courses"
-              className="h-9 rounded-xl border border-line bg-surface2/50 pl-9 pr-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+              className="liquid-glass-subcard h-10 rounded-full pl-10 pr-4 text-sm text-fg placeholder:text-muted/80 transition-colors focus:border-primary-500 focus:outline-none"
             />
           </div>
 
@@ -247,7 +253,7 @@ export function CoursesPage() {
               aria-label="Filter by semester"
               value={semesterFilter}
               onChange={(e) => setSemesterFilter(e.target.value)}
-              className="h-9 rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+              className="liquid-glass-subcard h-10 rounded-full px-4 text-sm text-fg transition-colors focus:border-primary-500 focus:outline-none"
             >
               <option value="">All semesters</option>
               {semesters.map((s) => (
@@ -274,7 +280,7 @@ export function CoursesPage() {
           onRetry={() => void coursesQuery.refetch()}
         />
       ) : filteredCourses.length === 0 ? (
-        <Card className="p-8">
+        <GlassCard className="p-8">
           <EmptyState
             icon={BookMarked}
             title={
@@ -304,15 +310,15 @@ export function CoursesPage() {
               ) : undefined
             }
           />
-        </Card>
+        </GlassCard>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredCourses.map((course) => {
             const accent = course.color ?? DEFAULT_SUBJECT_COLOR;
             return (
-              <Card
+              <GlassCard
                 key={course.id}
-                className="group relative flex flex-col justify-between overflow-hidden border-line/90 p-5 transition-all duration-base ease-soft hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-[24px] p-5 transition-all duration-base ease-soft hover:-translate-y-0.5 hover:border-primary-400/60 hover:shadow-lg"
               >
                 <span
                   aria-hidden="true"
@@ -406,8 +412,8 @@ export function CoursesPage() {
                   ) : null}
                 </div>
 
-                <div className="mt-4 space-y-3 border-t border-line/70 pt-3.5">
-                  <div className="grid grid-cols-3 gap-2 text-xs text-muted">
+                <div className="mt-4 space-y-3 pt-1">
+                  <div className="liquid-glass-subcard grid grid-cols-3 gap-2 rounded-2xl p-3 text-xs text-muted">
                     <span className="inline-flex items-center gap-1" title="Notes">
                       <BookOpen className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                       {course.noteCount} notes
@@ -436,12 +442,12 @@ export function CoursesPage() {
 
                   <Link
                     to={path(`/courses/${course.id}`)}
-                    className="inline-flex w-full items-center justify-center rounded-xl border border-line bg-surface2/50 py-2 text-xs font-medium text-fg transition-colors hover:border-primary-300 hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-primary-500/15 dark:hover:text-primary-300"
+                    className="liquid-glass-subcard inline-flex w-full items-center justify-center rounded-full py-2.5 text-xs font-semibold text-fg transition-all hover:border-primary-400 hover:bg-primary-50/70 hover:text-primary-700 dark:hover:border-highlightYellow/60 dark:hover:bg-onPrimary/[0.12] dark:hover:text-onPrimary"
                   >
                     {isShs ? 'Open subject hub' : 'Open course hub'}
                   </Link>
                 </div>
-              </Card>
+              </GlassCard>
             );
           })}
         </div>
