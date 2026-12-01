@@ -917,7 +917,7 @@ function ChatPageView({
         }
       }}
       onDrop={handleDrop}
-      className="relative flex h-full min-h-0 w-full flex-1 overflow-hidden bg-surface"
+      className="relative flex h-full min-h-0 w-full flex-1 overflow-hidden bg-transparent"
     >
       {isDragging ? (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center border-2 border-dashed border-primary-500 bg-primary-50/85 backdrop-blur-sm dark:bg-primary-950/75">
@@ -974,8 +974,8 @@ function ChatPageView({
         />
       </div>
 
-      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-surface">
-        <div className="flex items-center justify-between gap-2 border-b border-line/70 bg-surface/90 px-4 py-3 backdrop-blur-xl sm:px-6">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-transparent">
+        <div className="flex items-center justify-between gap-2 border-b border-line/70 bg-surface/75 px-4 py-3 backdrop-blur-2xl backdrop-saturate-150 dark:border-onPrimary/12 dark:bg-primary-950/60 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"

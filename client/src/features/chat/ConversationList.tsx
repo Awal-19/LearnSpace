@@ -114,7 +114,7 @@ export function ConversationList({
   return (
     <aside
       aria-label="Conversations"
-      className="flex h-full min-h-0 w-full flex-col border-r border-line/80 bg-app/90 backdrop-blur-xl dark:bg-surface/95"
+      className="flex h-full min-h-0 w-full flex-col border-r border-line/80 bg-surface/78 backdrop-blur-2xl backdrop-saturate-150 dark:border-onPrimary/14 dark:bg-primary-950/68"
     >
       {/* Brand Header & Collapse */}
       <div className="flex items-center justify-between px-4 pt-4 pb-3">
@@ -150,7 +150,7 @@ export function ConversationList({
         <Button
           type="button"
           variant="yellow"
-          className="h-10 w-full justify-start gap-2.5 rounded-xl px-3.5 text-sm font-semibold"
+          className="h-10 w-full justify-start gap-2.5 rounded-full px-4 text-sm font-semibold"
           loading={isCreating}
           onClick={onCreate}
         >
@@ -169,7 +169,7 @@ export function ConversationList({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search conversations..."
             aria-label="Search conversations"
-            className="w-full rounded-xl border border-line/80 bg-surface py-2 pl-8 pr-3 text-xs text-fg shadow-sm placeholder:text-muted transition-all focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/15 dark:bg-surface2/70"
+            className="liquid-glass-subcard w-full rounded-full py-2 pl-8 pr-3 text-xs text-fg placeholder:text-muted transition-all focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/15"
           />
         </div>
 
@@ -254,10 +254,10 @@ export function ConversationList({
                 return (
                   <div
                     key={conv.id}
-                    className={`group relative flex items-center justify-between rounded-xl px-2.5 py-2 text-[13px] transition-all duration-fast ${
+                    className={`group relative flex items-center justify-between rounded-2xl px-3 py-2 text-[13px] transition-all duration-fast ${
                       active
-                        ? 'bg-primary-50 font-medium text-primary-700 shadow-sm dark:bg-primary-500/15 dark:text-primary-300'
-                        : 'text-fg/80 hover:bg-surface hover:text-fg hover:shadow-sm dark:hover:bg-white/[0.06]'
+                        ? 'border border-primary-200/80 bg-primary-50/90 font-medium text-primary-700 shadow-sm dark:border-onPrimary/18 dark:bg-onPrimary/[0.12] dark:text-onPrimary'
+                        : 'text-fg/80 hover:bg-surface/80 hover:text-fg hover:shadow-sm dark:hover:bg-onPrimary/[0.07]'
                     }`}
                   >
                     {active ? (

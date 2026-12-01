@@ -300,7 +300,7 @@ export function Composer({
         paddingBottom:
           keyboardInset > 0 ? `${keyboardInset}px` : 'max(0.5rem, env(safe-area-inset-bottom))',
       }}
-      className="shrink-0 bg-gradient-to-t from-surface via-surface/95 to-transparent px-3 pt-1.5 sm:px-6 sm:pb-3"
+      className="shrink-0 bg-gradient-to-t from-app/80 via-app/45 to-transparent px-3 pt-1.5 dark:from-primary-950/75 dark:via-primary-950/35 sm:px-6 sm:pb-3"
     >
       <div className="mx-auto w-full max-w-3xl space-y-1.5">
         {showQuickActions ? (
@@ -331,7 +331,7 @@ export function Composer({
           </div>
         ) : null}
 
-        <div className="rounded-[22px] border border-line/90 bg-surface p-2 shadow-md transition-all focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-500/10 dark:border-onPrimary/16 dark:bg-surface2/80 sm:p-2.5">
+        <div className="liquid-glass-subcard rounded-[28px] p-2 shadow-lg transition-all focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-500/10 dark:focus-within:border-highlightYellow/60 dark:focus-within:ring-highlightYellow/15 sm:p-2.5">
           {attachments.length > 0 ? (
             <div className="mb-2 max-h-28 space-y-1.5 overflow-y-auto px-1">
               <div className="flex flex-wrap gap-2" aria-label="Selected attachments">
