@@ -15,6 +15,7 @@ const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models
 
 interface GeminiPart {
   text?: string;
+  thought?: boolean;
 }
 
 interface GeminiCandidate {
@@ -88,6 +89,9 @@ export function createGeminiProvider(
             generationConfig: {
               temperature: opts.temperature ?? 0.6,
               maxOutputTokens: opts.maxOutputTokens ?? 2048,
+              thinkingConfig: opts.includeReasoning
+                ? { includeThoughts: true }
+                : { thinkingBudget: 0 },
             },
           }),
           signal: opts.signal
@@ -139,7 +143,12 @@ export function createGeminiProvider(
 
             const parts = payload.candidates?.[0]?.content?.parts ?? [];
             for (const part of parts) {
-              if (part.text) {
+              if (!part.text) continue;
+              if (part.thought) {
+                if (opts.includeReasoning) {
+                  yield { type: 'reasoning', text: part.text };
+                }
+              } else {
                 yield { type: 'delta', text: part.text };
               }
             }

@@ -322,7 +322,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
       className={
         isChatRoute
           ? 'rybw-canvas relative h-dvh min-h-dvh overflow-hidden'
-          : 'rybw-canvas relative min-h-screen overflow-x-clip'
+          : 'rybw-canvas relative flex min-h-dvh flex-col overflow-x-clip'
       }
     >
       {/* Subtle blended RYBW top-right glass ribbon ambience */}
@@ -356,8 +356,8 @@ export function AppLayout({ base = '' }: { base?: string }) {
       <div
         className={
           isChatRoute
-            ? 'relative z-10 flex h-full flex-col lg:pl-sidebar'
-            : 'relative z-10 lg:pl-sidebar'
+            ? 'relative z-10 flex h-full min-h-0 flex-col lg:pl-sidebar'
+            : 'relative z-10 flex flex-1 flex-col lg:pl-sidebar'
         }
       >
         <TopBar base={base} />
@@ -366,8 +366,8 @@ export function AppLayout({ base = '' }: { base?: string }) {
           tabIndex={-1}
           className={
             isChatRoute
-              ? 'flex min-h-0 flex-1 flex-col overflow-hidden pb-16 outline-none lg:pb-0'
-              : 'mx-auto w-full max-w-content animate-fade-up px-4 py-6 pb-28 outline-none sm:px-6 lg:pb-10'
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0'
+              : 'mx-auto w-full max-w-content flex-1 animate-fade-up px-4 py-6 pb-28 outline-none sm:px-6 lg:pb-10'
           }
         >
           {isChatRoute ? (

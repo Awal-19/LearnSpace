@@ -114,7 +114,7 @@ export function ConversationList({
   return (
     <aside
       aria-label="Conversations"
-      className="flex h-full w-full flex-col border-r border-line/80 bg-app/90 backdrop-blur-xl dark:bg-surface/95"
+      className="flex h-full min-h-0 w-full flex-col border-r border-line/80 bg-app/90 backdrop-blur-xl dark:bg-surface/95"
     >
       {/* Brand Header & Collapse */}
       <div className="flex items-center justify-between px-4 pt-4 pb-3">

@@ -48,7 +48,7 @@ src/
     timetable/  TimetablePage (Week/Day grid, clash detection), TimetableModal
     exams/      ExamsPage, ExamFormModal, RevisionPlannerPanel
     documents/  DocumentsPage, PastQuestionsWorkspace, SlideQuestionsWorkspace, PracticeQuizRunner
-    chat/       ChatPage, ConversationList, MessageList, Composer, MarkdownContent, useChatStream, CameraCaptureModal
+    chat/       ChatPage, ConversationList, MessageList, Composer, MarkdownContent, suggestionChips, useChatStream, CameraCaptureModal
     notes/      NotesPage, NoteEditor, CourseSidebar
     planner/    PlannerPage, TaskForm, NotificationBell
     focus/      FocusPage, useTimer
@@ -72,7 +72,7 @@ src/
   config/       env.ts (Zod-validated env; app refuses to boot if invalid)
   middleware/   requestId, httpLogger, auth, validate, rateLimit, csrfGuard, errorHandler, notFound
   modules/      auth, users (incl. exportMyData + userCleanup blob/PII purge), courses, timetable,
-                exams (revision plans), documents (background jobs + practice/export), ai (chat + attachments),
+                exams (revision plans), documents (background jobs + practice/export), ai (chat + attachments + structuredChat + reasoningSanitizer),
                 rag, notes, planner (tasks + notifications), focus, study (SM-2 flashcards + quizzes),
                 gpa, analytics, dashboard, admin, health
   lib/          prisma, email (Resend / SMTP / EmailJS templates), storage (Cloudinary / DB / dev fallback),

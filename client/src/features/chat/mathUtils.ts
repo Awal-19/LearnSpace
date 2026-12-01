@@ -25,6 +25,46 @@ function normalizeTextSegment(segment: string): string {
     return trimmed ? `\n\n$$\n${trimmed}\n$$\n\n` : '';
   });
 
+  // Prevent fill-in-the-blank underscores (e.g. ______) from triggering CommonMark emphasis
+  out = out
+    .split('\n')
+    .map((line) => {
+      // Keep standalone horizontal rules (e.g. "___") intact
+      if (/^\s*_{3,}\s*$/.test(line)) return line;
+      return line.replace(/_{3,}/g, (m) => '\\_'.repeat(m.length));
+    })
+    .join('\n');
+
+  // Repair unbalanced ** or * per paragraph outside math spans so an unclosed marker
+  // never turns whole paragraphs bold/italic.
+  out = out
+    .split(/\n{2,}/)
+    .map((para) => {
+      const mathSafe = para.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, (m) =>
+        m.replace(/\*/g, '\u0000'),
+      );
+      const boldCount = (mathSafe.match(/\*\*/g) ?? []).length;
+      let fixed = para;
+      if (boldCount % 2 === 1) {
+        const lastIdx = fixed.lastIndexOf('**');
+        if (lastIdx !== -1) {
+          fixed = fixed.slice(0, lastIdx) + fixed.slice(lastIdx + 2);
+        }
+      }
+      const afterBold = fixed
+        .replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, (m) => m.replace(/\*/g, '\u0000'))
+        .replace(/\*\*/g, '\u0001\u0001');
+      const singleStarCount = (afterBold.match(/(?<!\*)\*(?!\*)/g) ?? []).length;
+      if (singleStarCount % 2 === 1) {
+        const lastSingle = fixed.lastIndexOf('*');
+        if (lastSingle !== -1) {
+          fixed = fixed.slice(0, lastSingle) + fixed.slice(lastSingle + 1);
+        }
+      }
+      return fixed;
+    })
+    .join('\n\n');
+
   return out;
 }
 

@@ -13,7 +13,7 @@ import { useInRouterContext, useLocation, useNavigate, useParams } from 'react-r
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
 import { BrandLogo, Button, ErrorState, useToast } from '../../design';
-import { ApiError } from '../../lib/apiClient';
+import { ApiError, request } from '../../lib/apiClient';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
 import { listCourses } from '../courses/coursesApi';
@@ -32,6 +32,7 @@ import {
   type AiAction,
   type ChatMessage,
   type Conversation,
+  type ResponseStyle,
 } from './chatApi';
 import { Composer, type DraftAttachment } from './Composer';
 import { ConversationList } from './ConversationList';
@@ -256,6 +257,31 @@ function ChatPageView({
           };
         },
       );
+    },
+    [qc],
+  );
+
+  const settingsQuery = useQuery({
+    queryKey: ['users', 'me', 'settings'],
+    queryFn: () =>
+      request<{ aiResponseStyle?: ResponseStyle; aiShowReasoning?: boolean }>('/users/me/settings'),
+    staleTime: 5 * 60_000,
+  });
+  const responseStyle: ResponseStyle = settingsQuery.data?.aiResponseStyle ?? 'normal';
+  const showReasoning = Boolean(settingsQuery.data?.aiShowReasoning);
+
+  const handleResponseStyleChange = useCallback(
+    (style: ResponseStyle) => {
+      qc.setQueryData<{ aiResponseStyle?: ResponseStyle; aiShowReasoning?: boolean }>(
+        ['users', 'me', 'settings'],
+        (old) => ({ ...old, aiResponseStyle: style }),
+      );
+      void request('/users/me/settings', {
+        method: 'PATCH',
+        body: { aiResponseStyle: style },
+      }).catch(() => {
+        void qc.invalidateQueries({ queryKey: ['users', 'me', 'settings'] });
+      });
     },
     [qc],
   );
@@ -783,9 +809,11 @@ function ChatPageView({
         conversationId: targetId,
         content,
         action,
+        responseStyle,
+        showReasoning,
         attachmentIds,
         handlers: {
-          onMeta: ({ userMessageId, assistantMessageId, sources, attachments }) => {
+          onMeta: ({ userMessageId, assistantMessageId, sources, attachments, promptVersion }) => {
             currentAssistantId = assistantMessageId;
             setMessages((prev) => {
               const next = prev.map((m) => {
@@ -793,7 +821,12 @@ function ChatPageView({
                   return { ...m, id: userMessageId, ...(attachments ? { attachments } : {}) };
                 }
                 if (m.id === tempAssistantId) {
-                  return { ...m, id: assistantMessageId, ...(sources ? { sources } : {}) };
+                  return {
+                    ...m,
+                    id: assistantMessageId,
+                    ...(sources ? { sources } : {}),
+                    ...(promptVersion ? { promptVersion } : {}),
+                  };
                 }
                 return m;
               });
@@ -806,6 +839,24 @@ function ChatPageView({
             setMessages((prev) => {
               const next = prev.map((m) =>
                 m.id === currentAssistantId ? { ...m, content: m.content + text } : m,
+              );
+              messagesRef.current = next;
+              return next;
+            });
+          },
+          onReplace: (text) => {
+            setMessages((prev) => {
+              const next = prev.map((m) =>
+                m.id === currentAssistantId ? { ...m, content: text } : m,
+              );
+              messagesRef.current = next;
+              return next;
+            });
+          },
+          onReasoning: (text) => {
+            setMessages((prev) => {
+              const next = prev.map((m) =>
+                m.id === currentAssistantId ? { ...m, reasoning: (m.reasoning ?? '') + text } : m,
               );
               messagesRef.current = next;
               return next;
@@ -1088,7 +1139,10 @@ function ChatPageView({
             messages={messages}
             isStreaming={isStreaming}
             isSubmitting={isSubmitting}
+            showReasoning={showReasoning}
             onQuickAction={(action) => void handleSend('', action)}
+            onSendFollowUp={(prompt) => void handleSend(prompt, null)}
+            onPrefillFollowUp={(prompt) => setPrefillText(prompt)}
             onRetryLast={() => {
               if (!lastPrompt) return;
               const lastMsg = messages[messages.length - 1];
@@ -1114,6 +1168,8 @@ function ChatPageView({
           onRetryAttachment={(localId) => void handleRetryAttachment(localId)}
           onSend={(content, action) => void handleSend(content, action)}
           onStop={stop}
+          responseStyle={responseStyle}
+          onResponseStyleChange={handleResponseStyleChange}
         />
       </div>
     </div>

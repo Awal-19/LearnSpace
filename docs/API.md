@@ -235,13 +235,19 @@ Req: `{ "content": "Explain recursion", "action": "explain_simple" | "example" |
 
 ```
 event: meta
-data: {"userMessageId":"…","assistantMessageId":"…"}
+data: {"userMessageId":"…","assistantMessageId":"…","promptVersion":"awal-uni-v2"}
+
+event: reasoning
+data: {"text":"Optional separate reasoning channel when aiShowReasoning is enabled"}
 
 event: delta
 data: {"text":"Recursion is when a function "}
 
+event: replace
+data: {"text":"Clean regenerated answer if self-talk was detected and retried"}
+
 event: done
-data: {"messageId":"…","usage":{"inputTokens":120,"outputTokens":310},"title":"Recursion basics"}
+data: {"messageId":"…","usage":{"inputTokens":120,"outputTokens":310},"title":"Recursion basics","promptVersion":"awal-uni-v2"}
 ```
 
 In-stream failure: `event: error` / `data: {"code":"AI_PROVIDER_ERROR","message":"…"}` (partial text stored with `status: "partial"`).

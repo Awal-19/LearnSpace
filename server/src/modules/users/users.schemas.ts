@@ -60,6 +60,8 @@ export const updateSettingsSchema = z.object({
   longBreakMinutes: z.number().int().min(1).max(90).optional(),
   classReminderMinutes: z.number().int().min(0).max(1440).optional(),
   examReminderMinutes: z.number().int().min(0).max(10080).optional(),
+  aiResponseStyle: z.enum(['short', 'normal', 'detailed']).optional(),
+  aiShowReasoning: z.boolean().optional(),
 });
 
 const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid hex color');

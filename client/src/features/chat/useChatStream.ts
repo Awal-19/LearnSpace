@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { API_BASE_URL, ApiError, getAccessToken } from '../../lib/apiClient';
-import type { AiAction, MessageAttachment, RagSource } from './chatApi';
+import type { AiAction, MessageAttachment, RagSource, ResponseStyle } from './chatApi';
 
 export interface StreamHandlers {
   onMeta?: (data: {
@@ -8,12 +8,16 @@ export interface StreamHandlers {
     assistantMessageId: string;
     sources?: RagSource[];
     attachments?: MessageAttachment[];
+    promptVersion?: string;
   }) => void;
   onDelta?: (text: string) => void;
+  onReplace?: (text: string) => void;
+  onReasoning?: (text: string) => void;
   onDone?: (data: {
     messageId: string;
     usage: { inputTokens: number; outputTokens: number };
     title?: string;
+    promptVersion?: string;
   }) => void;
   onError?: (code: string, message: string) => void;
 }
@@ -23,6 +27,8 @@ export interface SendStreamParams {
   content: string;
   action?: AiAction | null;
   selection?: string;
+  responseStyle?: ResponseStyle;
+  showReasoning?: boolean;
   attachmentIds?: string[];
   handlers: StreamHandlers;
 }
@@ -73,6 +79,8 @@ export function useChatStream() {
       content,
       action = null,
       selection,
+      responseStyle,
+      showReasoning,
       attachmentIds = [],
       handlers,
     }: SendStreamParams) => {
@@ -94,6 +102,8 @@ export function useChatStream() {
             content,
             action,
             ...(selection ? { selection } : {}),
+            ...(responseStyle ? { responseStyle } : {}),
+            ...(showReasoning !== undefined ? { showReasoning } : {}),
             ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
           }),
           signal: controller.signal,
@@ -147,6 +157,10 @@ export function useChatStream() {
               );
             } else if (evt.event === 'delta') {
               handlers.onDelta?.((parsed as { text: string }).text);
+            } else if (evt.event === 'replace') {
+              handlers.onReplace?.((parsed as { text: string }).text);
+            } else if (evt.event === 'reasoning') {
+              handlers.onReasoning?.((parsed as { text: string }).text);
             } else if (evt.event === 'done') {
               handlers.onDone?.(
                 parsed as {

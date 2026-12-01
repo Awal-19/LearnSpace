@@ -174,14 +174,16 @@ export const MarkdownContent = memo(function MarkdownContent({
           h3: ({ children }) => (
             <h3 className="mt-4 mb-1.5 text-base font-semibold text-fg first:mt-0">{children}</h3>
           ),
-          p: ({ children }) => <p className="leading-7 text-fg">{children}</p>,
+          p: ({ children }) => <p className="font-normal leading-7 text-fg">{children}</p>,
+          strong: ({ children }) => <strong className="font-semibold text-fg">{children}</strong>,
+          em: ({ children }) => <em className="italic">{children}</em>,
           ul: ({ children }) => (
             <ul className="my-2.5 ml-5 list-disc space-y-1.5 text-fg">{children}</ul>
           ),
           ol: ({ children }) => (
             <ol className="my-2.5 ml-5 list-decimal space-y-1.5 text-fg">{children}</ol>
           ),
-          li: ({ children }) => <li className="leading-7 pl-1">{children}</li>,
+          li: ({ children }) => <li className="font-normal leading-7 pl-1">{children}</li>,
           blockquote: ({ children }) => (
             <blockquote className="my-3 rounded-r-xl border-l-4 border-primary-500/70 bg-surface2/50 py-2 pl-4 pr-3 text-sm italic text-fg dark:bg-white/[0.04]">
               {children}

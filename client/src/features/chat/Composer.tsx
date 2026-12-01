@@ -23,17 +23,9 @@ import { listCourses } from '../courses/coursesApi';
 import { DictationMicButton, DictationStatusBar } from '../dictation/DictationControls';
 import { useDictation } from '../dictation/useDictation';
 import { CameraCaptureModal } from './CameraCaptureModal';
-import type { AiAction, MessageAttachment } from './chatApi';
+import type { AiAction, MessageAttachment, ResponseStyle } from './chatApi';
 import { formatBytes } from './imagePrep';
-
-const ATTACHMENT_QUICK_PROMPTS = [
-  'Explain this',
-  'Summarize',
-  'Solve this problem',
-  'Extract the text',
-  'Make flashcards from this',
-  'Quiz me on this',
-];
+import { getSuggestionChipsForAttachments } from './suggestionChips';
 
 export interface DraftAttachment {
   localId: string;
@@ -59,6 +51,8 @@ interface ComposerProps {
   onRetryAttachment?: (localId: string) => void;
   onSend: (content: string, action: AiAction | null) => void;
   onStop: () => void;
+  responseStyle?: ResponseStyle;
+  onResponseStyleChange?: (style: ResponseStyle) => void;
 }
 
 const DraftAttachmentChip = memo(function DraftAttachmentChip({
@@ -161,6 +155,8 @@ export function Composer({
   onRetryAttachment,
   onSend,
   onStop,
+  responseStyle = 'normal',
+  onResponseStyleChange,
 }: ComposerProps) {
   const exp = useExperience();
   const [text, setText] = useState('');
@@ -174,6 +170,7 @@ export function Composer({
     if (!prefillText) return;
     setText(prefillText);
     onPrefillConsumed?.();
+    requestAnimationFrame(() => textareaRef.current?.focus());
   }, [prefillText, onPrefillConsumed]);
 
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -353,19 +350,32 @@ export function Composer({
                   className="flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
                   aria-label="Attachment quick actions"
                 >
-                  {ATTACHMENT_QUICK_PROMPTS.map((prompt) => (
+                  {getSuggestionChipsForAttachments(
+                    attachments
+                      .filter((a) => a.status === 'ready')
+                      .map((a) => ({
+                        originalName: a.file.name,
+                        mimeType: a.file.type,
+                        kind: a.kind,
+                      })),
+                  ).map((chip) => (
                     <button
-                      key={prompt}
+                      key={chip.id}
                       type="button"
                       disabled={hasUploading || disabled}
                       onClick={() => {
-                        onSend(prompt, null);
-                        setText('');
-                        setAction(null);
+                        if (chip.prefillOnly) {
+                          setText(chip.prompt);
+                          textareaRef.current?.focus();
+                        } else {
+                          onSend(chip.prompt, null);
+                          setText('');
+                          setAction(null);
+                        }
                       }}
                       className="shrink-0 rounded-full border border-primary-200 bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-300"
                     >
-                      {prompt}
+                      {chip.label}
                     </button>
                   ))}
                 </div>
@@ -494,6 +504,31 @@ export function Composer({
             </div>
 
             <div className="flex items-center gap-1.5">
+              {onResponseStyleChange ? (
+                <div
+                  className="hidden items-center rounded-full border border-line/80 bg-app/70 p-0.5 sm:flex dark:bg-surface"
+                  role="group"
+                  aria-label="Response style"
+                >
+                  {(['short', 'normal', 'detailed'] as const).map((style) => {
+                    const active = responseStyle === style;
+                    return (
+                      <button
+                        key={style}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onResponseStyleChange(style)}
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize transition-colors ${
+                          active ? 'bg-primary-600 text-white' : 'text-muted hover:text-fg'
+                        }`}
+                      >
+                        {style}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
               <DictationMicButton dictation={dictation} disabled={disabled || isStreaming} />
 
               {isStreaming ? (

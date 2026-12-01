@@ -1,6 +1,7 @@
 import { API_BASE_URL, ApiError, getAccessToken, request } from '../../lib/apiClient';
 
 export type AiAction = 'explain_simple' | 'example' | 'quiz_me' | 'summarize';
+export type ResponseStyle = 'short' | 'normal' | 'detailed';
 
 export interface MessageAttachment {
   id: string;
@@ -30,6 +31,8 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  reasoning?: string;
+  promptVersion?: string;
   status: 'complete' | 'partial' | 'error';
   action: AiAction | null;
   createdAt: string;

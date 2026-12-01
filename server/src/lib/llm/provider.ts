@@ -12,13 +12,16 @@ export interface TokenUsage {
 }
 
 export type LLMChunk =
-  { type: 'delta'; text: string } | { type: 'usage'; inputTokens: number; outputTokens: number };
+  | { type: 'delta'; text: string }
+  | { type: 'reasoning'; text: string }
+  | { type: 'usage'; inputTokens: number; outputTokens: number };
 
 export interface StreamOptions {
   systemPrompt: string;
   signal?: AbortSignal;
   temperature?: number;
   maxOutputTokens?: number;
+  includeReasoning?: boolean;
 }
 
 export interface GenerateTextOptions {

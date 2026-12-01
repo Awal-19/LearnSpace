@@ -17,13 +17,20 @@ import {
   type PublicAttachment,
 } from './attachments.service';
 import {
+  buildUniversitySystemPrompt,
   buildUserPrompt,
   suggestConversationTitle,
   trimHistory,
-  TUTOR_SYSTEM_PROMPT,
+  UNIVERSITY_PROMPT_VERSION,
+  type ResponseStyle,
 } from './ai.prompts';
-import { buildShsSystemPrompt } from './ai.shs.prompts';
-import { createThinkingStreamFilter, stripInternalReasoning } from './reasoningSanitizer';
+import { buildShsSystemPrompt, SHS_PROMPT_VERSION } from './ai.shs.prompts';
+import {
+  createThinkingStreamFilter,
+  detectSelfTalk,
+  stripInternalReasoning,
+} from './reasoningSanitizer';
+import { detectStructuredCountRequest, generateStructuredCountResponse } from './structuredChat';
 import { logShsModerationFlag, screenShsChatContent } from '../shs/shs.safety';
 import { isMathProblem, verifyMathAnswer } from './mathVerify';
 import { acquireAiConcurrency, enforceAiQuota } from './aiQuota';
@@ -71,9 +78,17 @@ export interface StreamSink {
     assistantMessageId: string;
     sources?: Array<{ filename: string; section: number }>;
     attachments?: PublicAttachment[];
+    promptVersion?: string;
   }) => void;
   onDelta: (text: string) => void;
-  onDone: (data: { messageId: string; usage: TokenUsage; title?: string }) => void;
+  onReplace?: (text: string) => void;
+  onReasoning?: (text: string) => void;
+  onDone: (data: {
+    messageId: string;
+    usage: TokenUsage;
+    title?: string;
+    promptVersion?: string;
+  }) => void;
   onError: (code: string, message: string) => void;
 }
 
@@ -99,6 +114,36 @@ function toPublicMessage(m: Message & { attachments?: MessageAttachment[] }): Pu
       : {}),
     createdAt: m.createdAt,
   };
+}
+
+function buildUploadAcknowledgment(attachments: MessageAttachment[]): string {
+  if (attachments.length > 1) {
+    return `Got your ${attachments.length} files. What would you like me to do with them?`;
+  }
+  const att = attachments[0];
+  if (!att) {
+    return 'Got your file. What would you like me to do with it?';
+  }
+  if (att.kind === 'image' || att.mimeType.startsWith('image/')) {
+    return 'Got your image. What would you like me to do with it?';
+  }
+  const isPdf = att.mimeType === 'application/pdf' || /\.pdf$/i.test(att.originalName);
+  if (isPdf) {
+    const pageMatches = att.extractedText?.match(/---\s*Page\s+\d+\s*---/gi);
+    const pageInfo = pageMatches && pageMatches.length > 0 ? ` (${pageMatches.length} pages)` : '';
+    return `Got your PDF${pageInfo}. What would you like me to do with it?`;
+  }
+  const isSlides =
+    att.mimeType.includes('presentation') ||
+    att.mimeType.includes('powerpoint') ||
+    /\.pptx?$/i.test(att.originalName);
+  if (isSlides) {
+    const slideMatches = att.extractedText?.match(/---\s*Slide\s+\d+\s*---/gi);
+    const slideInfo =
+      slideMatches && slideMatches.length > 0 ? ` (${slideMatches.length} slides)` : '';
+    return `Got your slides${slideInfo}. What would you like me to do with it?`;
+  }
+  return `Got your document (**${att.originalName}**). What would you like me to do with it?`;
 }
 
 function utcDayBounds(now: Date = new Date()): { dayDate: Date; dayStr: string; resetsAt: string } {
@@ -282,21 +327,35 @@ export function createAiService({
       }
 
       const conv = await requireOwnedConversation(userId, conversationId);
-      const userProfile = await prisma.user
-        .findUnique({
-          where: { id: userId },
-          select: { learnerType: true, ageGroup: true, schoolYear: true, programme: true },
-        })
-        .catch(() => null);
+      const userProfile = prisma.user?.findUnique
+        ? await prisma.user
+            .findUnique({
+              where: { id: userId },
+              select: { learnerType: true, ageGroup: true, schoolYear: true, programme: true },
+            })
+            .catch(() => null)
+        : null;
       const isShs = userProfile?.learnerType === 'shs' || userProfile?.ageGroup === 'under_18';
+      const userSettings = prisma.userSettings?.findUnique
+        ? await prisma.userSettings
+            .findUnique({
+              where: { userId },
+              select: { aiResponseStyle: true, aiShowReasoning: true },
+            })
+            .catch(() => null)
+        : null;
+      const responseStyle: ResponseStyle =
+        input.responseStyle ?? userSettings?.aiResponseStyle ?? 'normal';
+      const showReasoning = input.showReasoning ?? userSettings?.aiShowReasoning ?? false;
+      const activePromptVersion = isShs ? SHS_PROMPT_VERSION : UNIVERSITY_PROMPT_VERSION;
       const effectiveTokenLimit = isShs
         ? dailyTokenLimit !== null
           ? Math.min(dailyTokenLimit, 60_000)
           : 60_000
         : dailyTokenLimit;
       const activeSystemPrompt = isShs
-        ? buildShsSystemPrompt(userProfile ?? undefined)
-        : TUTOR_SYSTEM_PROMPT;
+        ? buildShsSystemPrompt(userProfile ?? undefined, responseStyle)
+        : buildUniversitySystemPrompt(responseStyle);
 
       await enforceAiQuota(prisma, userId, effectiveTokenLimit);
       const { dayDate } = utcDayBounds();
@@ -361,6 +420,7 @@ export function createAiService({
           content: '',
           status: 'partial',
           model: llm.modelName,
+          promptVersion: activePromptVersion,
         },
       });
 
@@ -378,6 +438,7 @@ export function createAiService({
       sink.onMeta({
         userMessageId: userMessage.id,
         assistantMessageId: assistantMessage.id,
+        promptVersion: activePromptVersion,
         ...(sources.length > 0 ? { sources } : {}),
         ...(publicAttachments.length > 0 ? { attachments: publicAttachments } : {}),
       });
@@ -410,9 +471,7 @@ export function createAiService({
       }
 
       if (linkedAttachments.length > 0 && !input.content.trim() && !input.action) {
-        const names = linkedAttachments.map((a) => `**${a.originalName}**`).join(', ');
-        const noun = linkedAttachments.length === 1 ? 'it' : 'them';
-        const ackReply = `I received ${names}. What would you like me to do with ${noun}? (For example: answer a specific question, summarize key points, or create practice questions.)`;
+        const ackReply = buildUploadAcknowledgment(linkedAttachments);
         sink.onDelta(ackReply);
         await prisma.$transaction([
           prisma.message.update({
@@ -522,30 +581,79 @@ export function createAiService({
       const thinkingFilter = createThinkingStreamFilter();
 
       const mathMode = isMathProblem(input.content);
+      const structuredReq =
+        imageAttachments.length === 0 ? detectStructuredCountRequest(input.content) : null;
       const releaseSlot = acquireAiConcurrency(userId);
 
       try {
-        for await (const chunk of llm.stream(llmMessages, {
-          systemPrompt: activeSystemPrompt,
-          maxOutputTokens: mathMode ? 4096 : 2048,
-          signal,
-        })) {
-          if (signal.aborted) break;
-          if (chunk.type === 'delta') {
-            fullText += chunk.text;
-            const visible = thinkingFilter.push(chunk.text);
-            if (visible) sink.onDelta(visible);
-          } else if (chunk.type === 'usage') {
-            usage = { inputTokens: chunk.inputTokens, outputTokens: chunk.outputTokens };
+        if (structuredReq) {
+          const priorContext = priorLlmMessages
+            .slice(-4)
+            .map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : ''}`)
+            .join('\n');
+          const structuredRes = await generateStructuredCountResponse(llm, {
+            userPrompt: basePromptText,
+            contextText: [ragContext, courseResourcesContext, ...docSections, priorContext]
+              .filter(Boolean)
+              .join('\n\n'),
+            systemPrompt: activeSystemPrompt,
+            req: structuredReq,
+            signal,
+          });
+          if (structuredRes.usage) usage = structuredRes.usage;
+          if (structuredRes.formatted) {
+            fullText = structuredRes.formatted;
+            sink.onDelta(fullText);
           }
         }
 
-        const trailingVisible = thinkingFilter.flush();
-        if (trailingVisible && !signal.aborted) {
-          sink.onDelta(trailingVisible);
-        }
+        if (!fullText) {
+          for await (const chunk of llm.stream(llmMessages, {
+            systemPrompt: activeSystemPrompt,
+            maxOutputTokens: mathMode ? 4096 : 2048,
+            includeReasoning: showReasoning,
+            signal,
+          })) {
+            if (signal.aborted) break;
+            if (chunk.type === 'reasoning') {
+              if (showReasoning) sink.onReasoning?.(chunk.text);
+            } else if (chunk.type === 'delta') {
+              fullText += chunk.text;
+              const visible = thinkingFilter.push(chunk.text);
+              if (visible) sink.onDelta(visible);
+            } else if (chunk.type === 'usage') {
+              usage = { inputTokens: chunk.inputTokens, outputTokens: chunk.outputTokens };
+            }
+          }
 
-        fullText = stripInternalReasoning(fullText);
+          const trailingVisible = thinkingFilter.flush();
+          if (trailingVisible && !signal.aborted) {
+            sink.onDelta(trailingVisible);
+          }
+
+          fullText = stripInternalReasoning(fullText);
+
+          if (!signal.aborted && fullText.length > 0 && detectSelfTalk(fullText).detected) {
+            try {
+              const retryRes = await llm.generateText(
+                `${combinedText}\n\n[CRITICAL CORRECTION: Your previous draft contained internal deliberation or self-talk. Output ONLY the clean final answer requested by the user, with zero planning text, zero meta-commentary, and zero self-talk.]`,
+                {
+                  systemPrompt: activeSystemPrompt,
+                  maxOutputTokens: mathMode ? 4096 : 2048,
+                  temperature: 0.3,
+                  signal,
+                },
+              );
+              const cleanedRetry = stripInternalReasoning(retryRes.text);
+              if (cleanedRetry && !detectSelfTalk(cleanedRetry).detected) {
+                fullText = cleanedRetry;
+                sink.onReplace?.(fullText);
+              }
+            } catch (retryErr) {
+              logger.warn({ err: retryErr }, 'Self-talk corrective retry failed');
+            }
+          }
+        }
 
         if (signal.aborted) {
           await prisma.message.update({
@@ -643,6 +751,7 @@ export function createAiService({
         sink.onDone({
           messageId: assistantMessage.id,
           usage: finalUsage,
+          promptVersion: activePromptVersion,
           ...(nextTitle ? { title: nextTitle } : {}),
         });
         void recordUsageEvent(prisma, {

@@ -178,6 +178,14 @@ export function aiRouter({ ai, transcribe, env, isEmailVerified }: AiRouterDeps)
           ensureStreamHeaders();
           writeSse(res, 'delta', { text });
         },
+        onReplace(text) {
+          ensureStreamHeaders();
+          writeSse(res, 'replace', { text });
+        },
+        onReasoning(text) {
+          ensureStreamHeaders();
+          writeSse(res, 'reasoning', { text });
+        },
         onDone(done) {
           ensureStreamHeaders();
           writeSse(res, 'done', done);

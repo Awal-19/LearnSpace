@@ -31,12 +31,11 @@ import {
   registerAttachmentPreview,
 } from './previewCache';
 
-const QUICK_ACTIONS: Array<{ id: AiAction; label: string }> = [
-  { id: 'explain_simple', label: 'Explain simply' },
-  { id: 'example', label: 'Give an example' },
-  { id: 'quiz_me', label: 'Quiz me' },
-  { id: 'summarize', label: 'Summarize' },
-];
+import {
+  FOLLOW_UP_CHIPS,
+  getSuggestionChipsForAttachments,
+  type SuggestionChip,
+} from './suggestionChips';
 
 const STARTER_PROMPTS = [
   {
@@ -77,7 +76,10 @@ interface MessageListProps {
   messages: ChatMessage[];
   isStreaming: boolean;
   isSubmitting?: boolean;
+  showReasoning?: boolean;
   onQuickAction: (action: AiAction) => void;
+  onSendFollowUp?: (prompt: string) => void;
+  onPrefillFollowUp?: (prompt: string) => void;
   onRetryLast: () => void;
   onContinueLast?: () => void;
   onSelectStarterPrompt?: (prompt: string) => void;
@@ -242,14 +244,22 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   msg,
   isLast,
   generating,
+  showReasoning = false,
+  uploadSuggestionChips = [],
   onQuickAction,
+  onSendFollowUp,
+  onPrefillFollowUp,
   onRetryLast,
   onContinueLast,
 }: {
   msg: ChatMessage;
   isLast: boolean;
   generating: boolean;
+  showReasoning?: boolean;
+  uploadSuggestionChips?: SuggestionChip[];
   onQuickAction: (action: AiAction) => void;
+  onSendFollowUp?: (prompt: string) => void;
+  onPrefillFollowUp?: (prompt: string) => void;
   onRetryLast: () => void;
   onContinueLast?: () => void;
 }) {
@@ -276,6 +286,17 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
             </span>
           ) : null}
         </div>
+
+        {showReasoning && msg.reasoning ? (
+          <details className="rounded-xl border border-line/80 bg-app/70 px-3 py-2 text-xs text-muted dark:bg-surface2/60">
+            <summary className="cursor-pointer select-none font-medium text-fg/80">
+              Reasoning
+            </summary>
+            <div className="mt-2 whitespace-pre-wrap leading-relaxed text-muted">
+              {msg.reasoning}
+            </div>
+          </details>
+        ) : null}
 
         {msg.content ? (
           <div className="text-fg">
@@ -363,18 +384,48 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
         ) : null}
 
         {showQuickActions ? (
-          <div className="flex flex-wrap gap-1.5 pt-1.5">
-            {QUICK_ACTIONS.map((qa) => (
-              <button
-                key={qa.id}
-                type="button"
-                onClick={() => onQuickAction(qa.id)}
-                className="rounded-full border border-line/80 bg-surface px-3 py-1 text-xs font-medium text-muted shadow-sm transition-all hover:border-primary-300 hover:bg-primary-50/70 hover:text-primary-600 dark:bg-surface2 dark:hover:border-primary-500/40 dark:hover:text-primary-300"
-              >
-                {qa.label}
-              </button>
-            ))}
-          </div>
+          uploadSuggestionChips.length > 0 ? (
+            <div
+              className="flex flex-wrap gap-1.5 pt-1.5"
+              aria-label="Suggested actions for uploaded file"
+            >
+              {uploadSuggestionChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => {
+                    if (chip.prefillOnly) {
+                      onPrefillFollowUp?.(chip.prompt);
+                    } else if (onSendFollowUp) {
+                      onSendFollowUp(chip.prompt);
+                    }
+                  }}
+                  className="rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700 shadow-sm transition-colors hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-300"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 pt-1.5" aria-label="Follow-up actions">
+              {FOLLOW_UP_CHIPS.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => {
+                    if (onSendFollowUp) {
+                      onSendFollowUp(chip.prompt);
+                    } else {
+                      onQuickAction(chip.id === 'make_quiz' ? 'quiz_me' : 'explain_simple');
+                    }
+                  }}
+                  className="rounded-full border border-line/80 bg-surface px-3 py-1 text-xs font-medium text-muted shadow-sm transition-all hover:border-primary-300 hover:bg-primary-50/70 hover:text-primary-600 dark:bg-surface2 dark:hover:border-primary-500/40 dark:hover:text-primary-300"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          )
         ) : null}
       </div>
     </div>
@@ -385,7 +436,10 @@ export function MessageList({
   messages,
   isStreaming,
   isSubmitting = false,
+  showReasoning = false,
   onQuickAction,
+  onSendFollowUp,
+  onPrefillFollowUp,
   onRetryLast,
   onContinueLast,
   onSelectStarterPrompt,
@@ -515,13 +569,28 @@ export function MessageList({
                 />
               );
             }
+            const prevMsg = index > 0 ? messages[index - 1] : undefined;
+            const isUploadAskPrompt =
+              isLast &&
+              prevMsg?.role === 'user' &&
+              (prevMsg.attachments?.length ?? 0) > 0 &&
+              !prevMsg.content.trim() &&
+              /what would you like me to do with/i.test(msg.content);
+            const uploadChips =
+              isUploadAskPrompt && prevMsg?.attachments
+                ? getSuggestionChipsForAttachments(prevMsg.attachments)
+                : [];
             return (
               <AssistantMessageBubble
                 key={msg.id}
                 msg={msg}
                 isLast={isLast}
                 generating={generating}
+                showReasoning={showReasoning}
+                uploadSuggestionChips={uploadChips}
                 onQuickAction={onQuickAction}
+                onSendFollowUp={onSendFollowUp}
+                onPrefillFollowUp={onPrefillFollowUp}
                 onRetryLast={onRetryLast}
                 onContinueLast={onContinueLast}
               />

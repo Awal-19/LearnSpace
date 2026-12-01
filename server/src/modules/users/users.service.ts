@@ -30,6 +30,8 @@ export interface PublicSettings {
   longBreakMinutes: number;
   classReminderMinutes: number;
   examReminderMinutes: number;
+  aiResponseStyle: UserSettings['aiResponseStyle'];
+  aiShowReasoning: boolean;
 }
 
 function toPublicSettings(settings: UserSettings): PublicSettings {
@@ -44,6 +46,8 @@ function toPublicSettings(settings: UserSettings): PublicSettings {
     longBreakMinutes: settings.longBreakMinutes,
     classReminderMinutes: settings.classReminderMinutes ?? 15,
     examReminderMinutes: settings.examReminderMinutes ?? 1440,
+    aiResponseStyle: settings.aiResponseStyle ?? 'normal',
+    aiShowReasoning: settings.aiShowReasoning ?? false,
   };
 }
 

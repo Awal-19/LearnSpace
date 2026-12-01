@@ -90,6 +90,7 @@ export function createNvidiaProvider(env: Env, logger: Logger): LLMProvider {
             max_tokens: opts.maxOutputTokens ?? 4096,
             stream: true,
             stream_options: { include_usage: true },
+            ...(opts.includeReasoning ? {} : { chat_template_kwargs: { enable_thinking: false } }),
           }),
           signal,
         });
@@ -141,6 +142,11 @@ export function createNvidiaProvider(env: Env, logger: Logger): LLMProvider {
 
             if (payload.error) {
               throw new AppError('AI_PROVIDER_ERROR', payload.error.message ?? 'NVIDIA API error');
+            }
+
+            const reasoningText = payload.choices?.[0]?.delta?.reasoning_content;
+            if (reasoningText && opts.includeReasoning) {
+              yield { type: 'reasoning', text: reasoningText };
             }
 
             const deltaText = payload.choices?.[0]?.delta?.content;

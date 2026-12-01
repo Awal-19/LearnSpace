@@ -586,19 +586,27 @@ model EmailToken {
   @@map("email_tokens")
 }
 
+enum AiResponseStyle {
+  short
+  normal
+  detailed
+}
+
 model UserSettings {
-  userId               String    @id @db.Uuid
-  theme                ThemePref @default(system)
-  timezone             String    @default("UTC")
-  notifyInApp          Boolean   @default(true)
-  notifyEmailReminders Boolean   @default(false)
-  notifyProductEmail   Boolean   @default(false)
-  focusMinutes         Int       @default(25)
-  shortBreakMinutes    Int       @default(5)
-  longBreakMinutes     Int       @default(15)
-  classReminderMinutes Int       @default(15)
-  examReminderMinutes  Int       @default(1440)
-  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+  userId               String          @id @db.Uuid
+  theme                ThemePref       @default(system)
+  timezone             String          @default("UTC")
+  notifyInApp          Boolean         @default(true)
+  notifyEmailReminders Boolean         @default(false)
+  notifyProductEmail   Boolean         @default(false)
+  focusMinutes         Int             @default(25)
+  shortBreakMinutes    Int             @default(5)
+  longBreakMinutes     Int             @default(15)
+  classReminderMinutes Int             @default(15)
+  examReminderMinutes  Int             @default(1440)
+  aiResponseStyle      AiResponseStyle @default(normal)
+  aiShowReasoning      Boolean         @default(false)
+  updatedAt            DateTime        @updatedAt @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -636,6 +644,7 @@ model Message {
   inputTokens    Int?
   outputTokens   Int?
   model          String?
+  promptVersion  String?       @db.VarChar(64)
   createdAt      DateTime      @default(now()) @db.Timestamptz(3)
 
   conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)

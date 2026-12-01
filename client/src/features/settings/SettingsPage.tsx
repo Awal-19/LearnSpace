@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Download, GraduationCap, Palette, ShieldCheck, Timer } from 'lucide-react';
+import { Bell, Bot, Download, GraduationCap, Palette, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/AuthContext';
 import { useTheme } from '../../app/ThemeProvider';
@@ -22,6 +22,8 @@ interface UserSettings {
   longBreakMinutes: number;
   classReminderMinutes: number;
   examReminderMinutes?: number;
+  aiResponseStyle?: 'short' | 'normal' | 'detailed';
+  aiShowReasoning?: boolean;
 }
 
 const COMMON_TIMEZONES = [
@@ -283,6 +285,46 @@ export function SettingsPage() {
             onChange={(e) => setForm({ ...form, longBreakMinutes: Number(e.target.value) || 15 })}
           />
         </div>
+      </Card>
+
+      <Card className="p-6 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600/10 text-primary-600 dark:text-primary-400">
+            <Bot className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-base font-semibold text-fg">AWAL Assistant</h2>
+            <p className="text-xs text-muted">
+              Default response length (explicit instructions in your message always win).
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Default response style">
+          {(['short', 'normal', 'detailed'] as const).map((style) => {
+            const active = (form.aiResponseStyle ?? 'normal') === style;
+            return (
+              <button
+                key={style}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setForm({ ...form, aiResponseStyle: style })}
+                className={`rounded-xl border px-3.5 py-2 text-sm font-medium capitalize transition-colors ${
+                  active
+                    ? 'border-primary-600 bg-primary-600 text-white'
+                    : 'border-line bg-surface2/50 text-fg hover:border-primary-400'
+                }`}
+              >
+                {style}
+              </button>
+            );
+          })}
+        </div>
+        <Checkbox
+          label="Show optional reasoning panel when available (kept separate from the answer)"
+          checked={Boolean(form.aiShowReasoning)}
+          onChange={(e) => setForm({ ...form, aiShowReasoning: e.target.checked })}
+        />
       </Card>
 
       <Card className="p-6 space-y-3">

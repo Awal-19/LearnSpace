@@ -32,12 +32,15 @@ export const renameConversationSchema = z
   });
 
 export const aiActionSchema = z.enum(['explain_simple', 'example', 'quiz_me', 'summarize']);
+export const aiResponseStyleSchema = z.enum(['short', 'normal', 'detailed']);
 
 export const sendMessageSchema = z
   .object({
     content: z.string().trim().max(8000, 'Message must be 8000 characters or fewer').default(''),
     action: aiActionSchema.nullable().optional().default(null),
     selection: z.string().trim().max(4000).optional(),
+    responseStyle: aiResponseStyleSchema.optional(),
+    showReasoning: z.boolean().optional(),
     attachmentIds: z
       .array(z.string().uuid())
       .max(5, 'Maximum 5 attachments per message')

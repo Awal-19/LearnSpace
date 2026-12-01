@@ -1,6 +1,34 @@
 const THINKING_TAG_OPEN = /<(?:think|thinking|thought)>/i;
 const THINKING_TAG_CLOSE = /<\/(?:think|thinking|thought)>/i;
 
+const SELF_TALK_PATTERNS: RegExp[] = [
+  /<(?:think|thinking|thought)>/i,
+  /^\s*(?:\*\*Thinking\*\*|#{1,3}\s*Thinking\b)/im,
+  /(?:^|[\n.!?]\s*|\(\s*)Actually,\s+/i,
+  /(?:^|[\n.!?]\s*)Wait,\s*(?:the user|let(?:'s| me)|no,|actually)/i,
+  /(?:^|[\n.!?]\s*)Hmm[,.\s]/i,
+  /(?:^|[\n.!?]\s*)Let\s+me\s+(?:think|check|restructure|see|keep|blank|re-?read|adjust|redo|rewrite|verify|make)\b/i,
+  /(?:^|[\n.!?]\s*)Let's\s+(?:keep it simple|see|check|restructure|think|try|do)\b/i,
+  /(?:^|[\n.!?]\s*)I(?:'ll| will)\s+(?:do|blank|make\s+the|just|restructure|check|try|use|keep|write)\b/i,
+  /\s*→\s*(?:✓|but\s+(?:the\s+)?(?:PDF|text|image|doc)\b|blank:)/i,
+];
+
+/**
+ * Detects whether an AI response contains internal deliberation, planning text, or self-talk
+ * at the start or middle of the answer.
+ */
+export function detectSelfTalk(text: string): { detected: boolean; matches: string[] } {
+  if (!text) return { detected: false, matches: [] };
+  const matches: string[] = [];
+  for (const pattern of SELF_TALK_PATTERNS) {
+    const m = pattern.exec(text);
+    if (m) {
+      matches.push(m[0].trim());
+    }
+  }
+  return { detected: matches.length > 0, matches };
+}
+
 /**
  * Strips XML thinking blocks (`<think>...</think>`, `<thought>...</thought>`, `<thinking>...</thinking>`),
  * leading `**Thinking**` working preambles, and inline chain-of-thought drafting monologue
@@ -40,13 +68,17 @@ function stripInlineMonologue(text: string): string {
       .replace(/\s*→\s*blank:[^.\n]*\.?/gi, '')
       // First-person AI drafting / planning self-talk
       .replace(
-        /\bI(?:'ll| will)\s+(?:blank|just:|do:|make the (?:blank|question)|restructure)\b[^.\n]*(?:[.)]|$)/gi,
+        /\bI(?:'ll| will)\s+(?:do|blank|just:|make\s+the\s+(?:blank|question)|restructure|keep\s+it|try\s+to)\b[^.\n]*(?:[.)]|$)/gi,
         '',
       )
-      .replace(/\bLet(?:'s| me)\s+(?:keep it simple|restructure)\b[^.\n]*(?:[:.)]|$)/gi, '')
-      .replace(/\bActually,\s+the user wants\b[^.\n]*(?:[.)]|$)/gi, '')
+      .replace(
+        /\bLet(?:'s| me)\s+(?:keep it simple|restructure|think|check|re-?read|adjust|redo)\b[^.\n]*(?:[:.)]|$)/gi,
+        '',
+      )
+      .replace(/\bActually,\s+(?:the user|let(?:'s| me)|I\b)[^.\n]*(?:[.)]|$)/gi, '')
       .replace(/\bso likely they need to\b[^.\n]*(?:[.)]|$)/gi, '')
-      .replace(/\bWait,\s+(?:the user|let(?:'s| me)|no,)\b[^.\n]*(?:[.)]|$)/gi, '')
+      .replace(/\bWait,\s+(?:the user|let(?:'s| me)|no,|actually)\b[^.\n]*(?:[.)]|$)/gi, '')
+      .replace(/(?:^|\n)\s*Hmm[,.\s][^\n]*/gi, '')
       // Stray empty arrow/parenthesis leftovers
       .replace(/\s*→\s*(?=\n|$)/g, '')
       .replace(/ {2,}/g, ' ')
@@ -74,7 +106,6 @@ export function createThinkingStreamFilter() {
           inTag = false;
           continue;
         }
-        // Keep a small tail in case a closing tag spans chunks
         if (!isFinal && tagBuf.length > 16) {
           tagBuf = tagBuf.slice(-16);
         } else if (isFinal) {
@@ -91,7 +122,6 @@ export function createThinkingStreamFilter() {
         continue;
       }
 
-      // Check for potential partial opening tag at the end of buffer (e.g. "<thi")
       if (!isFinal) {
         const lastLt = tagBuf.lastIndexOf('<');
         if (lastLt !== -1 && tagBuf.length - lastLt < 12) {
