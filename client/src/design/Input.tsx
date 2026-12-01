@@ -16,12 +16,12 @@ interface FieldChromeProps {
 
 const controlClasses = (error?: string) =>
   cn(
-    'w-full rounded-xl border bg-surface2/40 px-3.5 text-sm text-fg placeholder:text-muted/65',
-    'transition duration-fast ease-soft focus:bg-surface',
+    'w-full rounded-xl border bg-surface px-3.5 text-sm text-fg shadow-sm placeholder:text-muted/70',
+    'transition duration-fast ease-soft focus:bg-surface dark:bg-surface2/40 dark:shadow-none',
     'focus-visible:ring-offset-0',
     error
       ? 'border-danger focus:border-danger'
-      : 'border-line hover:border-primary-300 focus:border-primary-500',
+      : 'border-line hover:border-primary-400 focus:border-primary-600 focus:ring-2 focus:ring-primary-600/15',
     'disabled:cursor-not-allowed disabled:opacity-60',
   );
 

@@ -38,7 +38,7 @@ export function CourseSelect({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
-        'h-10 rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none',
+        'h-10 rounded-xl border border-line bg-surface px-3 text-sm text-fg shadow-sm transition-colors focus:border-primary-600 focus:bg-surface focus:outline-none dark:bg-surface2/50 dark:shadow-none',
         className,
       )}
     >

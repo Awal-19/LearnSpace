@@ -15,14 +15,16 @@ function StudyPageContent({
 }) {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="app-hero-glass flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="study-hero-warm specular-rim flex flex-col gap-4 rounded-[24px] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-onPrimary/20 text-onPrimary ring-1 ring-onPrimary/35 shadow-sm dark:bg-highlightYellow dark:text-onYellow dark:ring-0">
             <Layers className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-fg">Study Tools</h1>
-            <p className="mt-0.5 text-sm text-muted">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-onPrimary dark:text-fg">
+              Study Tools
+            </h1>
+            <p className="mt-0.5 text-sm text-onPrimary/90 dark:text-muted">
               Master concepts with spaced-repetition flashcards and interactive practice quizzes.
             </p>
           </div>
@@ -31,7 +33,7 @@ function StudyPageContent({
         <div
           role="tablist"
           aria-label="Study tools"
-          className="inline-flex w-fit rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
+          className="inline-flex w-fit rounded-full bg-onPrimary/20 p-1 ring-1 ring-onPrimary/30 backdrop-blur-sm dark:bg-surface2/80 dark:ring-line/60"
         >
           {(
             [
@@ -48,10 +50,10 @@ function StudyPageContent({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onTabChange(item.id)}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all duration-base ease-soft ${
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-base ease-soft ${
                   active
-                    ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
-                    : 'text-muted hover:text-fg'
+                    ? 'bg-surface text-primary-950 shadow-sm dark:text-primary-400'
+                    : 'text-onPrimary hover:bg-onPrimary/15 dark:text-muted dark:hover:text-fg'
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />

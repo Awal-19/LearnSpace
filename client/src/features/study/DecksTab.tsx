@@ -455,10 +455,10 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                   key={m.id}
                   type="button"
                   onClick={() => setSourceMode(m.id)}
-                  className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-full py-1.5 text-xs font-semibold transition-colors ${
                     sourceMode === m.id
-                      ? 'bg-primary-600 text-onPrimary'
-                      : 'bg-surface2 text-muted hover:text-fg'
+                      ? 'bg-primary-950 text-onPrimary shadow-sm dark:bg-primary-600'
+                      : 'border border-line bg-surface text-fg hover:bg-surface2 dark:border-transparent dark:bg-surface2 dark:text-muted dark:hover:text-fg'
                   }`}
                 >
                   {m.label}
@@ -487,7 +487,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                       const picked = (notesQuery.data?.items ?? []).find((n) => n.id === nextId);
                       if (picked?.courseId) setGenCourseId(picked.courseId);
                     }}
-                    className="h-9 w-full rounded-lg border border-line bg-app px-2.5 text-sm text-fg"
+                    className="h-9 w-full rounded-xl border border-line bg-surface px-2.5 text-sm text-fg shadow-sm focus:border-primary-600 focus:outline-none dark:bg-app dark:shadow-none"
                   >
                     <option value="">Choose a note...</option>
                     {(notesQuery.data?.items ?? []).map((n) => (
@@ -511,7 +511,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                       const picked = readyDocuments.find((d) => d.id === nextId);
                       if (picked?.courseId) setGenCourseId(picked.courseId);
                     }}
-                    className="h-9 w-full rounded-lg border border-line bg-app px-2.5 text-sm text-fg"
+                    className="h-9 w-full rounded-xl border border-line bg-surface px-2.5 text-sm text-fg shadow-sm focus:border-primary-600 focus:outline-none dark:bg-app dark:shadow-none"
                   >
                     <option value="">Choose a document...</option>
                     {readyDocuments.map((d) => (
@@ -548,7 +548,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
               <Button
                 type="submit"
                 size="sm"
-                className="w-full"
+                className="w-full rounded-full font-semibold"
                 loading={generating}
                 disabled={genDisabled}
               >
@@ -566,7 +566,7 @@ export function DecksTab({ initialDeckId = null }: { initialDeckId?: string | nu
                   onChange={(e) => setManualTitle(e.target.value)}
                   placeholder="New manual deck..."
                   aria-label="New manual deck title"
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-app px-2.5 py-1.5 text-sm focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-sm text-fg shadow-sm placeholder:text-muted/70 focus:border-primary-600 focus:outline-none dark:bg-app dark:shadow-none"
                 />
                 <Button type="submit" size="sm" variant="secondary" aria-label="Create deck">
                   <Plus className="h-4 w-4" />

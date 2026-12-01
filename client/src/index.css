@@ -102,27 +102,21 @@
   }
 
   /*
-   * Ambient RYWB Photographic Liquid Glass canvas:
-   * - Subtle photographic study backdrop veiled beneath frosted glass
-   * - Sun Yellow soft glow at top-right
-   * - Coral Red soft glow at bottom-left
-   * - Primary Blue soft glow in the middle
+   * Ambient RYWB canvas:
+   * - Light mode: crisp, clean off-white with a subtle airy cool-to-warm ambient wash (no hazy photo overlay)
+   * - Dark mode: photographic study backdrop veiled beneath frosted glass + RYWB glows
    */
   .rybw-canvas {
     background-color: rgb(var(--color-bg));
     background-image:
-      radial-gradient(46% 42% at 90% 8%, rgb(var(--glow-yellow)), transparent 70%),
-      radial-gradient(48% 44% at 10% 92%, rgb(var(--glow-coral)), transparent 70%),
-      radial-gradient(56% 50% at 52% 46%, rgb(var(--glow-blue)), transparent 72%),
+      radial-gradient(50% 45% at 15% 12%, rgb(var(--color-primary-100) / 0.45), transparent 68%),
+      radial-gradient(48% 45% at 88% 82%, rgb(var(--color-yellow-100) / 0.55), transparent 70%),
       linear-gradient(
         135deg,
-        rgb(var(--color-bg) / 0.92) 0%,
-        rgb(var(--color-surface) / 0.88) 55%,
-        rgb(var(--color-primary-50) / 0.9) 100%
-      ),
-      url('/brand/dashboard-backdrop.jpg');
-    background-size: auto, auto, auto, auto, cover;
-    background-position: center, center, center, center, center;
+        rgb(var(--color-bg)) 0%,
+        rgb(var(--color-surface)) 55%,
+        rgb(var(--color-bg)) 100%
+      );
     background-attachment: fixed;
   }
 
@@ -337,6 +331,37 @@
       );
   }
 
+  /* Study Tools warm vibrant orange-yellow gradient banner (light) + liquid glass (dark) */
+  .study-hero-warm {
+    border: 1px solid rgb(var(--color-yellow-500) / 0.35);
+    background-color: rgb(var(--color-yellow-500));
+    background-image: linear-gradient(
+      95deg,
+      rgb(var(--color-yellow-400)) 0%,
+      rgb(var(--color-yellow-500)) 42%,
+      rgb(var(--color-coral-500) / 0.92) 100%
+    );
+    box-shadow:
+      0 14px 32px -8px rgb(var(--color-yellow-500) / 0.32),
+      inset 0 1px 1px rgb(255 255 255 / 0.38);
+  }
+  .dark .study-hero-warm {
+    border: 1px solid rgb(var(--color-yellow-400) / 0.34);
+    background-color: rgb(var(--color-primary-900));
+    background-image:
+      radial-gradient(46% 72% at 92% 14%, rgb(var(--color-yellow-400) / 0.32), transparent 70%),
+      radial-gradient(44% 68% at 8% 90%, rgb(var(--color-coral-500) / 0.28), transparent 70%),
+      linear-gradient(
+        125deg,
+        rgb(var(--color-primary-900) / 0.96) 0%,
+        rgb(var(--color-primary-800) / 0.92) 56%,
+        rgb(var(--color-primary-700) / 0.78) 100%
+      );
+    box-shadow:
+      var(--shadow-lg),
+      inset 0 1px 0 rgb(var(--accent-white) / 0.16);
+  }
+
   /* Brighter white-tinted frosted glass panel for contrast against navy cards */
   .glass-white {
     border: 1px solid rgb(var(--glass-white-border));
@@ -364,16 +389,8 @@
 
   .liquid-glass-subcard {
     border: 1px solid rgb(var(--glass-border));
-    background: linear-gradient(
-      135deg,
-      rgb(var(--color-surface) / 0.78) 0%,
-      rgb(var(--color-surface-2) / 0.52) 100%
-    );
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    box-shadow:
-      var(--shadow-sm),
-      inset 0 1px 1px 0 rgb(var(--glass-inset));
+    background: rgb(var(--color-surface));
+    box-shadow: var(--shadow-sm);
   }
   .dark .liquid-glass-subcard {
     border: 1px solid rgb(255 255 255 / 0.14);
