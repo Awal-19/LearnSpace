@@ -13,7 +13,6 @@ import {
   Layers,
   MapPin,
   MessageSquare,
-  Sparkles,
   Timer,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -310,7 +309,6 @@ function UniversityDashboardPage() {
             ) : null}
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/60 bg-yellow-100/85 px-3 py-1 text-xs font-semibold text-highlightYellowText shadow-sm dark:border-highlightYellow/40 dark:bg-highlightYellow/15 dark:text-highlightYellow">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
                   {data.isFirstVisit ? 'Welcome to Your Workspace' : greetingInfo.timeGreeting}
                 </span>
@@ -331,7 +329,7 @@ function UniversityDashboardPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link to={path('/chat')}>
               <Button size="md" variant="yellow" className="rounded-full px-5">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
                 Ask AI Tutor
               </Button>
             </Link>
