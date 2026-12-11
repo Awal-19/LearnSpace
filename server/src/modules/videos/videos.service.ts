@@ -12,8 +12,12 @@ import {
 import { getAppSettings, invalidateAppSettingsCache, recordAuditLog } from '../admin/admin.logging';
 import { getYoutubeQuotaDay, recordVideoCacheEvent, reserveYoutubeQuota } from './videos.quota';
 import {
+  buildShsEducationalQuery,
   isBlockedByList,
+  isEducationalPriorityVideo,
   isEligibleVideo,
+  isInappropriateVideoContent,
+  isUnsafeVideoQuery,
   normalizeCourseKey,
   sanitizeShsDescription,
   sanitizeVideoText,
@@ -30,6 +34,7 @@ export interface VideosServiceDeps {
 export interface VideoCardDto {
   id: string;
   title: string;
+  description: string;
   channelId: string;
   channelTitle: string;
   durationSeconds: number;
@@ -92,7 +97,12 @@ export function createVideosService(deps: VideosServiceDeps) {
 
   async function upsertFilteredVideos(
     rawVideos: YoutubeVideoMetadata[],
-    opts: { isSearchResult?: boolean; minSeconds: number; maxSeconds: number },
+    opts: {
+      isSearchResult?: boolean;
+      learnerScope?: LearnerType;
+      minSeconds: number;
+      maxSeconds: number;
+    },
   ): Promise<string[]> {
     const blocklist = await getBlocklist();
     const eligible = rawVideos.filter((v) =>
@@ -100,9 +110,18 @@ export function createVideosService(deps: VideosServiceDeps) {
         minSeconds: opts.minSeconds,
         maxSeconds: opts.maxSeconds,
         isSearchResult: opts.isSearchResult,
+        learnerScope: opts.learnerScope,
         blocklist,
       }),
     );
+
+    if (opts.isSearchResult) {
+      eligible.sort((a, b) => {
+        const aEdu = isEducationalPriorityVideo(a) ? 1 : 0;
+        const bEdu = isEducationalPriorityVideo(b) ? 1 : 0;
+        return bEdu - aEdu;
+      });
+    }
 
     const storedIds: string[] = [];
     for (const v of eligible) {
@@ -261,6 +280,7 @@ export function createVideosService(deps: VideosServiceDeps) {
             const meta = await youtube.fetchVideosMetadata(searchRes.videoIds);
             validIds = await upsertFilteredVideos(meta.videos, {
               isSearchResult: true,
+              learnerScope: input.learnerScope,
               minSeconds: input.settings.videoMinSeconds,
               maxSeconds: input.settings.videoMaxSeconds,
             });
@@ -366,11 +386,22 @@ export function createVideosService(deps: VideosServiceDeps) {
       const v = videoById.get(id);
       if (!v) continue;
       if (isBlockedByList(v.channelId, v.description, blocklist)) continue;
+      if (
+        input.learnerScope === 'shs' &&
+        isInappropriateVideoContent(v.title, v.description, v.channelTitle)
+      ) {
+        continue;
+      }
       const meta = input.metaByVideoId.get(id);
       const prog = progressMap.get(id);
+      const cardDescription =
+        input.learnerScope === 'shs'
+          ? sanitizeShsDescription(v.description).slice(0, 280)
+          : sanitizeVideoText(v.description, 280);
       cards.push({
         id: v.id,
         title: v.title,
+        description: cardDescription,
         channelId: v.channelId,
         channelTitle: v.channelTitle,
         durationSeconds: v.durationSeconds,
@@ -706,22 +737,8 @@ export function createVideosService(deps: VideosServiceDeps) {
         take: 12,
       });
 
-      // If SHS, intersect continueWatching & savedForLater with approved SHS videos
-      let shsApprovedSet: Set<string> | null = null;
-      if (learnerScope === 'shs') {
-        const allApproved = await prisma.videoSourceItem.findMany({
-          where: { source: { learnerScope: 'shs', status: 'approved' } },
-          select: { videoId: true },
-        });
-        shsApprovedSet = new Set(allApproved.map((a) => a.videoId));
-      }
-
-      const continueIds = inProgressRows
-        .map((r) => r.videoId)
-        .filter((id) => !shsApprovedSet || shsApprovedSet.has(id));
-      const savedIds = savedRows
-        .map((r) => r.videoId)
-        .filter((id) => !shsApprovedSet || shsApprovedSet.has(id));
+      const continueIds = inProgressRows.map((r) => r.videoId);
+      const savedIds = savedRows.map((r) => r.videoId);
 
       for (const r of inProgressRows) {
         if (!metaByVideoId.has(r.videoId)) {
@@ -793,7 +810,7 @@ export function createVideosService(deps: VideosServiceDeps) {
 
       const targetCourse = selectedCourseId
         ? courses.find((c) => c.id === selectedCourseId)
-        : courses[0];
+        : undefined;
       if (selectedCourseId && !targetCourse) {
         throw new AppError('NOT_FOUND', 'Course or subject not found');
       }
@@ -803,7 +820,15 @@ export function createVideosService(deps: VideosServiceDeps) {
         return { items: [] as VideoCardDto[], source: 'curated' as const, notice: null };
       }
 
-      // 1. SHS: Approved sources ONLY (no open YouTube search)
+      if (learnerScope === 'shs' && isUnsafeVideoQuery(query)) {
+        return {
+          items: [] as VideoCardDto[],
+          source: 'curated' as const,
+          notice: 'Please search for educational SHS subjects and topics.',
+        };
+      }
+
+      // 1. SHS: Prioritize matching admin-approved videos, then serve cached / live open YouTube educational search
       if (learnerScope === 'shs') {
         const subjectIds = targetCourse?.catalogueSubjectId
           ? [targetCourse.catalogueSubjectId]
@@ -829,7 +854,7 @@ export function createVideosService(deps: VideosServiceDeps) {
           include: {
             source: { select: { subjectId: true, title: true } },
           },
-          take: 24,
+          take: 12,
         });
 
         const metaMap = new Map<
@@ -841,39 +866,100 @@ export function createVideosService(deps: VideosServiceDeps) {
             sourceType: 'curated' | 'cache' | 'live';
           }
         >();
-        const ids: string[] = [];
+        const mergedIds: string[] = [];
         for (const item of approvedItems) {
           if (!metaMap.has(item.videoId)) {
             const mc = courses.find((c) => c.catalogueSubjectId === item.source.subjectId);
             metaMap.set(item.videoId, {
               courseId: mc?.id ?? null,
               courseLabel: mc?.name ?? item.source.title,
-              reason: `Approved SHS source: ${item.source.title}`,
+              reason: `Recommended SHS source: ${item.source.title}`,
               sourceType: 'curated',
             });
-            ids.push(item.videoId);
+            mergedIds.push(item.videoId);
           }
         }
+
+        const scopeKey = targetCourse ? normalizeCourseKey(targetCourse.name) : 'shs-general';
+        const shsSearchQuery = buildShsEducationalQuery(query, targetCourse?.name ?? null);
+        const cacheKey = buildSearchCacheKey('shs', scopeKey, normalizedQ);
+        const now = new Date();
+
+        const cached = await prisma.videoSearchCache.findUnique({ where: { cacheKey } });
+        if (cached && cached.expiresAt > now) {
+          await recordVideoCacheEvent(prisma, 'hit');
+          await prisma.videoSearchCache.update({
+            where: { cacheKey },
+            data: { hits: { increment: 1 } },
+          });
+          const cachedIds = Array.isArray(cached.videoIdsJson)
+            ? (cached.videoIdsJson as string[])
+            : [];
+          for (const id of cachedIds) {
+            if (!metaMap.has(id)) {
+              metaMap.set(id, {
+                courseId: targetCourse?.id ?? null,
+                courseLabel: targetCourse?.name ?? null,
+                reason: targetCourse
+                  ? `SHS ${targetCourse.name} search: "${query.trim()}"`
+                  : `SHS educational match: "${query.trim()}"`,
+                sourceType: 'cache',
+              });
+              mergedIds.push(id);
+            }
+          }
+          const items = await hydrateVideoCards({
+            userId,
+            learnerScope: 'shs',
+            candidateIds: mergedIds,
+            metaByVideoId: metaMap,
+          });
+          return { items, source: 'cache' as const, notice: null };
+        }
+
+        await recordVideoCacheEvent(prisma, 'miss');
+        const live = await runLiveSearchWithGuard({
+          query: shsSearchQuery,
+          learnerScope: 'shs',
+          courseKey: scopeKey,
+          subjectId: targetCourse?.catalogueSubjectId ?? null,
+          cacheKey,
+          settings,
+          actorId: userId,
+        });
+
+        for (const id of live.videoIds) {
+          if (!metaMap.has(id)) {
+            metaMap.set(id, {
+              courseId: targetCourse?.id ?? null,
+              courseLabel: targetCourse?.name ?? null,
+              reason: targetCourse
+                ? `SHS ${targetCourse.name} search: "${query.trim()}"`
+                : `SHS educational match: "${query.trim()}"`,
+              sourceType: 'live',
+            });
+            mergedIds.push(id);
+          }
+        }
+
         const items = await hydrateVideoCards({
           userId,
           learnerScope: 'shs',
-          candidateIds: ids,
+          candidateIds: mergedIds,
           metaByVideoId: metaMap,
         });
         return {
           items,
-          source: 'curated' as const,
-          notice:
-            items.length === 0
-              ? 'SHS search only shows videos from admin-approved channels and playlists.'
-              : null,
+          source: live.usedLive ? ('live' as const) : ('curated' as const),
+          notice: live.notice,
         };
       }
 
       // 2. University: Shared DB cache first, then live search with quota guard
-      const scopeKey = targetCourse ? normalizeCourseKey(targetCourse.name) : 'general';
-      const combinedQuery = targetCourse
-        ? `${targetCourse.code ? `${targetCourse.code} ` : ''}${targetCourse.name} ${query.trim()}`
+      const uniCourse = targetCourse ?? courses[0];
+      const scopeKey = uniCourse ? normalizeCourseKey(uniCourse.name) : 'general';
+      const combinedQuery = uniCourse
+        ? `${uniCourse.code ? `${uniCourse.code} ` : ''}${uniCourse.name} ${query.trim()}`
         : query.trim();
       const cacheKey = buildSearchCacheKey('university', scopeKey, normalizedQ);
       const now = new Date();
@@ -899,10 +985,10 @@ export function createVideosService(deps: VideosServiceDeps) {
         >();
         for (const id of cachedIds) {
           metaMap.set(id, {
-            courseId: targetCourse?.id ?? null,
-            courseLabel: targetCourse?.name ?? null,
-            reason: targetCourse
-              ? `Matches your course: ${targetCourse.name}`
+            courseId: uniCourse?.id ?? null,
+            courseLabel: uniCourse?.name ?? null,
+            reason: uniCourse
+              ? `Matches your course: ${uniCourse.name}`
               : `Search match: "${query.trim()}"`,
             sourceType: 'cache',
           });
@@ -938,10 +1024,10 @@ export function createVideosService(deps: VideosServiceDeps) {
       >();
       for (const id of live.videoIds) {
         metaMap.set(id, {
-          courseId: targetCourse?.id ?? null,
-          courseLabel: targetCourse?.name ?? null,
-          reason: targetCourse
-            ? `Matches your course: ${targetCourse.name}`
+          courseId: uniCourse?.id ?? null,
+          courseLabel: uniCourse?.name ?? null,
+          reason: uniCourse
+            ? `Matches your course: ${uniCourse.name}`
             : `Search match: "${query.trim()}"`,
           sourceType: 'live',
         });
@@ -976,17 +1062,12 @@ export function createVideosService(deps: VideosServiceDeps) {
         throw new AppError('NOT_FOUND', 'Video unavailable');
       }
 
-      // SHS safety: must belong to at least one approved SHS VideoSource
-      if (user.learnerType === 'shs') {
-        const approvedCount = await prisma.videoSourceItem.count({
-          where: {
-            videoId,
-            source: { learnerScope: 'shs', status: 'approved' },
-          },
-        });
-        if (approvedCount === 0) {
-          throw new AppError('NOT_FOUND', 'This video is not in the approved SHS library.');
-        }
+      // SHS content safety: block inappropriate videos while allowing open educational YouTube search results
+      if (
+        user.learnerType === 'shs' &&
+        isInappropriateVideoContent(video.title, video.description, video.channelTitle)
+      ) {
+        throw new AppError('NOT_FOUND', 'Video unavailable');
       }
 
       const [saved, progress, notes, sourceMatch] = await Promise.all([

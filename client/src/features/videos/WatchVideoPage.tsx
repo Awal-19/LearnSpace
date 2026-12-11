@@ -322,7 +322,7 @@ export function WatchVideoPage() {
         ) : detailQuery.isError || !detail ? (
           <ErrorState
             title="Video unavailable"
-            message="This video could not be loaded or is not approved for your workspace."
+            message="This video could not be loaded or is currently unavailable."
             onRetry={() => void detailQuery.refetch()}
           />
         ) : (

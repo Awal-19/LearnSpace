@@ -3,6 +3,7 @@ import { ADMIN_API_BASE_URL, request } from '../../lib/apiClient';
 export interface VideoCardItem {
   id: string;
   title: string;
+  description?: string;
   channelId: string;
   channelTitle: string;
   durationSeconds: number;

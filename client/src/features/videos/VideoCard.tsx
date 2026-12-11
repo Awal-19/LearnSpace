@@ -56,7 +56,12 @@ export function VideoCard({ video }: { video: VideoCardItem }) {
             <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-fg group-hover:text-primary-600 dark:group-hover:text-highlightYellow">
               {video.title}
             </h3>
-            <p className="truncate text-xs text-muted">{video.channelTitle}</p>
+            <p className="truncate text-xs font-medium text-muted">{video.channelTitle}</p>
+            {video.description ? (
+              <p className="line-clamp-2 text-xs leading-relaxed text-muted/90">
+                {video.description}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5 pt-1">

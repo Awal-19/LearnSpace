@@ -260,6 +260,24 @@ function makeFakeVideosPrisma() {
             if (where?.source?.status && src.status !== where.source.status) return false;
             if (where?.source?.subjectId?.in && !where.source.subjectId.in.includes(src.subjectId))
               return false;
+            if (where?.video?.OR) {
+              const vid = videos.get(i.videoId);
+              if (!vid) return false;
+              const matched = where.video.OR.some((clause: any) => {
+                if (clause.title?.contains)
+                  return vid.title.toLowerCase().includes(clause.title.contains.toLowerCase());
+                if (clause.description?.contains)
+                  return vid.description
+                    .toLowerCase()
+                    .includes(clause.description.contains.toLowerCase());
+                if (clause.channelTitle?.contains)
+                  return vid.channelTitle
+                    .toLowerCase()
+                    .includes(clause.channelTitle.contains.toLowerCase());
+                return false;
+              });
+              if (!matched) return false;
+            }
             return true;
           })
           .map((i) => ({ ...i, source: videoSources.get(i.sourceId) }));
@@ -831,7 +849,7 @@ describe('Community Videos (student, SHS safety, quota, moderation)', () => {
     expect(ids).not.toContain('vidShs0001'); // SHS-scoped source excluded
   });
 
-  it('isolates SHS to approved SHS sources only and strips outbound links', async () => {
+  it('allows open educational YouTube search for SHS while preserving safety filters and admin blocklist', async () => {
     const feedRes = await request(app)
       .get('/api/v1/videos/feed')
       .set('Authorization', `Bearer ${tokenFor(shsStudent)}`);
@@ -839,11 +857,110 @@ describe('Community Videos (student, SHS safety, quota, moderation)', () => {
     expect(feedRes.status).toBe(200);
     expect(feedRes.body.recommended.map((v: any) => v.id)).toEqual(['vidShs0001']);
 
-    // Unapproved/university video cannot be viewed by SHS
-    const blockedDetail = await request(app)
-      .get('/api/v1/videos/vidProc001')
+    // SHS open YouTube search returns educational results from non-curated channels (not restricted to admin-approved only)
+    metaSpy.mockResolvedValueOnce({
+      videos: [
+        {
+          id: 'vidShsLive1',
+          title: 'Photosynthesis Explained for SHS Biology',
+          description: 'Step-by-step photosynthesis lesson. Visit https://example.com for PDF.',
+          channelId: 'UCbioTeacher',
+          channelTitle: 'Ghana Science Tutor',
+          durationSeconds: 480,
+          embeddable: true,
+          privacyStatus: 'public',
+          uploadStatus: 'processed',
+          liveBroadcastContent: 'none',
+          language: 'en',
+          thumbnailUrl: 'https://i.ytimg.com/vi/vidShsLive1/hqdefault.jpg',
+          publishedAt: new Date(),
+          viewCount: 3200,
+          categoryId: '27',
+          ageRestricted: false,
+        },
+        {
+          id: 'vidShsBad1',
+          title: 'Gaming Prank Compilation',
+          description: 'Funny gaming moments.',
+          channelId: 'UCgaming99',
+          channelTitle: 'Gamerz',
+          durationSeconds: 400,
+          embeddable: true,
+          privacyStatus: 'public',
+          uploadStatus: 'processed',
+          liveBroadcastContent: 'none',
+          language: 'en',
+          thumbnailUrl: 'https://i.ytimg.com/vi/vidShsBad1/hqdefault.jpg',
+          publishedAt: new Date(),
+          viewCount: 50000,
+          categoryId: '20',
+          ageRestricted: false,
+        },
+        {
+          id: 'vidShsAge1',
+          title: 'Age Restricted Clip',
+          description: '18+ content.',
+          channelId: 'UCage99',
+          channelTitle: 'Restricted Channel',
+          durationSeconds: 400,
+          embeddable: true,
+          privacyStatus: 'public',
+          uploadStatus: 'processed',
+          liveBroadcastContent: 'none',
+          language: 'en',
+          thumbnailUrl: 'https://i.ytimg.com/vi/vidShsAge1/hqdefault.jpg',
+          publishedAt: new Date(),
+          viewCount: 5000,
+          categoryId: '27',
+          ageRestricted: true,
+        },
+      ],
+      calls: 1,
+    });
+    searchSpy.mockResolvedValueOnce({
+      videoIds: ['vidShsLive1', 'vidShsBad1', 'vidShsAge1'],
+      calls: 1,
+    });
+
+    const shsSearch = await request(app)
+      .get('/api/v1/videos/search?q=Biology%20photosynthesis')
       .set('Authorization', `Bearer ${tokenFor(shsStudent)}`);
-    expect(blockedDetail.status).toBe(404);
+
+    expect(shsSearch.status).toBe(200);
+    expect(shsSearch.body.source).toBe('live');
+    expect(shsSearch.body.notice).toBeNull();
+    expect(shsSearch.body.items.map((i: any) => i.id)).toEqual(['vidShsLive1']);
+    expect(shsSearch.body.items[0].description).toContain('Step-by-step photosynthesis lesson');
+    expect(shsSearch.body.items[0].description).not.toContain('https://example.com');
+
+    // SHS student can open & watch the searched YouTube video (still stripping links & hiding youtubeWatchUrl)
+    const watchRes = await request(app)
+      .get('/api/v1/videos/vidShsLive1')
+      .set('Authorization', `Bearer ${tokenFor(shsStudent)}`);
+    expect(watchRes.status).toBe(200);
+    expect(watchRes.body.video.title).toBe('Photosynthesis Explained for SHS Biology');
+    expect(watchRes.body.video.description).not.toContain('https://example.com');
+    expect(watchRes.body.video.youtubeWatchUrl).toBeNull();
+
+    // Unsafe SHS search query is blocked before calling YouTube
+    const callsBeforeUnsafe = searchSpy.mock.calls.length;
+    const unsafeRes = await request(app)
+      .get('/api/v1/videos/search?q=pornography%20videos')
+      .set('Authorization', `Bearer ${tokenFor(shsStudent)}`);
+    expect(unsafeRes.status).toBe(200);
+    expect(unsafeRes.body.items).toEqual([]);
+    expect(searchSpy).toHaveBeenCalledTimes(callsBeforeUnsafe);
+
+    // Admin blocking the channel immediately prevents SHS students from viewing it
+    await request(app)
+      .post('/api/admin/videos/blocklist')
+      .set('Authorization', `Bearer ${tokenFor(adminId, 'admin')}`)
+      .send({ kind: 'channel', value: 'UCbioTeacher', reason: 'Blocked for test' });
+
+    const afterBlock = await request(app)
+      .get('/api/v1/videos/vidShsLive1')
+      .set('Authorization', `Bearer ${tokenFor(shsStudent)}`);
+    expect(afterBlock.status).toBe(404);
 
     // Approved SHS video strips external URLs from description & hides youtubeWatchUrl
     const okDetail = await request(app)

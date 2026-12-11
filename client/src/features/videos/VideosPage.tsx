@@ -114,7 +114,7 @@ export function VideosPage() {
                 </h1>
                 <p className="mt-0.5 text-xs text-muted sm:text-sm">
                   {exp.isShs
-                    ? 'Admin-approved educational videos matched to your WASSCE subjects and topics.'
+                    ? 'Safe educational YouTube videos for your SHS subjects, topics, and WASSCE revision.'
                     : 'Curated and cached educational videos matched to your current and planned courses.'}
                 </p>
               </div>
@@ -146,7 +146,7 @@ export function VideosPage() {
                 }}
                 placeholder={
                   exp.isShs
-                    ? 'Search approved videos for this subject...'
+                    ? 'Search educational videos for any SHS subject or topic...'
                     : 'Search educational videos for the selected course...'
                 }
                 className="w-full rounded-xl border border-line bg-surface/90 py-2 pl-9 pr-3 text-sm text-fg placeholder:text-muted focus:border-primary-500 focus:outline-none"
@@ -241,25 +241,6 @@ export function VideosPage() {
               description="An administrator has temporarily turned off Videos for your workspace."
             />
           </GlassCard>
-        ) : feed.courses.length === 0 ? (
-          <GlassCard className="p-8">
-            <EmptyState
-              icon={BookOpen}
-              title={exp.isShs ? 'Pick your SHS subjects first' : 'Add your courses first'}
-              description={
-                exp.isShs
-                  ? 'Choose your Core and Elective subjects so we can show approved videos for your syllabus.'
-                  : 'Add your current or planned courses so we can match educational videos to what you are studying.'
-              }
-              action={
-                <Link to={path('/courses')}>
-                  <Button variant="yellow">
-                    {exp.isShs ? 'Choose Subjects' : 'Go to Courses'}
-                  </Button>
-                </Link>
-              }
-            />
-          </GlassCard>
         ) : activeSearch ? (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
@@ -274,12 +255,22 @@ export function VideosPage() {
                   <Skeleton key={i} className="h-60 w-full rounded-2xl" />
                 ))}
               </div>
+            ) : searchQuery.isError ? (
+              <ErrorState
+                title="Could not search videos"
+                message={
+                  searchQuery.error instanceof ApiError
+                    ? searchQuery.error.message
+                    : 'Please check your connection and try again.'
+                }
+                onRetry={() => void searchQuery.refetch()}
+              />
             ) : !searchQuery.data?.items.length ? (
               <GlassCard className="p-8">
                 <EmptyState
                   icon={Search}
                   title="No matching videos found"
-                  description="Try a different keyword or suggest a trusted YouTube channel for this course."
+                  description="Try a different educational keyword or suggest a trusted YouTube channel for this subject."
                   action={
                     <Button variant="yellow" onClick={() => setSuggestOpen(true)}>
                       Suggest a channel
@@ -295,6 +286,25 @@ export function VideosPage() {
               </div>
             )}
           </section>
+        ) : feed.courses.length === 0 ? (
+          <GlassCard className="p-8">
+            <EmptyState
+              icon={BookOpen}
+              title={exp.isShs ? 'Pick your SHS subjects first' : 'Add your courses first'}
+              description={
+                exp.isShs
+                  ? 'Choose your Core and Elective subjects for tailored recommendations, or search any SHS topic above.'
+                  : 'Add your current or planned courses so we can match educational videos to what you are studying.'
+              }
+              action={
+                <Link to={path('/courses')}>
+                  <Button variant="yellow">
+                    {exp.isShs ? 'Choose Subjects' : 'Go to Courses'}
+                  </Button>
+                </Link>
+              }
+            />
+          </GlassCard>
         ) : feed.recommended.length === 0 &&
           feed.continueWatching.length === 0 &&
           feed.savedForLater.length === 0 ? (

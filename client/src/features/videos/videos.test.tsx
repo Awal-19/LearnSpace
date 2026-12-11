@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { VideoCard } from './VideoCard';
 import { VideoNotesPanel } from './VideoNotesPanel';
 import { getYoutubeErrorMessage, YoutubePlayer } from './YoutubePlayer';
 
@@ -133,5 +135,43 @@ describe('VideoNotesPanel', () => {
       expect(onSaveNote).toHaveBeenCalledWith('Time complexity is O(log n)', 142);
     });
     expect(screen.getByText('Saved')).toBeInTheDocument();
+  });
+});
+
+describe('VideoCard', () => {
+  it('renders thumbnail, title, channel name, and description for search results', () => {
+    render(
+      <MemoryRouter>
+        <VideoCard
+          video={{
+            id: 'vidShsBio1',
+            title: 'Photosynthesis Light and Dark Reactions',
+            description: 'Clear SHS Biology walkthrough covering chlorophyll and ATP production.',
+            channelId: 'UCbio1',
+            channelTitle: 'SHS Science Hub',
+            durationSeconds: 510,
+            thumbnailUrl: 'https://i.ytimg.com/vi/vidShsBio1/hqdefault.jpg',
+            publishedAt: '2026-09-01T00:00:00Z',
+            courseId: 'c-bio',
+            courseLabel: 'Biology',
+            reason: 'SHS educational match: "Photosynthesis"',
+            sourceType: 'live',
+            saved: false,
+            progressPercent: 0,
+            positionSeconds: 0,
+            completed: false,
+            watchCount: 0,
+          }}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByAltText('Photosynthesis Light and Dark Reactions')).toBeInTheDocument();
+    expect(screen.getByText('Photosynthesis Light and Dark Reactions')).toBeInTheDocument();
+    expect(screen.getByText('SHS Science Hub')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Clear SHS Biology walkthrough covering chlorophyll/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/community/videos/vidShsBio1');
   });
 });

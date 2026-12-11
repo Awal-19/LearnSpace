@@ -79,10 +79,92 @@ export function isBlockedByList(
   return false;
 }
 
+const UNSAFE_VIDEO_PATTERNS: RegExp[] = [
+  /\b(porn|pornography|pornhub|xvideos|xnxx|hentai|nsfw|onlyfans|stripper|nude\s*photos|send\s*nudes|sexting|explicit\s*sex|xxx\s*video)\b/i,
+  /\b(how\s+to\s+make\s+a\s+bomb|build\s+a\s+weapon|buy\s+illegal\s+drugs|methamphetamine\s+recipe|cocaine\s+recipe)\b/i,
+  /\b(how\s+to\s+commit\s+suicide|self[- ]?harm\s+tutorial|gore\s+video|beheading)\b/i,
+  /\b(sportybet|1xbet|betway|betting\s+odds|aviator\s+hack|casino\s+hack|gambling\s+trick)\b/i,
+];
+
+const NON_EDUCATIONAL_SHS_CATEGORIES = new Set([
+  '10', // Music
+  '17', // Sports
+  '20', // Gaming
+  '23', // Comedy
+  '24', // Entertainment
+]);
+
+const EDUCATIONAL_CATEGORY_IDS = new Set([
+  '27', // Education
+  '28', // Science & Technology
+]);
+
+const EDUCATIONAL_SIGNAL_RE =
+  /\b(shs|wassce|lesson|tutorial|explained|lecture|revision|syllabus|course|learn|study|class|teacher|academy|khan|gcse|igcse|high\s+school|past\s+question|physics|chemistry|biology|math|mathematics|algebra|calculus|geometry|english|grammar|essay|computing|ict|programming|algorithm|database|economics|accounting|geography|history|government)\b/i;
+
+/**
+ * Checks if a student search query contains explicitly inappropriate or harmful terms.
+ */
+export function isUnsafeVideoQuery(query: string): boolean {
+  const cleaned = query.trim();
+  if (!cleaned) return false;
+  return UNSAFE_VIDEO_PATTERNS.some((rx) => rx.test(cleaned));
+}
+
+/**
+ * Checks if YouTube video metadata contains inappropriate or unsafe content for students.
+ */
+export function isInappropriateVideoContent(
+  title: string,
+  description: string,
+  channelTitle: string,
+): boolean {
+  const combined = `${title}\n${channelTitle}\n${description.slice(0, 1000)}`;
+  return UNSAFE_VIDEO_PATTERNS.some((rx) => rx.test(combined));
+}
+
+/**
+ * Builds an SHS-curriculum-focused YouTube search query while preserving the student's keywords.
+ */
+export function buildShsEducationalQuery(rawQuery: string, subjectName?: string | null): string {
+  const q = rawQuery.trim();
+  const qLower = q.toLowerCase();
+  const parts: string[] = [];
+
+  if (subjectName) {
+    const cleanSubject = subjectName
+      .replace(/\(.*?\)/g, '')
+      .split('/')[0]!
+      .trim();
+    if (cleanSubject && !qLower.includes(cleanSubject.toLowerCase())) {
+      parts.push(cleanSubject);
+    }
+  }
+
+  parts.push(q);
+
+  if (!/\b(shs|wassce|lesson|tutorial|explained|lecture|revision|high\s+school)\b/i.test(qLower)) {
+    parts.push('SHS lesson tutorial');
+  }
+
+  return parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
+/**
+ * Returns true if the video belongs to Education/Science categories or has strong educational cues.
+ */
+export function isEducationalPriorityVideo(video: YoutubeVideoMetadata): boolean {
+  if (video.categoryId && EDUCATIONAL_CATEGORY_IDS.has(video.categoryId)) {
+    return true;
+  }
+  return EDUCATIONAL_SIGNAL_RE.test(`${video.title} ${video.channelTitle}`);
+}
+
 export interface VideoFilterConfig {
   minSeconds: number;
   maxSeconds: number;
   isSearchResult?: boolean;
+  learnerScope?: 'university' | 'shs';
   blocklist?: Array<{ kind: 'channel' | 'domain'; value: string }>;
 }
 
@@ -94,6 +176,7 @@ export function isEligibleVideo(video: YoutubeVideoMetadata, config: VideoFilter
   if (video.privacyStatus !== 'public') return false;
   if (video.uploadStatus !== 'processed') return false;
   if (video.liveBroadcastContent !== 'none') return false;
+  if (video.ageRestricted) return false;
   if (video.durationSeconds < config.minSeconds || video.durationSeconds > config.maxSeconds) {
     return false;
   }
@@ -105,6 +188,19 @@ export function isEligibleVideo(video: YoutubeVideoMetadata, config: VideoFilter
   }
 
   if (config.isSearchResult && video.viewCount !== null && video.viewCount < 250) {
+    return false;
+  }
+
+  if (isInappropriateVideoContent(video.title, video.description, video.channelTitle)) {
+    return false;
+  }
+
+  if (
+    config.learnerScope === 'shs' &&
+    config.isSearchResult &&
+    video.categoryId &&
+    NON_EDUCATIONAL_SHS_CATEGORIES.has(video.categoryId)
+  ) {
     return false;
   }
 

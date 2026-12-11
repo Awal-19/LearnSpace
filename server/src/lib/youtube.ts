@@ -49,6 +49,8 @@ export interface YoutubeVideoMetadata {
   thumbnailUrl: string;
   publishedAt: Date | null;
   viewCount: number | null;
+  categoryId?: string | null;
+  ageRestricted?: boolean;
 }
 
 /**
@@ -309,13 +311,17 @@ export function createYoutubeClient(apiKey: string | undefined): YoutubeClient {
               defaultAudioLanguage?: string;
               defaultLanguage?: string;
               liveBroadcastContent?: string;
+              categoryId?: string;
               thumbnails?: {
                 high?: { url?: string };
                 medium?: { url?: string };
                 default?: { url?: string };
               };
             };
-            contentDetails?: { duration?: string };
+            contentDetails?: {
+              duration?: string;
+              contentRating?: { ytRating?: string };
+            };
             status?: {
               embeddable?: boolean;
               privacyStatus?: string;
@@ -355,6 +361,8 @@ export function createYoutubeClient(apiKey: string | undefined): YoutubeClient {
             thumbnailUrl,
             publishedAt: item.snippet?.publishedAt ? new Date(item.snippet.publishedAt) : null,
             viewCount: rawViews !== null && Number.isFinite(rawViews) ? rawViews : null,
+            categoryId: item.snippet?.categoryId ?? null,
+            ageRestricted: item.contentDetails?.contentRating?.ytRating === 'ytAgeRestricted',
           });
         }
       }
