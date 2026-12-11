@@ -342,6 +342,130 @@ export const PRESET_SHS_SUBJECTS: readonly PresetSubject[] = [
 
 let seededOnce = false;
 
+const SUBJECT_ALIASES_BY_SLUG: Record<string, readonly string[]> = {
+  'english-language': ['english', 'english language', 'core english', 'eng'],
+  'core-mathematics': [
+    'core mathematics',
+    'core math',
+    'core maths',
+    'mathematics',
+    'maths',
+    'math',
+  ],
+  'integrated-science': [
+    'integrated science',
+    'integrated science general science',
+    'general science',
+    'core science',
+    'int science',
+  ],
+  'social-studies': ['social studies', 'social study', 'soc'],
+  physics: ['physics', 'phy'],
+  chemistry: ['chemistry', 'chem'],
+  biology: ['biology', 'bio'],
+  'elective-mathematics': [
+    'elective mathematics',
+    'elective additional mathematics',
+    'additional mathematics',
+    'elective math',
+    'elective maths',
+    'add math',
+    'add maths',
+    'further mathematics',
+    'emath',
+    'e math',
+  ],
+  computing: [
+    'computing',
+    'computing ict',
+    'computer ict',
+    'computer studies',
+    'computer science',
+    'ict',
+    'information and communication technology',
+    'information communication technology',
+  ],
+  economics: ['economics', 'econ', 'econs'],
+  'financial-accounting': [
+    'financial accounting',
+    'accounting',
+    'principles of accounting',
+    'acct',
+  ],
+  'business-management': ['business management', 'business mgt', 'bmgt'],
+  'literature-in-english': ['literature in english', 'literature', 'english literature', 'lit'],
+  government: ['government', 'govt'],
+  geography: ['geography', 'geog'],
+  history: ['history', 'hist'],
+  'food-and-nutrition': ['food and nutrition', 'food nutrition', 'foods and nutrition', 'fn'],
+  'general-agriculture': ['general agriculture', 'agriculture', 'agricultural science', 'agric'],
+  'graphic-design': ['graphic design', 'gdes'],
+  'applied-technology': [
+    'applied technology',
+    'applied technology design communication technology',
+    'design and communication technology',
+    'design communication technology',
+    'technical drawing',
+    'dct',
+    'tech',
+  ],
+};
+
+function normalizeSubjectKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Resolves a student course name/code to an active SHS SubjectCatalogue ID without
+ * ambiguous substring collisions (e.g. "English" never matches "Literature-in-English").
+ */
+export async function resolveShsCatalogueSubjectId(
+  prisma: PrismaClient,
+  name: string,
+  code?: string | null,
+): Promise<string | null> {
+  const trimmedName = name.trim();
+  if (!trimmedName) return null;
+
+  const exact = await prisma.subjectCatalogue.findFirst({
+    where: { name: { equals: trimmedName, mode: 'insensitive' }, active: true },
+    select: { id: true },
+  });
+  if (exact) return exact.id;
+
+  const allActiveSubjects = await prisma.subjectCatalogue.findMany({
+    where: { active: true },
+    select: { id: true, slug: true, name: true, code: true },
+  });
+
+  const nameKey = normalizeSubjectKey(trimmedName);
+  const codeKey = code ? normalizeSubjectKey(code) : '';
+
+  // 1. Exact normalized name or slug match
+  const byNormName = allActiveSubjects.find(
+    (s) => normalizeSubjectKey(s.name) === nameKey || normalizeSubjectKey(s.slug) === nameKey,
+  );
+  if (byNormName) return byNormName.id;
+
+  // 2. Exact course code match (e.g. ICT, PHY, CHEM, EMATH)
+  if (codeKey) {
+    const byCode = allActiveSubjects.find((s) => s.code && normalizeSubjectKey(s.code) === codeKey);
+    if (byCode) return byCode.id;
+  }
+
+  // 3. Unambiguous alias match across all preset subjects
+  const byAlias = allActiveSubjects.find((s) => {
+    const aliases = SUBJECT_ALIASES_BY_SLUG[s.slug];
+    if (!aliases) return false;
+    return aliases.includes(nameKey) || (codeKey !== '' && aliases.includes(codeKey));
+  });
+  return byAlias?.id ?? null;
+}
+
 export async function ensureShsCatalogueSeeded(prisma: PrismaClient): Promise<void> {
   if (seededOnce) return;
   const count = await prisma.shsProgramme.count().catch(() => 0);

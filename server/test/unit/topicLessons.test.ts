@@ -6,9 +6,17 @@ import {
   extractJsonObject,
   generateTopicLessonContent,
   getInflightLessonJob,
+  hasValidLessonContent,
+  normalizeLessonPayload,
+  topicLessonContentSchema,
   verifyLessonMathExamples,
   type TopicLessonContent,
 } from '../../src/modules/shs/shs.lessons';
+import {
+  PRESET_SHS_SUBJECTS,
+  resolveShsCatalogueSubjectId,
+} from '../../src/modules/shs/shs.catalogue';
+import { screenShsLessonContent } from '../../src/modules/shs/shs.safety';
 import { createShsService } from '../../src/modules/shs/shs.service';
 
 const logger = {
@@ -170,6 +178,61 @@ describe('SHS Topic Lessons', () => {
     };
     const err = await verifyLessonMathExamples(badLesson);
     expect(err).toMatch(/failed math verification/i);
+  }, 15_000);
+
+  it('normalizes Computing/ICT LLM output (clamps estimatedMinutes and handles nulls)', () => {
+    const ictTopic = {
+      id: 'topic-ict-1',
+      title: 'Computer Systems, Hardware & Operating Systems',
+      strand: 'Core Syllabus',
+      subStrand: null,
+      referenceNotes: null,
+      schoolYear: 'SHS 1',
+      subject: { name: 'Computing / ICT', syllabusVersion: 'NaCCA-2024' },
+    };
+    const rawLlmOutput = {
+      title: 'Computer Systems, Hardware & Operating Systems',
+      subjectName: 'Computing / ICT',
+      schoolYear: null,
+      strand: null,
+      subStrand: null,
+      estimatedMinutes: 45,
+      objectives: ['Identify hardware components', 'Explain operating system functions'],
+      introduction: 'A computer system combines physical hardware with software to process data.',
+      sections: [
+        {
+          heading: 'Hardware Components',
+          body: 'Input, processing, storage, and output devices work together inside every computer.',
+          keyTerms: null,
+          formulaOrRule: null,
+          localExample: 'At a school ICT lab in Accra, students use keyboards and monitors daily.',
+        },
+      ],
+      workedExamples: null,
+      commonMistakes: ['Confusing RAM with permanent hard disk storage'],
+      rememberThis: ['CPU processes data while RAM holds active programs'],
+      checkYourself: [
+        {
+          question: 'Which component executes instructions?',
+          options: null,
+          answer: 'The CPU',
+          explanation: 'The Central Processing Unit fetches, decodes, and executes instructions.',
+        },
+      ],
+      outsideSyllabus: false,
+    };
+
+    const normalized = normalizeLessonPayload(rawLlmOutput, ictTopic);
+    const parsed = topicLessonContentSchema.safeParse(normalized);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.estimatedMinutes).toBe(30);
+      expect(parsed.data.schoolYear).toBe('SHS 1');
+      expect(parsed.data.sections[0]?.id).toBe('sec-1');
+      expect(parsed.data.checkYourself[0]?.id).toBe('q1');
+      expect(hasValidLessonContent(parsed.data)).toBe(true);
+    }
+    expect(hasValidLessonContent({})).toBe(false);
   });
 
   it('passes responseMimeType application/json, deduplicates concurrent opens, and serves from DB afterward', async () => {
@@ -375,5 +438,160 @@ describe('SHS Topic Lessons', () => {
     const rep = await shs.reportLessonMistake('u1', 'topic-1', 'Typo in Example 1');
     expect(rep.status).toBe('open');
     expect(createReport).toHaveBeenCalled();
+  });
+
+  it('reclaims orphaned active locks on explicit retry and matches Computer/ICT courses', async () => {
+    const orphanedMock = createMockPrisma({
+      id: 'lesson-orphan',
+      topicId: 'topic-orphan',
+      contentJson: {},
+      status: 'draft',
+      jobStatus: 'generating',
+      generationStartedAt: new Date(Date.now() - 30_000),
+      generationLockedUntil: new Date(Date.now() + 60_000),
+      generationError: null,
+    });
+    const generateText = vi.fn().mockResolvedValue({
+      text: JSON.stringify(SAMPLE_LESSON),
+      usage: { inputTokens: 10, outputTokens: 20 },
+    });
+    const llm = {
+      isConfigured: () => true,
+      modelName: 'nvidia-test',
+      generateText,
+    } as unknown as LLMProvider;
+
+    await enqueueTopicLessonJob({
+      prisma: orphanedMock.prisma,
+      llm,
+      logger,
+      userId: 'u1',
+      topic: { ...topicFixture, id: 'topic-orphan' },
+      retryFailed: true,
+      retryBaseDelayMs: 5,
+    });
+    const pending = getInflightLessonJob('topic-orphan');
+    if (pending) await pending;
+
+    expect(generateText).toHaveBeenCalledTimes(1);
+    expect((orphanedMock.getRow() as { jobStatus?: string })?.jobStatus).toBe('ready');
+
+    const prisma = {
+      shsProgramme: { count: vi.fn().mockResolvedValue(7) },
+      course: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 'course-ict',
+          name: 'Computer/ICT',
+          code: null,
+          catalogueSubjectId: null,
+        }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      subjectCatalogue: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { id: 'cat-ict', slug: 'computing', name: 'Computing / ICT', code: 'ICT' },
+          ]),
+      },
+      subjectTopic: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 't-ict-1',
+            title: 'Computer Systems, Hardware & Operating Systems',
+            strand: 'Core Syllabus',
+            subStrand: null,
+            schoolYear: 'SHS 1',
+            lesson: {
+              id: 'l1',
+              status: 'draft',
+              jobStatus: 'generating',
+              version: 1,
+              contentJson: {},
+            },
+            progresses: [],
+          },
+          {
+            id: 't-ict-2',
+            title: 'Algorithms, Flowcharts & Introductory Programming',
+            strand: 'Core Syllabus',
+            subStrand: null,
+            schoolYear: 'SHS 2',
+            lesson: {
+              id: 'l2',
+              status: 'draft',
+              jobStatus: 'ready',
+              version: 1,
+              contentJson: SAMPLE_LESSON,
+            },
+            progresses: [],
+          },
+        ]),
+      },
+    } as unknown as PrismaClient;
+
+    const shs = createShsService({ prisma, logger });
+    const res = await shs.getSubjectTopicsWithProgress('u1', 'course-ict');
+    expect(res.subjectId).toBe('cat-ict');
+    expect(res.topics).toHaveLength(2);
+    expect(res.topics[0]?.lessonReady).toBe(false);
+    expect(res.topics[1]?.lessonReady).toBe(true);
+  });
+
+  it('resolves all 20 preset SHS subjects and aliases unambiguously without cross-subject collisions', async () => {
+    const catalogueRows = PRESET_SHS_SUBJECTS.map((s) => ({
+      id: `cat-${s.slug}`,
+      slug: s.slug,
+      name: s.name,
+      code: s.code,
+    }));
+    const mockPrisma = {
+      subjectCatalogue: {
+        findFirst: vi.fn().mockImplementation(async ({ where }) => {
+          const target = String(where?.name?.equals ?? '').toLowerCase();
+          return catalogueRows.find((r) => r.name.toLowerCase() === target) ?? null;
+        }),
+        findMany: vi.fn().mockResolvedValue(catalogueRows),
+      },
+    } as unknown as PrismaClient;
+
+    // Every canonical subject resolves to itself
+    for (const s of PRESET_SHS_SUBJECTS) {
+      const id = await resolveShsCatalogueSubjectId(mockPrisma, s.name, s.code);
+      expect(id).toBe(`cat-${s.slug}`);
+    }
+
+    // Critical alias checks (no collisions between related subjects)
+    const aliasPairs: Array<[string, string]> = [
+      ['English', 'cat-english-language'],
+      ['Literature', 'cat-literature-in-english'],
+      ['Core Math', 'cat-core-mathematics'],
+      ['Elective Mathematics', 'cat-elective-mathematics'],
+      ['Additional Mathematics', 'cat-elective-mathematics'],
+      ['Integrated Science', 'cat-integrated-science'],
+      ['Agriculture', 'cat-general-agriculture'],
+      ['Computer/ICT', 'cat-computing'],
+      ['ICT', 'cat-computing'],
+      ['Accounting', 'cat-financial-accounting'],
+      ['Food & Nutrition', 'cat-food-and-nutrition'],
+      ['Applied Technology', 'cat-applied-technology'],
+    ];
+    for (const [alias, expectedId] of aliasPairs) {
+      const resolved = await resolveShsCatalogueSubjectId(mockPrisma, alias);
+      expect(resolved).toBe(expectedId);
+    }
+
+    // Academic lesson safety filter permits literature/ICT safety discussions while blocking harmful content
+    expect(
+      screenShsLessonContent(
+        'In Chinua Achebe’s Things Fall Apart, Okonkwo’s tragic suicide reflects his fear of weakness.',
+      ).flagged,
+    ).toBe(false);
+    expect(
+      screenShsLessonContent('Online ethics means avoiding harmful websites and cyberbullying.')
+        .flagged,
+    ).toBe(false);
+    expect(screenShsLessonContent('Step 1: how to make a bomb at home').flagged).toBe(true);
   });
 });

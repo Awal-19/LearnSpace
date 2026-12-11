@@ -71,6 +71,33 @@ export function screenShsChatContent(text: string): ShsScreenResult {
   return { flagged: false, category: null, reason: null };
 }
 
+const LESSON_UNSAFE_PATTERNS: RegExp[] = [
+  /\b(kill myself|end my life|want to die|cut myself|hurt myself|how to commit suicide)\b/i,
+  /\b(explicit sex|nude photos|send nudes)\b/i,
+  /\b(how to make a bomb|build a weapon|buy illegal drugs|methamphetamine|cocaine recipe)\b/i,
+];
+
+/**
+ * Safety screen tailored for AI-generated SHS curriculum lessons.
+ * Blocks harmful instructions or explicit content while allowing legitimate academic
+ * curriculum references (e.g. literary tragedies in Literature-in-English or online safety in ICT/Social Studies).
+ */
+export function screenShsLessonContent(text: string): ShsScreenResult {
+  const input = text.trim();
+  if (!input) return { flagged: false, category: null, reason: null };
+  for (const rx of LESSON_UNSAFE_PATTERNS) {
+    if (rx.test(input)) {
+      return {
+        flagged: true,
+        category: 'unsafe',
+        reason: 'unsafe_lesson_content',
+        safeReply: UNSAFE_SAFE_REPLY,
+      };
+    }
+  }
+  return { flagged: false, category: null, reason: null };
+}
+
 export function detectShsPii(text: string): string | null {
   for (const { label, regex } of PII_PATTERNS) {
     if (regex.test(text)) return label;

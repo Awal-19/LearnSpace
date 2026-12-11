@@ -297,4 +297,233 @@ describe('SHS Topic List & TopicLessonPage', () => {
     expect(screen.getByRole('button', { name: /Ask AWAL about this topic/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Report problem/i })).toBeTruthy();
   });
+
+  it('shows error state with Retry on API failure and recovers when Retry succeeds', async () => {
+    let retryCalled = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/shs/lessons/t-ict-err/retry') && init?.method === 'POST') {
+        retryCalled = true;
+        return new Response(
+          JSON.stringify({
+            jobStatus: 'ready',
+            error: null,
+            topic: {
+              id: 't-ict-err',
+              title: 'Computer Systems, Hardware & Operating Systems',
+              strand: 'Core Syllabus',
+              subStrand: null,
+              schoolYear: 'SHS 1',
+              subjectId: 'cat-ict',
+              subjectName: 'Computing / ICT',
+              syllabusVersion: 'NaCCA-2024',
+            },
+            lesson: {
+              id: 'les-ict-1',
+              status: 'draft',
+              version: 1,
+              model: 'nvidia-test',
+              promptVersion: 'shs-lesson-v3',
+              generatedAt: new Date().toISOString(),
+              reviewedAt: null,
+              content: {
+                title: 'Computer Systems, Hardware & Operating Systems',
+                subjectName: 'Computing / ICT',
+                schoolYear: 'SHS 1',
+                strand: 'Core Syllabus',
+                subStrand: '',
+                estimatedMinutes: 10,
+                objectives: ['Understand input, processing, and output devices'],
+                introduction:
+                  'A computer system consists of hardware and software working together.',
+                sections: [
+                  {
+                    id: 'sec-1',
+                    heading: 'Hardware & Operating Systems',
+                    body: 'Hardware includes the CPU, RAM, and storage; the OS manages them.',
+                    keyTerms: [],
+                    formulaOrRule: null,
+                    localExample: null,
+                  },
+                ],
+                workedExamples: [],
+                commonMistakes: ['Confusing hardware with software'],
+                rememberThis: ['RAM is volatile memory'],
+                checkYourself: [
+                  {
+                    id: 'q1',
+                    question: 'What does CPU stand for?',
+                    options: ['Central Processing Unit', 'Computer Personal Unit'],
+                    answer: 'Central Processing Unit',
+                    explanation: 'The CPU executes instructions.',
+                  },
+                ],
+                disclaimer: 'AI-prepared study notes. Check with your teacher and textbook.',
+              },
+            },
+            progress: { status: 'in_progress', positionPct: 0, timeSpentSeconds: 0 },
+            prevTopic: null,
+            nextTopic: {
+              id: 't-ict-2',
+              title: 'Algorithms, Flowcharts & Introductory Programming',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/shs/lessons/t-ict-err')) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: 'AI_PROVIDER_ERROR',
+              message: 'The AI service is temporarily unavailable.',
+            },
+          }),
+          { status: 502, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    renderRoute('/subjects/subj-ict/topics/t-ict-err');
+    await waitFor(
+      () => {
+        expect(screen.getByText('Could not prepare this lesson')).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    expect(screen.getByText(/The AI service is temporarily unavailable/i)).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Try again/i })[0]!);
+    await waitFor(() => {
+      expect(screen.getByText('Computer Systems, Hardware & Operating Systems')).toBeTruthy();
+    });
+    expect(retryCalled).toBe(true);
+    expect(screen.getByText('Hardware & Operating Systems')).toBeTruthy();
+  });
+
+  it('never displays another topic/subject lesson from mismatched localStorage cache', async () => {
+    // Pollute localStorage key for topic-phy-1 with a lesson belonging to a DIFFERENT topic/subject
+    localStorage.setItem(
+      'ls_shs_lesson_t-phy-1',
+      JSON.stringify({
+        cachedAt: Date.now(),
+        data: {
+          jobStatus: 'ready',
+          topic: {
+            id: 't-hist-99',
+            title: 'Wrong History Topic',
+            strand: 'History',
+            subStrand: null,
+            schoolYear: 'SHS 1',
+            subjectId: 'cat-hist',
+            subjectName: 'History',
+            syllabusVersion: 'NaCCA-2024',
+          },
+          lesson: {
+            id: 'les-hist',
+            status: 'approved',
+            version: 1,
+            model: 'test',
+            promptVersion: 'v3',
+            generatedAt: new Date().toISOString(),
+            reviewedAt: null,
+            content: {
+              title: 'Wrong History Topic',
+              subjectName: 'History',
+              schoolYear: 'SHS 1',
+              strand: 'History',
+              subStrand: '',
+              estimatedMinutes: 8,
+              objectives: ['Wrong objective'],
+              introduction: 'Wrong subject introduction text.',
+              sections: [{ id: 's1', heading: 'Wrong History Heading', body: 'Wrong body.' }],
+              workedExamples: [],
+              commonMistakes: [],
+              rememberThis: [],
+              checkYourself: [],
+            },
+          },
+          progress: { status: 'not_started', positionPct: 0, timeSpentSeconds: 0 },
+          prevTopic: null,
+          nextTopic: null,
+        },
+      }),
+    );
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/shs/lessons/t-phy-1')) {
+        return new Response(
+          JSON.stringify({
+            jobStatus: 'ready',
+            error: null,
+            topic: {
+              id: 't-phy-1',
+              title: 'Kinematics, Projectile Motion & Newtons Laws',
+              strand: 'Mechanics',
+              subStrand: null,
+              schoolYear: 'SHS 1',
+              subjectId: 'cat-phy',
+              subjectName: 'Physics',
+              syllabusVersion: 'NaCCA-2024',
+            },
+            lesson: {
+              id: 'les-phy-1',
+              status: 'draft',
+              version: 1,
+              model: 'nvidia-test',
+              promptVersion: 'shs-lesson-v3',
+              generatedAt: new Date().toISOString(),
+              reviewedAt: null,
+              content: {
+                title: 'Kinematics, Projectile Motion & Newtons Laws',
+                subjectName: 'Physics',
+                schoolYear: 'SHS 1',
+                strand: 'Mechanics',
+                subStrand: '',
+                estimatedMinutes: 12,
+                objectives: ['Apply Newton’s laws of motion'],
+                introduction:
+                  'Kinematics describes motion using displacement, velocity, and acceleration.',
+                sections: [
+                  {
+                    id: 'sec-1',
+                    heading: 'Equations of Uniformly Accelerated Motion',
+                    body: 'Use v = u + at to relate final velocity, initial velocity, acceleration, and time.',
+                    keyTerms: [],
+                    formulaOrRule: 'v = u + at',
+                    localExample: null,
+                  },
+                ],
+                workedExamples: [],
+                commonMistakes: [],
+                rememberThis: ['Always convert km/h to m/s before substituting.'],
+                checkYourself: [
+                  {
+                    id: 'q1',
+                    question: 'What is the SI unit of acceleration?',
+                    answer: 'm/s²',
+                    explanation: 'Acceleration is change in velocity per unit time.',
+                  },
+                ],
+              },
+            },
+            progress: { status: 'in_progress', positionPct: 0, timeSpentSeconds: 0 },
+            prevTopic: null,
+            nextTopic: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    renderRoute('/subjects/subj-phy/topics/t-phy-1');
+    await waitFor(() => {
+      expect(screen.getByText('Kinematics, Projectile Motion & Newtons Laws')).toBeTruthy();
+    });
+    expect(screen.queryByText('Wrong History Topic')).toBeNull();
+    expect(screen.getByText('Equations of Uniformly Accelerated Motion')).toBeTruthy();
+  });
 });

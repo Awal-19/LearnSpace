@@ -33,6 +33,7 @@ import { createCommunityRealtimeHub } from './modules/community/community.realti
 import { createCommunityService } from './modules/community/community.service';
 import { createCommunityGroupsService } from './modules/community/community.groups.service';
 import { createShsService } from './modules/shs/shs.service';
+import { releaseStaleLessonLocks } from './modules/shs/shs.lessons';
 import { createExamsService } from './modules/exams/exams.service';
 import { createFocusService } from './modules/focus/focus.service';
 import { createGpaService } from './modules/gpa/gpa.service';
@@ -131,6 +132,8 @@ async function verifyShsLessonReadiness(
         { missingTables: missing },
         'SHS lesson tables missing from database; run prisma migrate deploy',
       );
+    } else {
+      await releaseStaleLessonLocks(prisma, logger);
     }
   } catch (err) {
     logger.warn({ err }, 'Could not verify SHS lesson tables on startup');

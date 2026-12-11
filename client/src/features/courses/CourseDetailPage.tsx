@@ -358,6 +358,16 @@ export function CourseDetailPage() {
         {tab === 'topics' && exp.isShs ? (
           shsTopicsQuery.isLoading ? (
             <Skeleton className="h-44 rounded-xl" />
+          ) : shsTopicsQuery.isError ? (
+            <ErrorState
+              title="Could not load syllabus topics"
+              message={
+                shsTopicsQuery.error instanceof ApiError
+                  ? shsTopicsQuery.error.message
+                  : 'Please check your connection and try again.'
+              }
+              onRetry={() => void shsTopicsQuery.refetch()}
+            />
           ) : syllabusTopics.length === 0 ? (
             <EmptyState
               icon={BookOpen}

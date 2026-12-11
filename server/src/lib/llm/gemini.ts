@@ -197,6 +197,7 @@ export function createGeminiProvider(
             generationConfig: {
               temperature: opts.temperature ?? 0.4,
               maxOutputTokens: opts.maxOutputTokens ?? 2048,
+              thinkingConfig: { thinkingBudget: 0 },
               ...(opts.responseMimeType ? { responseMimeType: opts.responseMimeType } : {}),
             },
           }),
@@ -205,13 +206,27 @@ export function createGeminiProvider(
             : AbortSignal.timeout(180_000),
         });
       } catch (err) {
-        logger.warn({ err }, 'Gemini generateContent request failed');
+        const isTimeout =
+          err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+        logger.warn({ err, isTimeout }, 'Gemini generateContent request failed');
+        if (isTimeout) {
+          throw new AppError('AI_PROVIDER_ERROR', 'The AI request timed out');
+        }
         throw new AppError('AI_PROVIDER_ERROR', 'Could not reach the AI service');
       }
 
       if (!response.ok) {
         logger.warn({ status: response.status }, 'Gemini generateContent returned non-OK status');
-        throw new AppError('AI_PROVIDER_ERROR', 'The AI service returned an error');
+        if (response.status === 429) {
+          throw new AppError(
+            'RATE_LIMITED',
+            'The AI service is rate limited right now (429). Please try again shortly.',
+          );
+        }
+        throw new AppError(
+          response.status === 503 ? 'AI_UNAVAILABLE' : 'AI_PROVIDER_ERROR',
+          `The AI service returned an error (${response.status})`,
+        );
       }
 
       const payload = (await response.json()) as GeminiPayload;

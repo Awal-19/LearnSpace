@@ -5,8 +5,16 @@ import { AppError } from '../../lib/errors';
 import type { LLMProvider } from '../../lib/llm/provider';
 import { generateOpaqueToken, hashToken } from '../../lib/tokens';
 import { recordUsageEvent } from '../admin/admin.logging';
-import { ensureShsCatalogueSeeded, SHS_SYLLABUS_SOURCE } from './shs.catalogue';
-import { enqueueTopicLessonJob, type TopicLessonContent } from './shs.lessons';
+import {
+  ensureShsCatalogueSeeded,
+  resolveShsCatalogueSubjectId,
+  SHS_SYLLABUS_SOURCE,
+} from './shs.catalogue';
+import {
+  enqueueTopicLessonJob,
+  hasValidLessonContent,
+  type TopicLessonContent,
+} from './shs.lessons';
 
 export interface WassceObjectiveQuestion {
   id: string;
@@ -204,7 +212,17 @@ export function createShsService(deps: {
           where: { userId, name: { equals: subj.name, mode: 'insensitive' } },
         });
         if (existing) {
-          createdOrExisting.push(existing);
+          if (!existing.catalogueSubjectId && prisma.course?.update) {
+            const linked = await prisma.course
+              .update({
+                where: { id: existing.id },
+                data: { catalogueSubjectId: subj.id, type: 'subject' },
+              })
+              .catch(() => existing);
+            createdOrExisting.push(linked);
+          } else {
+            createdOrExisting.push(existing);
+          }
           continue;
         }
         const row = await prisma.course.create({
@@ -919,18 +937,26 @@ export function createShsService(deps: {
     },
 
     async getSubjectTopicsWithProgress(userId: string, courseOrSubjectId: string) {
+      await ensureShsCatalogueSeeded(prisma).catch((err) => {
+        logger.warn({ err }, 'SHS catalogue seed check failed during subject topic lookup');
+      });
+
       const course = await prisma.course.findFirst({
         where: { id: courseOrSubjectId, userId },
-        select: { id: true, name: true, catalogueSubjectId: true },
+        select: { id: true, name: true, code: true, catalogueSubjectId: true },
       });
 
       let subjectId = course?.catalogueSubjectId ?? null;
       if (!subjectId && course) {
-        const matched = await prisma.subjectCatalogue.findFirst({
-          where: { name: { equals: course.name, mode: 'insensitive' }, active: true },
-          select: { id: true },
-        });
-        subjectId = matched?.id ?? null;
+        subjectId = await resolveShsCatalogueSubjectId(prisma, course.name, course.code);
+        if (subjectId && prisma.course?.update) {
+          void prisma.course
+            .update({
+              where: { id: course.id },
+              data: { catalogueSubjectId: subjectId },
+            })
+            .catch(() => undefined);
+        }
       }
       if (!subjectId) {
         const direct = await prisma.subjectCatalogue.findUnique({
@@ -948,7 +974,7 @@ export function createShsService(deps: {
         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
         include: {
           lesson: {
-            select: { id: true, status: true, version: true, contentJson: true },
+            select: { id: true, status: true, jobStatus: true, version: true, contentJson: true },
           },
           progresses: {
             where: { userId },
@@ -960,7 +986,14 @@ export function createShsService(deps: {
       return {
         subjectId,
         topics: topics.map((t) => {
-          const content = t.lesson?.contentJson as { estimatedMinutes?: number } | undefined;
+          const isReady = Boolean(
+            t.lesson &&
+            t.lesson.jobStatus === 'ready' &&
+            hasValidLessonContent(t.lesson.contentJson),
+          );
+          const content = isReady
+            ? (t.lesson?.contentJson as { estimatedMinutes?: number } | undefined)
+            : undefined;
           const prog = t.progresses[0];
           return {
             id: t.id,
@@ -968,8 +1001,9 @@ export function createShsService(deps: {
             strand: t.strand ?? 'General Syllabus',
             subStrand: t.subStrand ?? null,
             schoolYear: t.schoolYear,
-            lessonReady: Boolean(t.lesson),
-            lessonStatus: t.lesson?.status ?? null,
+            lessonReady: isReady,
+            lessonStatus: isReady ? (t.lesson?.status ?? null) : null,
+            lessonJobStatus: t.lesson?.jobStatus ?? null,
             estimatedMinutes: content?.estimatedMinutes ?? 8,
             progressStatus: prog?.status ?? 'not_started',
             positionPct: prog?.positionPct ?? 0,
@@ -1029,10 +1063,14 @@ export function createShsService(deps: {
       const prevTopic = idx > 0 ? siblingTopics[idx - 1]! : null;
       const nextTopic = idx >= 0 && idx < siblingTopics.length - 1 ? siblingTopics[idx + 1]! : null;
 
-      if (lesson.jobStatus !== 'ready') {
+      if (lesson.jobStatus !== 'ready' || !hasValidLessonContent(lesson.contentJson)) {
         return {
-          jobStatus: lesson.jobStatus,
-          error: lesson.generationError ?? null,
+          jobStatus: lesson.jobStatus === 'ready' ? ('failed' as const) : lesson.jobStatus,
+          error:
+            lesson.generationError ??
+            (lesson.jobStatus === 'ready'
+              ? 'Stored lesson data was incomplete. Please try again.'
+              : null),
           topic: topicSummary,
           lesson: null,
           progress: existingProgress ?? {

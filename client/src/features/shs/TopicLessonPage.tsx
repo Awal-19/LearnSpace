@@ -90,21 +90,68 @@ interface TopicLessonResponse {
   nextTopic: { id: string; title: string } | null;
 }
 
-function getCachedLesson(topicId: string): TopicLessonResponse | null {
+const MAX_LESSON_POLLS = 28;
+const MAX_LESSON_PREPARE_MS = 95_000;
+const LESSON_REQUEST_TIMEOUT_MS = 20_000;
+const LESSON_CACHE_TTL_MS = 5 * 60_000;
+
+interface CachedLessonEnvelope {
+  data: TopicLessonResponse;
+  cachedAt: number;
+}
+
+function isValidLessonResponse(
+  data: TopicLessonResponse | null | undefined,
+  expectedTopicId?: string,
+): boolean {
+  if (!data || !data.lesson || !data.lesson.content) return false;
+  if (expectedTopicId && data.topic?.id !== expectedTopicId) return false;
+  if (data.jobStatus && data.jobStatus !== 'ready') return false;
+  const content = data.lesson.content;
+  return (
+    typeof content.title === 'string' &&
+    content.title.trim().length > 0 &&
+    Array.isArray(content.sections) &&
+    content.sections.length > 0
+  );
+}
+
+function getCachedLesson(topicId: string): CachedLessonEnvelope | null {
   try {
     const raw = localStorage.getItem(`ls_shs_lesson_${topicId}`);
-    return raw ? (JSON.parse(raw) as TopicLessonResponse) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedLessonEnvelope | TopicLessonResponse;
+    if ('data' in parsed && 'cachedAt' in parsed) {
+      return isValidLessonResponse(parsed.data, topicId) ? parsed : null;
+    }
+    if (isValidLessonResponse(parsed as TopicLessonResponse, topicId)) {
+      return { data: parsed as TopicLessonResponse, cachedAt: 0 };
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
 function setCachedLesson(topicId: string, data: TopicLessonResponse) {
+  if (!isValidLessonResponse(data, topicId)) return;
   try {
-    localStorage.setItem(`ls_shs_lesson_${topicId}`, JSON.stringify(data));
+    const payload: CachedLessonEnvelope = { data, cachedAt: Date.now() };
+    localStorage.setItem(`ls_shs_lesson_${topicId}`, JSON.stringify(payload));
   } catch {
     // Ignore storage quota errors
   }
+}
+
+function withRequestTimeout(signal?: AbortSignal): AbortSignal | undefined {
+  if (typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
+    return signal;
+  }
+  const timeoutSignal = AbortSignal.timeout(LESSON_REQUEST_TIMEOUT_MS);
+  if (signal && typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([signal, timeoutSignal]);
+  }
+  return timeoutSignal;
 }
 
 export function TopicLessonPage() {
@@ -131,35 +178,83 @@ export function TopicLessonPage() {
   const [speechRate, setSpeechRate] = useState<number>(1);
   const startTimeRef = useRef<number>(Date.now());
   const pollCountRef = useRef<number>(0);
+  const wasPreparingRef = useRef<boolean>(false);
   const [retrying, setRetrying] = useState(false);
+  const [pollTimedOut, setPollTimedOut] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   const cached = useMemo(() => (topicId ? getCachedLesson(topicId) : null), [topicId]);
 
   useEffect(() => {
     pollCountRef.current = 0;
+    wasPreparingRef.current = false;
+    setPollTimedOut(false);
+    setRetryError(null);
+    setRevealedQuiz({});
+    setActiveTerm(null);
+    setTocOpen(false);
+    setScrollPct(0);
+    setSpeaking(false);
   }, [topicId]);
 
   const query = useQuery({
     queryKey: ['shs', 'lesson', topicId],
-    queryFn: async () => {
-      const data = await request<TopicLessonResponse>(`/shs/lessons/${topicId}`);
-      if (topicId && data.lesson && (data.jobStatus === 'ready' || !data.jobStatus)) {
+    queryFn: async ({ signal }) => {
+      const data = await request<TopicLessonResponse>(`/shs/lessons/${topicId}`, {
+        signal: withRequestTimeout(signal),
+      });
+      if (topicId && isValidLessonResponse(data, topicId)) {
         setCachedLesson(topicId, data);
       }
       return data;
     },
     enabled: Boolean(topicId),
-    initialData: cached ?? undefined,
-    staleTime: 5 * 60_000,
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.cachedAt,
+    staleTime: LESSON_CACHE_TTL_MS,
+    refetchOnMount: (q) => !isValidLessonResponse(q.state.data, topicId),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 1,
     refetchInterval: (q) => {
       const status = q.state.data?.jobStatus;
-      if ((status === 'queued' || status === 'generating') && pollCountRef.current < 25) {
-        pollCountRef.current += 1;
-        return pollCountRef.current <= 3 ? 1500 : pollCountRef.current <= 8 ? 3000 : 5000;
+      if (status !== 'queued' && status !== 'generating') return false;
+      if (pollTimedOut || pollCountRef.current >= MAX_LESSON_POLLS) {
+        return false;
       }
-      return false;
+      pollCountRef.current += 1;
+      return pollCountRef.current <= 3 ? 1500 : pollCountRef.current <= 10 ? 3000 : 4000;
     },
   });
+
+  const jobStatus = query.data?.jobStatus;
+  const isPreparing = Boolean(
+    !pollTimedOut && !retryError && (jobStatus === 'queued' || jobStatus === 'generating'),
+  );
+
+  useEffect(() => {
+    if (
+      (jobStatus === 'queued' || jobStatus === 'generating') &&
+      pollCountRef.current >= MAX_LESSON_POLLS
+    ) {
+      setPollTimedOut(true);
+    }
+  }, [jobStatus, query.dataUpdatedAt]);
+
+  useEffect(() => {
+    if (!isPreparing) return;
+    wasPreparingRef.current = true;
+    const timer = window.setTimeout(() => {
+      setPollTimedOut(true);
+    }, MAX_LESSON_PREPARE_MS);
+    return () => window.clearTimeout(timer);
+  }, [isPreparing, topicId]);
+
+  useEffect(() => {
+    if (wasPreparingRef.current && isValidLessonResponse(query.data, topicId)) {
+      wasPreparingRef.current = false;
+      void qc.invalidateQueries({ queryKey: ['shs', 'subject-topics'] });
+    }
+  }, [query.data, qc, topicId]);
 
   useEffect(() => {
     startTimeRef.current = Date.now();
@@ -210,17 +305,33 @@ export function TopicLessonPage() {
   const handleRetryLesson = async () => {
     if (!topicId) return;
     setRetrying(true);
+    setPollTimedOut(false);
+    setRetryError(null);
     pollCountRef.current = 0;
     try {
       const data = await request<TopicLessonResponse>(`/shs/lessons/${topicId}/retry`, {
         method: 'POST',
+        signal: withRequestTimeout(),
       });
       qc.setQueryData(['shs', 'lesson', topicId], data);
-      if (data.lesson && data.jobStatus === 'ready') {
+      if (isValidLessonResponse(data)) {
         setCachedLesson(topicId, data);
       }
-    } catch {
-      await query.refetch();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setRetryError(err.requestId ? `${err.message} (Ref: ${err.requestId})` : err.message);
+      } else if (
+        err instanceof DOMException &&
+        (err.name === 'AbortError' || err.name === 'TimeoutError')
+      ) {
+        setRetryError(
+          'The server took too long to respond. Please check your connection and try again.',
+        );
+      } else {
+        setRetryError(
+          'Could not reach the lesson service. Please check your connection and try again.',
+        );
+      }
     } finally {
       setRetrying(false);
     }
@@ -244,7 +355,7 @@ export function TopicLessonPage() {
     }
   };
 
-  if (query.isLoading && !query.data) {
+  if (query.isLoading && !query.data && !retryError) {
     return (
       <div className="mx-auto max-w-3xl space-y-5 px-1">
         <Card className="space-y-3 p-6">
@@ -261,7 +372,7 @@ export function TopicLessonPage() {
     );
   }
 
-  if (query.data && (query.data.jobStatus === 'queued' || query.data.jobStatus === 'generating')) {
+  if (query.data && isPreparing && (!topicId || query.data.topic.id === topicId)) {
     const t = query.data.topic;
     return (
       <div className="mx-auto max-w-3xl space-y-5 px-1">
@@ -279,7 +390,7 @@ export function TopicLessonPage() {
             <h1 className="font-display text-xl font-bold text-fg">{t.title}</h1>
             <p className="mt-1 text-xs text-muted">
               {t.strand ?? 'Core Syllabus'}
-              {t.subStrand ? ` · ${t.subStrand}` : ''} · Usually takes 10–20 seconds
+              {t.subStrand ? ` · ${t.subStrand}` : ''} · Usually takes 10–30 seconds
             </p>
           </div>
           <Skeleton className="h-4 w-2/3" />
@@ -289,7 +400,15 @@ export function TopicLessonPage() {
               type="button"
               size="sm"
               variant="secondary"
-              onClick={() => navigate(path(`/assistant?topic=${encodeURIComponent(t.title)}`))}
+              onClick={() =>
+                navigate(
+                  path(
+                    `/chat?prefill=${encodeURIComponent(
+                      `Explain "${t.title}" in ${t.subjectName} for Ghanaian SHS clearly with examples.`,
+                    )}`,
+                  ),
+                )
+              }
             >
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
               Ask AWAL about this topic
@@ -300,14 +419,30 @@ export function TopicLessonPage() {
     );
   }
 
-  if (query.isError || !query.data || query.data.jobStatus === 'failed' || !query.data.lesson) {
+  if (
+    retryError ||
+    pollTimedOut ||
+    query.isError ||
+    !query.data ||
+    query.data.jobStatus === 'failed' ||
+    !query.data.lesson ||
+    !isValidLessonResponse(query.data, topicId)
+  ) {
     const fallbackTopic = query.data?.topic;
     const reqId = query.error instanceof ApiError ? query.error.requestId : undefined;
+    const isAbortErr =
+      query.error instanceof DOMException &&
+      (query.error.name === 'AbortError' || query.error.name === 'TimeoutError');
     const friendlyMessage =
-      query.data?.error ||
-      (query.error instanceof ApiError
-        ? query.error.message
-        : 'Please check your connection and try again.');
+      retryError ||
+      (pollTimedOut
+        ? 'Preparing this lesson took longer than expected. Click Retry to try again.'
+        : query.data?.error ||
+          (query.error instanceof ApiError
+            ? query.error.message
+            : isAbortErr
+              ? 'The server took too long to respond. Please try again.'
+              : 'Please check your connection and try again.'));
 
     return (
       <div className="mx-auto max-w-3xl space-y-4">
@@ -316,8 +451,8 @@ export function TopicLessonPage() {
           Back
         </Button>
         <ErrorState
-          title="Could not prepare this lesson"
-          message={reqId ? `${friendlyMessage} (Ref: ${reqId})` : friendlyMessage}
+          title={pollTimedOut ? 'Lesson preparation timed out' : 'Could not prepare this lesson'}
+          message={reqId && !retryError ? `${friendlyMessage} (Ref: ${reqId})` : friendlyMessage}
           onRetry={() => void handleRetryLesson()}
         />
         <Card className="space-y-3 p-5">
@@ -344,7 +479,9 @@ export function TopicLessonPage() {
                 onClick={() =>
                   navigate(
                     path(
-                      `/assistant?topic=${encodeURIComponent(fallbackTopic?.title ?? 'this topic')}`,
+                      `/chat?prefill=${encodeURIComponent(
+                        `Explain "${fallbackTopic?.title ?? 'this topic'}" in ${fallbackTopic?.subjectName ?? 'SHS'} clearly with examples.`,
+                      )}`,
                     ),
                   )
                 }
@@ -593,25 +730,30 @@ export function TopicLessonPage() {
                 </a>
               </li>
             ))}
-            <li>
-              <a href="#check-yourself" className="hover:underline">
-                Check yourself (5 questions)
-              </a>
-            </li>
+            {(c.checkYourself ?? []).length > 0 ? (
+              <li>
+                <a href="#check-yourself" className="hover:underline">
+                  Check yourself ({(c.checkYourself ?? []).length}{' '}
+                  {(c.checkYourself ?? []).length === 1 ? 'question' : 'questions'})
+                </a>
+              </li>
+            ) : null}
           </ul>
         ) : null}
       </Card>
 
       {/* 2. What you will learn & 3. Introduction */}
       <Card className={`space-y-4 p-5 sm:p-7 ${textSizeClass}`}>
-        <div className="rounded-xl border border-primary-200/70 bg-primary-50/50 p-4 dark:border-primary-500/20 dark:bg-primary-500/10">
-          <h2 className="font-display text-base font-semibold text-fg">What you will learn</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-fg/90">
-            {c.objectives.map((obj, i) => (
-              <li key={i}>{obj}</li>
-            ))}
-          </ul>
-        </div>
+        {(c.objectives ?? []).length > 0 ? (
+          <div className="rounded-xl border border-primary-200/70 bg-primary-50/50 p-4 dark:border-primary-500/20 dark:bg-primary-500/10">
+            <h2 className="font-display text-base font-semibold text-fg">What you will learn</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-fg/90">
+              {(c.objectives ?? []).map((obj, i) => (
+                <li key={i}>{obj}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         <p className="text-fg/90 whitespace-pre-line">{c.introduction}</p>
       </Card>
@@ -683,10 +825,10 @@ export function TopicLessonPage() {
       ))}
 
       {/* 5. Worked Examples */}
-      {c.workedExamples.length > 0 ? (
+      {(c.workedExamples ?? []).length > 0 ? (
         <Card className="space-y-4 p-5 sm:p-7">
           <h2 className="font-display text-xl font-bold text-fg">Worked Examples</h2>
-          {c.workedExamples.map((ex) => (
+          {(c.workedExamples ?? []).map((ex) => (
             <div
               key={ex.id}
               className="space-y-2 rounded-xl border border-line bg-surface2/40 p-4 overflow-x-auto max-w-full"
@@ -694,7 +836,7 @@ export function TopicLessonPage() {
               <p className="font-semibold text-fg">{ex.title}</p>
               <p className="text-sm text-fg/90">{ex.problem}</p>
               <ol className="list-decimal space-y-1 pl-5 text-sm text-fg/85">
-                {ex.steps.map((st, idx) => (
+                {(ex.steps ?? []).map((st, idx) => (
                   <li key={idx}>{st}</li>
                 ))}
               </ol>
@@ -707,69 +849,79 @@ export function TopicLessonPage() {
       ) : null}
 
       {/* 6. Common Mistakes & Remember This */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="space-y-2 border-coral-300/80 bg-coral-50/50 p-5 dark:border-coral-400/30 dark:bg-coral-500/10">
-          <h2 className="font-display text-base font-semibold text-accentRed">Common Mistakes</h2>
-          <ul className="list-disc space-y-1 pl-4 text-xs text-fg/90">
-            {c.commonMistakes.map((m, i) => (
-              <li key={i}>{m}</li>
-            ))}
-          </ul>
-        </Card>
-        <Card className="space-y-2 border-yellow-400/60 bg-yellow-50/60 p-5 dark:border-highlightYellow/35 dark:bg-highlightYellow/12">
-          <h2 className="font-display text-base font-semibold text-highlightYellowText dark:text-highlightYellow">
-            Remember This
-          </h2>
-          <ul className="list-disc space-y-1 pl-4 text-xs text-fg/90">
-            {c.rememberThis.map((r, i) => (
-              <li key={i}>{r}</li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+      {(c.commonMistakes ?? []).length > 0 || (c.rememberThis ?? []).length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(c.commonMistakes ?? []).length > 0 ? (
+            <Card className="space-y-2 border-coral-300/80 bg-coral-50/50 p-5 dark:border-coral-400/30 dark:bg-coral-500/10">
+              <h2 className="font-display text-base font-semibold text-accentRed">
+                Common Mistakes
+              </h2>
+              <ul className="list-disc space-y-1 pl-4 text-xs text-fg/90">
+                {(c.commonMistakes ?? []).map((m, i) => (
+                  <li key={i}>{m}</li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+          {(c.rememberThis ?? []).length > 0 ? (
+            <Card className="space-y-2 border-yellow-400/60 bg-yellow-50/60 p-5 dark:border-highlightYellow/35 dark:bg-highlightYellow/12">
+              <h2 className="font-display text-base font-semibold text-highlightYellowText dark:text-highlightYellow">
+                Remember This
+              </h2>
+              <ul className="list-disc space-y-1 pl-4 text-xs text-fg/90">
+                {(c.rememberThis ?? []).map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* 7. Check Yourself */}
-      <Card id="check-yourself" className="space-y-4 p-5 sm:p-7">
-        <h2 className="font-display text-xl font-bold text-fg">Check Yourself</h2>
-        <div className="space-y-3">
-          {c.checkYourself.map((q, idx) => {
-            const shown = Boolean(revealedQuiz[q.id]);
-            return (
-              <div
-                key={q.id}
-                className="space-y-2 rounded-xl border border-line bg-surface2/40 p-4"
-              >
-                <p className="text-sm font-medium text-fg">
-                  {idx + 1}. {q.question}
-                </p>
-                {q.options && q.options.length > 0 ? (
-                  <ul className="space-y-1 pl-4 text-xs text-muted">
-                    {q.options.map((opt, oi) => (
-                      <li key={oi}>
-                        {String.fromCharCode(65 + oi)}. {opt}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setRevealedQuiz((p) => ({ ...p, [q.id]: !shown }))}
+      {(c.checkYourself ?? []).length > 0 ? (
+        <Card id="check-yourself" className="space-y-4 p-5 sm:p-7">
+          <h2 className="font-display text-xl font-bold text-fg">Check Yourself</h2>
+          <div className="space-y-3">
+            {(c.checkYourself ?? []).map((q, idx) => {
+              const shown = Boolean(revealedQuiz[q.id]);
+              return (
+                <div
+                  key={q.id}
+                  className="space-y-2 rounded-xl border border-line bg-surface2/40 p-4"
                 >
-                  {shown ? 'Hide answer' : 'Tap to reveal answer'}
-                </Button>
-                {shown ? (
-                  <div className="rounded-lg border border-successScale-300/60 bg-successScale-50/50 p-3 text-xs dark:border-successScale-500/25 dark:bg-successScale-500/10">
-                    <p className="font-semibold text-fg">Answer: {q.answer}</p>
-                    <p className="mt-1 text-muted">{q.explanation}</p>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      </Card>
+                  <p className="text-sm font-medium text-fg">
+                    {idx + 1}. {q.question}
+                  </p>
+                  {q.options && q.options.length > 0 ? (
+                    <ul className="space-y-1 pl-4 text-xs text-muted">
+                      {q.options.map((opt, oi) => (
+                        <li key={oi}>
+                          {String.fromCharCode(65 + oi)}. {opt}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setRevealedQuiz((p) => ({ ...p, [q.id]: !shown }))}
+                  >
+                    {shown ? 'Hide answer' : 'Tap to reveal answer'}
+                  </Button>
+                  {shown ? (
+                    <div className="rounded-lg border border-successScale-300/60 bg-successScale-50/50 p-3 text-xs dark:border-successScale-500/25 dark:bg-successScale-500/10">
+                      <p className="font-semibold text-fg">Answer: {q.answer}</p>
+                      <p className="mt-1 text-muted">{q.explanation}</p>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ) : null}
 
       {/* 8. Action Buttons & Topic Navigation */}
       <Card className="space-y-4 p-5">
