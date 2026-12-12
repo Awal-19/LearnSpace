@@ -279,6 +279,24 @@ export function WatchVideoPage() {
 
   const upNext = detail?.upNext ?? [];
   const moreForCourse = detail?.moreForCourse ?? [];
+  const [showAllRelated, setShowAllRelated] = useState(false);
+
+  useEffect(() => {
+    setShowAllRelated(false);
+  }, [videoId]);
+
+  const relatedVideos = (() => {
+    const seen = new Set<string>([videoId]);
+    const list: VideoCardItem[] = [];
+    for (const v of [...upNext, ...moreForCourse]) {
+      if (!seen.has(v.id)) {
+        seen.add(v.id);
+        list.push(v);
+      }
+    }
+    return list;
+  })();
+  const visibleRelated = showAllRelated ? relatedVideos : relatedVideos.slice(0, 6);
   const communityQuestions = detail?.communityQuestions ?? [];
 
   return (
@@ -624,39 +642,61 @@ export function WatchVideoPage() {
             </div>
 
             <aside
+              aria-label="Related educational videos"
               className={
                 theatreMode
                   ? 'min-w-0 space-y-4'
-                  : 'min-w-0 space-y-4 xl:sticky xl:top-20 xl:self-start'
+                  : 'min-w-0 space-y-4 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:self-start xl:overflow-y-auto xl:pr-1'
               }
             >
               <GlassCard className="space-y-3 p-4">
-                <h2 className="font-display text-sm font-semibold text-fg">Up next</h2>
-                {upNext.length === 0 ? (
-                  <p className="text-xs text-muted">
-                    More curated videos for this course will appear here as they are synced.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {upNext.map((v) => (
-                      <CompactVideoCard key={v.id} video={v} />
-                    ))}
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-sm font-bold text-fg">
+                    Related educational videos
+                  </h2>
+                  {relatedVideos.length > 0 ? (
+                    <Badge tone="neutral" className="tabular-nums">
+                      {relatedVideos.length}
+                    </Badge>
+                  ) : null}
+                </div>
+
+                {visibleRelated.length === 0 ? (
+                  <div className="space-y-2.5 py-2">
+                    <p className="text-xs leading-relaxed text-muted">
+                      No related educational videos are available for this topic yet. Explore the
+                      Videos library to search another learning topic.
+                    </p>
+                    <Link to={path('/community/videos')} className="inline-block">
+                      <Button size="sm" variant="secondary" pill>
+                        Explore videos
+                      </Button>
+                    </Link>
                   </div>
+                ) : (
+                  <>
+                    <div className="space-y-2.5">
+                      {visibleRelated.map((v) => (
+                        <CompactVideoCard key={v.id} video={v} />
+                      ))}
+                    </div>
+                    {relatedVideos.length > 6 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        pill
+                        className="w-full"
+                        onClick={() => setShowAllRelated((prev) => !prev)}
+                      >
+                        {showAllRelated
+                          ? 'Show fewer videos'
+                          : `More related videos (${relatedVideos.length - 6})`}
+                      </Button>
+                    ) : null}
+                  </>
                 )}
               </GlassCard>
-
-              {moreForCourse.length > 0 ? (
-                <GlassCard className="space-y-3 p-4">
-                  <h2 className="font-display text-sm font-semibold text-fg">
-                    {exp.isShs ? 'More for your subject' : 'More for your course'}
-                  </h2>
-                  <div className="space-y-2.5">
-                    {moreForCourse.map((v) => (
-                      <CompactVideoCard key={v.id} video={v} />
-                    ))}
-                  </div>
-                </GlassCard>
-              ) : null}
             </aside>
           </div>
         )}

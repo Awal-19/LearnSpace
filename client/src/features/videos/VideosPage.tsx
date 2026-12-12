@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertCircle, BookOpen, Film, PlusCircle, Search, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppPath } from '../../app/basePath';
 import { useExperience } from '../../app/experience';
@@ -20,6 +20,7 @@ import { ApiError } from '../../lib/apiClient';
 import { CommunityLayout } from '../community/CommunityLayout';
 import { VideoCard } from './VideoCard';
 import { getVideosFeed, searchVideos, suggestVideoSource, type VideoCardItem } from './videosApi';
+import { getEducationalSuggestions, type VideoSuggestion } from './videoSuggestions';
 
 function VideoGridSection({ title, videos }: { title: string; videos: VideoCardItem[] }) {
   if (videos.length === 0) return null;
@@ -66,7 +67,11 @@ export function VideosPage() {
   const toast = useToast();
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [searchInput, setSearchInput] = useState('');
+  const [debouncedSuggestQuery, setDebouncedSuggestQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestKind, setSuggestKind] = useState<'channel' | 'playlist'>('channel');
   const [suggestUrl, setSuggestUrl] = useState('');
@@ -124,9 +129,57 @@ export function VideosPage() {
   const heading = exp.isShs ? 'Videos for your subjects' : 'Videos for your courses';
   const popularTitle = exp.isShs ? 'Popular in your subjects' : 'Popular in your courses';
 
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (!trimmed) {
+      setDebouncedSuggestQuery('');
+      return;
+    }
+    const id = setTimeout(() => setDebouncedSuggestQuery(trimmed), 80);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setSuggestionsOpen(false);
+        setHighlightedIndex(-1);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, []);
+
+  const selectedCourseName = useMemo(
+    () => feed?.courses.find((c) => c.id === selectedCourseId)?.name ?? null,
+    [feed?.courses, selectedCourseId],
+  );
+
+  const suggestions = useMemo<VideoSuggestion[]>(() => {
+    if (!debouncedSuggestQuery) return [];
+    return getEducationalSuggestions(debouncedSuggestQuery, {
+      extraSubjects: feed?.courses.map((c) => c.name) ?? [],
+      activeSubject: selectedCourseName,
+      limit: 6,
+    });
+  }, [debouncedSuggestQuery, feed?.courses, selectedCourseName]);
+
+  const selectSuggestion = (label: string) => {
+    setSearchInput(label);
+    setActiveSearch(label);
+    setSuggestionsOpen(false);
+    setHighlightedIndex(-1);
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (suggestionsOpen && highlightedIndex >= 0 && suggestions[highlightedIndex]) {
+      selectSuggestion(suggestions[highlightedIndex]!.label);
+      return;
+    }
     const trimmed = searchInput.trim();
+    setSuggestionsOpen(false);
+    setHighlightedIndex(-1);
     if (trimmed.length >= 2) setActiveSearch(trimmed);
     else setActiveSearch('');
   };
@@ -174,17 +227,54 @@ export function VideosPage() {
             onSubmit={handleSearchSubmit}
             className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center"
           >
-            <div className="relative min-w-0 flex-1">
+            <div ref={searchBoxRef} className="relative min-w-0 flex-1">
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
                 aria-hidden="true"
               />
               <input
                 type="search"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={suggestionsOpen && suggestions.length > 0}
+                aria-controls="video-search-suggestions"
+                aria-activedescendant={
+                  suggestionsOpen && highlightedIndex >= 0
+                    ? `video-suggestion-${highlightedIndex}`
+                    : undefined
+                }
+                autoComplete="off"
                 value={searchInput}
+                onFocus={() => {
+                  if (searchInput.trim()) setSuggestionsOpen(true);
+                }}
                 onChange={(e) => {
-                  setSearchInput(e.target.value);
-                  if (!e.target.value.trim()) setActiveSearch('');
+                  const val = e.target.value;
+                  setSearchInput(val);
+                  setSuggestionsOpen(Boolean(val.trim()));
+                  setHighlightedIndex(-1);
+                  if (!val.trim()) setActiveSearch('');
+                }}
+                onKeyDown={(e) => {
+                  if (!suggestionsOpen || suggestions.length === 0) {
+                    if (e.key === 'ArrowDown' && suggestions.length > 0) {
+                      setSuggestionsOpen(true);
+                      setHighlightedIndex(0);
+                      e.preventDefault();
+                    }
+                    return;
+                  }
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setHighlightedIndex((prev) => (prev + 1) % suggestions.length);
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setHighlightedIndex((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setSuggestionsOpen(false);
+                    setHighlightedIndex(-1);
+                  }
                 }}
                 placeholder={
                   exp.isShs ? 'Search videos for your subjects' : 'Search videos for your courses'
@@ -194,6 +284,59 @@ export function VideosPage() {
                 }
                 className="h-11 w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] pl-10 pr-3.5 text-base font-medium text-fg placeholder:text-[rgb(var(--color-placeholder))] focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/15"
               />
+
+              {suggestionsOpen && suggestions.length > 0 ? (
+                <ul
+                  id="video-search-suggestions"
+                  role="listbox"
+                  aria-label="Educational search suggestions"
+                  className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-72 overflow-y-auto rounded-2xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--glass-bg-elevated))] py-1.5 shadow-lg backdrop-blur-[var(--backdrop-blur)]"
+                >
+                  {suggestions.map((item, idx) => {
+                    const active = idx === highlightedIndex;
+                    const q = searchInput.trim();
+                    const matchIdx = item.label.toLowerCase().indexOf(q.toLowerCase());
+                    return (
+                      <li
+                        key={item.label}
+                        id={`video-suggestion-${idx}`}
+                        role="option"
+                        aria-selected={active}
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          selectSuggestion(item.label);
+                        }}
+                        className={`flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-colors ${
+                          active
+                            ? 'bg-primary-100 text-fg dark:bg-onPrimary/[0.14]'
+                            : 'text-fg hover:bg-surface2/80 dark:hover:bg-onPrimary/[0.08]'
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <Search className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
+                          <span className="truncate font-medium">
+                            {matchIdx >= 0 && q.length > 0 ? (
+                              <>
+                                {item.label.slice(0, matchIdx)}
+                                <strong className="font-bold text-fg">
+                                  {item.label.slice(matchIdx, matchIdx + q.length)}
+                                </strong>
+                                {item.label.slice(matchIdx + q.length)}
+                              </>
+                            ) : (
+                              item.label
+                            )}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-[11px] font-semibold text-muted">
+                          {item.subject}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <Button type="submit" variant="yellow" size="md" className="h-11 w-full sm:w-auto">

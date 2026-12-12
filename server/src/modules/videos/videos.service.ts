@@ -1119,7 +1119,50 @@ export function createVideosService(deps: VideosServiceDeps) {
               normalizeCourseKey(c.name) === sourceMatch.source.courseKey),
         ) ?? null;
 
-      // Up next & More for your course (single request, no per-card loops)
+      // Up next & More related educational videos (relevance-ranked, strictly filtered, deduplicated)
+      const STOP_WORDS = new Set([
+        'the',
+        'and',
+        'for',
+        'with',
+        'from',
+        'that',
+        'this',
+        'into',
+        'your',
+        'about',
+        'what',
+        'how',
+        'why',
+        'part',
+        'full',
+        'intro',
+        'introduction',
+        'video',
+        'class',
+        'lesson',
+        'tutorial',
+        'explained',
+        'lecture',
+        'basics',
+        'guide',
+        'learn',
+        'study',
+      ]);
+      const extractKeywords = (text: string): string[] =>
+        Array.from(
+          new Set(
+            text
+              .toLowerCase()
+              .replace(/[^a-z0-9\s]/g, ' ')
+              .split(/\s+/)
+              .filter((w) => w.length >= 4 && !STOP_WORDS.has(w)),
+          ),
+        ).slice(0, 8);
+
+      const titleKeywords = extractKeywords(video.title);
+      const descKeywords = extractKeywords(video.description.slice(0, 400));
+
       const relatedSourceItems = prisma.videoSourceItem?.findMany
         ? await prisma.videoSourceItem.findMany({
             where: {
@@ -1135,12 +1178,32 @@ export function createVideosService(deps: VideosServiceDeps) {
               },
             },
             orderBy: { position: 'asc' },
-            take: 12,
-            select: { videoId: true, source: { select: { title: true } } },
+            take: 24,
+            select: {
+              videoId: true,
+              source: { select: { title: true } },
+              video: { select: { title: true, description: true } },
+            },
           })
         : [];
 
-      const relatedIds = Array.from(new Set(relatedSourceItems.map((i) => i.videoId)));
+      const keywordMatchedVideos =
+        titleKeywords.length > 0 && prisma.video?.findMany
+          ? await prisma.video.findMany({
+              where: {
+                id: { not: videoId },
+                status: 'active',
+                embeddable: true,
+                OR: titleKeywords.slice(0, 5).map((kw) => ({
+                  title: { contains: kw, mode: 'insensitive' as const },
+                })),
+              },
+              take: 24,
+              select: { id: true, title: true, description: true },
+            })
+          : [];
+
+      const candidateScore = new Map<string, number>();
       const relatedMeta = new Map<
         string,
         {
@@ -1150,16 +1213,53 @@ export function createVideosService(deps: VideosServiceDeps) {
           sourceType: 'curated' | 'cache' | 'live';
         }
       >();
+
+      const scoreText = (title: string, description: string): number => {
+        const tLower = title.toLowerCase();
+        const dLower = description.toLowerCase();
+        let score = 0;
+        for (const kw of titleKeywords) {
+          if (tLower.includes(kw)) score += 4;
+          else if (dLower.includes(kw)) score += 2;
+        }
+        for (const kw of descKeywords) {
+          if (tLower.includes(kw)) score += 1.5;
+        }
+        return score;
+      };
+
       for (const item of relatedSourceItems) {
         if (!relatedMeta.has(item.videoId)) {
           relatedMeta.set(item.videoId, {
             courseId: matchedCourse?.id ?? null,
             courseLabel: matchedCourse?.name ?? item.source.title,
-            reason: matchedCourse ? `Up next in ${matchedCourse.name}` : item.source.title,
+            reason: matchedCourse ? `Related in ${matchedCourse.name}` : item.source.title,
             sourceType: 'curated',
           });
+          candidateScore.set(
+            item.videoId,
+            6 + scoreText(item.video?.title ?? '', item.video?.description ?? ''),
+          );
         }
       }
+
+      for (const kv of keywordMatchedVideos) {
+        if (!relatedMeta.has(kv.id)) {
+          relatedMeta.set(kv.id, {
+            courseId: matchedCourse?.id ?? null,
+            courseLabel: matchedCourse?.name ?? null,
+            reason: 'Related educational topic',
+            sourceType: 'cache',
+          });
+          candidateScore.set(kv.id, scoreText(kv.title, kv.description));
+        }
+      }
+
+      const relatedIds = Array.from(candidateScore.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([id]) => id)
+        .slice(0, 24);
+
       const relatedCards = await hydrateVideoCards({
         userId,
         learnerScope: user.learnerType,
