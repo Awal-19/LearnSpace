@@ -136,8 +136,8 @@ export function VideosPage() {
       <div className="space-y-6">
         {/* Header & Search */}
         <GlassCard bright className="p-5">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-            <div className="flex min-w-0 items-start gap-3">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
                 <Film className="h-5 w-5" aria-hidden="true" />
               </div>
@@ -157,7 +157,8 @@ export function VideosPage() {
               type="button"
               size="md"
               variant="secondary"
-              className="min-h-11 w-full shrink-0 whitespace-nowrap rounded-full md:w-auto"
+              pill
+              className="w-full xl:w-auto"
               onClick={() => {
                 setSuggestCourseId(selectedCourseId || '');
                 setSuggestError(null);

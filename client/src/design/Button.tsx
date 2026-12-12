@@ -11,6 +11,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   /** Shows a spinner, blocks clicks, and sets aria-busy. */
   loading?: boolean;
+  /** Renders as a full pill (rounded-full) with generous horizontal padding and nowrap. */
+  pill?: boolean;
 }
 
 const variants: Record<ButtonVariant, string> = {
@@ -27,8 +29,8 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-9 px-3 text-sm',
-  md: 'h-11 px-4 text-sm',
+  sm: 'h-9 px-3.5 text-sm',
+  md: 'h-11 px-[18px] text-sm',
   lg: 'h-12 px-6 text-base',
 };
 
@@ -37,6 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     variant = 'primary',
     size = 'md',
     loading = false,
+    pill = false,
     disabled,
     className,
     children,
@@ -52,8 +55,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex select-none items-center justify-center gap-2 rounded-xl font-semibold',
-        'transition duration-fast ease-soft active:scale-[0.98]',
+        'inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold leading-none',
+        pill ? 'rounded-full' : 'rounded-xl',
+        'transition-colors duration-fast ease-soft active:scale-[0.98]',
         'disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100',
         variants[variant],
         sizes[size],

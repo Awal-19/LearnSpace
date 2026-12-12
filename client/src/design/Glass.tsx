@@ -164,7 +164,7 @@ export function Tabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.id)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors duration-base ease-soft',
+              'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold leading-none transition-colors duration-base ease-soft',
               active
                 ? 'bg-primary-600 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                 : 'text-muted hover:bg-surface/60 hover:text-fg dark:hover:bg-onPrimary/[0.08]',
