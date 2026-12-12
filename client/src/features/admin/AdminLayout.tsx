@@ -122,10 +122,10 @@ export function AdminLayout() {
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-colors duration-fast ease-soft',
+                    'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold transition-colors duration-fast ease-soft',
                     isActive
-                      ? 'border border-[rgb(var(--glass-white-border))] bg-surface/90 font-semibold text-fg shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
-                      : 'text-fg/85 hover:bg-surface/55 hover:text-fg dark:text-muted dark:hover:bg-onPrimary/[0.08] dark:hover:text-onPrimary',
+                      ? 'border border-[rgb(var(--color-input-border))] bg-surface font-bold text-fg shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
+                      : 'text-fg hover:bg-surface/75 hover:text-fg dark:text-muted dark:hover:bg-onPrimary/[0.08] dark:hover:text-onPrimary',
                   )
                 }
               >
@@ -136,7 +136,7 @@ export function AdminLayout() {
                         'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-fast',
                         isActive
                           ? 'bg-highlightYellow text-onYellow shadow-sm dark:bg-highlightYellow/20 dark:text-highlightYellow'
-                          : 'text-muted group-hover:text-fg dark:text-muted dark:group-hover:text-onPrimary',
+                          : 'text-fg dark:text-muted dark:group-hover:text-onPrimary',
                       )}
                     >
                       <Icon

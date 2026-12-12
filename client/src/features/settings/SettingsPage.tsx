@@ -2,7 +2,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Bot, Download, GraduationCap, Palette, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/AuthContext';
-import { useTheme } from '../../app/ThemeProvider';
+import {
+  readBackdropStrength,
+  setBackdropStrength,
+  useTheme,
+  type BackdropStrength,
+} from '../../app/ThemeProvider';
 import { Button, Card, Checkbox, ErrorState, Input, Skeleton, useToast } from '../../design';
 import { ApiError, downloadFile, request } from '../../lib/apiClient';
 import {
@@ -66,6 +71,9 @@ export function SettingsPage() {
   const [schoolYear, setSchoolYear] = useState<string>(user?.schoolYear ?? 'SHS 1');
   const [schoolName, setSchoolName] = useState<string>(user?.schoolName ?? '');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [backdropStrength, setBackdropStrengthState] = useState<BackdropStrength>(() =>
+    readBackdropStrength(),
+  );
 
   useEffect(() => {
     if (settingsQuery.data) setForm(settingsQuery.data);
@@ -137,16 +145,16 @@ export function SettingsPage() {
           </span>
           <h2 className="text-base font-semibold text-fg">Appearance &amp; timezone</h2>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <label htmlFor="setting-theme" className="mb-1.5 block text-sm font-medium text-fg">
+            <label htmlFor="setting-theme" className="mb-1.5 block text-sm font-semibold text-fg">
               Theme
             </label>
             <select
               id="setting-theme"
               value={form.theme}
               onChange={(e) => setForm({ ...form, theme: e.target.value as UserSettings['theme'] })}
-              className="h-10 w-full rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+              className="h-11 w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] px-3 text-base font-medium text-fg transition-colors focus:border-primary-600 focus:bg-surface focus:outline-none"
             >
               <option value="system">System</option>
               <option value="light">Light</option>
@@ -154,14 +162,36 @@ export function SettingsPage() {
             </select>
           </div>
           <div>
-            <label htmlFor="setting-tz" className="mb-1.5 block text-sm font-medium text-fg">
+            <label
+              htmlFor="setting-backdrop-strength"
+              className="mb-1.5 block text-sm font-semibold text-fg"
+            >
+              Background strength
+            </label>
+            <select
+              id="setting-backdrop-strength"
+              value={backdropStrength}
+              onChange={(e) => {
+                const next = e.target.value as BackdropStrength;
+                setBackdropStrengthState(next);
+                setBackdropStrength(next);
+              }}
+              className="h-11 w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] px-3 text-base font-medium text-fg transition-colors focus:border-primary-600 focus:bg-surface focus:outline-none"
+            >
+              <option value="low">Low (most readable)</option>
+              <option value="medium">Medium (default)</option>
+              <option value="high">High (more photo)</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="setting-tz" className="mb-1.5 block text-sm font-semibold text-fg">
               Timezone
             </label>
             <select
               id="setting-tz"
               value={form.timezone}
               onChange={(e) => setForm({ ...form, timezone: e.target.value })}
-              className="h-10 w-full rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+              className="h-11 w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] px-3 text-base font-medium text-fg transition-colors focus:border-primary-600 focus:bg-surface focus:outline-none"
             >
               {!COMMON_TIMEZONES.includes(form.timezone) ? (
                 <option value={form.timezone}>{form.timezone}</option>

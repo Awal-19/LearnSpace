@@ -66,16 +66,18 @@
   --color-success-800: 22 101 52; /* #166534 */
   --color-success-900: 20 83 45; /* #14532D */
 
-  /* Semantic tokens (Light mode — Bright Frosted White Glass over cool white-blue photo tint) */
+  /* Semantic tokens (Light mode — High-Legibility Frosted Porcelain Glass) */
   --color-bg: 238 244 252; /* #EEF4FC Cool White-Blue Fallback */
   --color-surface: 255 255 255; /* #FFFFFF Pure White */
   --color-surface-2: 241 245 249; /* #F1F5F9 Cool Soft Surface */
-  --color-border: 203 213 225; /* #CBD5E1 Crisp Border */
-  --color-text: 15 27 61; /* #0F1B3D Primary Dark Navy Ink */
-  --color-text-muted: 58 74 112; /* #3A4A70 Secondary High-Contrast Navy Slate */
-  --color-placeholder: 71 85 105; /* #475569 Crisp Darker Placeholder */
+  --color-border: 15 27 61 / 0.22; /* Clear navy border on white panels */
+  --color-input-bg: 255 255 255 / 0.97; /* Near-solid white fields */
+  --color-input-border: 15 27 61 / 0.25; /* Crisp 1px navy field edge */
+  --color-text: 11 14 20; /* #0B0E14 Near-black primary ink (AAA) */
+  --color-text-muted: 46 58 82; /* #2E3A52 Dark grey-navy secondary ink (AAA) */
+  --color-placeholder: 71 85 105; /* #475569 Accessible placeholder (AA+) */
   --color-on-primary: 255 255 255; /* #FFFFFF */
-  --color-on-yellow: 15 27 61; /* #0F1B3D Dark Navy on Yellow */
+  --color-on-yellow: 11 14 20; /* #0B0E14 Near-black on Yellow */
 
   /* Explicit RYWB semantic accent tokens */
   --accent-blue: 37 99 235; /* #2563EB */
@@ -138,44 +140,45 @@
     rgb(var(--color-yellow-500)) 100%
   );
 
-  --glass-bg: 255 255 255 / 0.58;
-  --glass-bg-elevated: 255 255 255 / 0.72;
-  --glass-bg-shell: 255 255 255 / 0.6;
-  --glass-border: 255 255 255 / 0.92;
-  --glass-inset: 255 255 255 / 0.94;
-  --glass-white-bg: 255 255 255 / 0.64;
-  --glass-white-border: 255 255 255 / 0.95;
-  --glass-fallback-bg: 248 251 255 / 0.92;
-  --backdrop-blur: 20px;
-  --backdrop-saturate: 1.5;
+  --glass-bg: 255 255 255 / 0.86;
+  --glass-bg-elevated: 255 255 255 / 0.95;
+  --glass-bg-shell: 255 255 255 / 0.88;
+  --glass-border: 15 27 61 / 0.12;
+  --glass-inset: 255 255 255 / 1;
+  --glass-white-bg: 255 255 255 / 0.9;
+  --glass-white-border: 15 27 61 / 0.14;
+  --glass-fallback-bg: 250 252 255 / 0.96;
+  --backdrop-blur: 30px;
+  --backdrop-saturate: 1.6;
+  --backdrop-photo-blur: 4px;
 
-  /* Hero glass gradients (Light mode) */
+  /* Hero glass gradients (Light mode — high-legibility frosted porcelain) */
   --hero-glass-bg:
-    radial-gradient(42% 65% at 94% 12%, rgb(var(--color-yellow-400) / 0.26), transparent 72%),
-    radial-gradient(40% 62% at 6% 92%, rgb(var(--color-coral-500) / 0.14), transparent 72%),
+    radial-gradient(42% 65% at 94% 12%, rgb(var(--color-yellow-400) / 0.2), transparent 72%),
+    radial-gradient(40% 62% at 6% 92%, rgb(var(--color-coral-500) / 0.1), transparent 72%),
     linear-gradient(
       125deg,
-      rgb(255 255 255 / 0.64) 0%,
-      rgb(239 246 255 / 0.58) 55%,
-      rgb(255 255 255 / 0.62) 100%
+      rgb(255 255 255 / 0.9) 0%,
+      rgb(241 247 255 / 0.86) 55%,
+      rgb(255 255 255 / 0.88) 100%
     );
   --hero-warm-bg:
-    radial-gradient(46% 70% at 92% 14%, rgb(var(--color-yellow-400) / 0.3), transparent 72%),
-    radial-gradient(44% 66% at 8% 90%, rgb(var(--color-coral-500) / 0.18), transparent 72%),
+    radial-gradient(46% 70% at 92% 14%, rgb(var(--color-yellow-400) / 0.24), transparent 72%),
+    radial-gradient(44% 66% at 8% 90%, rgb(var(--color-coral-500) / 0.12), transparent 72%),
     linear-gradient(
       125deg,
-      rgb(255 255 255 / 0.64) 0%,
-      rgb(255 251 235 / 0.58) 54%,
-      rgb(239 246 255 / 0.56) 100%
+      rgb(255 255 255 / 0.9) 0%,
+      rgb(255 251 235 / 0.86) 54%,
+      rgb(241 247 255 / 0.86) 100%
     );
   --admin-hero-bg:
-    radial-gradient(38% 65% at 95% 15%, rgb(var(--color-yellow-400) / 0.18), transparent 72%),
-    radial-gradient(36% 60% at 8% 90%, rgb(var(--color-coral-500) / 0.1), transparent 72%),
+    radial-gradient(38% 65% at 95% 15%, rgb(var(--color-yellow-400) / 0.14), transparent 72%),
+    radial-gradient(36% 60% at 8% 90%, rgb(var(--color-coral-500) / 0.08), transparent 72%),
     linear-gradient(
       125deg,
-      rgb(255 255 255 / 0.66) 0%,
-      rgb(239 246 255 / 0.6) 62%,
-      rgb(255 255 255 / 0.64) 100%
+      rgb(255 255 255 / 0.92) 0%,
+      rgb(241 247 255 / 0.88) 62%,
+      rgb(255 255 255 / 0.9) 100%
     );
 
   /* Ordered Chart Series: 1. Blue, 2. Sun Yellow, 3. Coral Red, 4. Sky Blue, 5. Deep Navy */
@@ -191,9 +194,9 @@
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
 
-  --shadow-sm: 0 2px 8px -2px rgb(37 99 235 / 0.08), 0 1px 2px rgb(15 27 61 / 0.05);
-  --shadow-md: 0 12px 30px -8px rgb(37 99 235 / 0.12), 0 4px 12px -4px rgb(15 27 61 / 0.06);
-  --shadow-lg: 0 20px 48px -12px rgb(37 99 235 / 0.16), 0 8px 20px -6px rgb(15 27 61 / 0.08);
+  --shadow-sm: 0 2px 10px -2px rgb(11 14 20 / 0.08), 0 1px 2px rgb(11 14 20 / 0.06);
+  --shadow-md: 0 12px 32px -8px rgb(15 27 61 / 0.14), 0 4px 12px -4px rgb(11 14 20 / 0.08);
+  --shadow-lg: 0 22px 52px -12px rgb(15 27 61 / 0.18), 0 8px 22px -6px rgb(11 14 20 / 0.1);
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -214,6 +217,8 @@
   --color-surface: 15 27 61; /* #0F1B3D Navy Surface */
   --color-surface-2: 22 38 84; /* #162654 Elevated Navy */
   --color-border: 255 255 255 / 0.14;
+  --color-input-bg: 22 38 84 / 0.55;
+  --color-input-border: 255 255 255 / 0.18;
   --color-text: 255 255 255; /* #FFFFFF Crisp White */
   --color-text-muted: 203 213 225; /* #CBD5E1 Accessible soft white-slate */
   --color-placeholder: 148 163 184; /* #94A3B8 Accessible dark-mode placeholder */
@@ -278,6 +283,7 @@
   --glass-fallback-bg: 15 27 61 / 0.94;
   --backdrop-blur: 20px;
   --backdrop-saturate: 1.5;
+  --backdrop-photo-blur: 0px;
 
   /* Hero glass gradients (Dark mode) */
   --hero-glass-bg:
@@ -320,10 +326,27 @@
   --shadow-lg: 0 16px 42px rgb(0 0 0 / 0.62);
 }
 
+/* User-selectable background strength presets (light mode only; dark mode stays unchanged) */
+:root[data-backdrop-strength='low']:not(.dark) {
+  --glass-bg: 255 255 255 / 0.94;
+  --glass-bg-elevated: 255 255 255 / 0.98;
+  --glass-bg-shell: 255 255 255 / 0.95;
+  --glass-white-bg: 255 255 255 / 0.96;
+  --backdrop-photo-blur: 6px;
+}
+
+:root[data-backdrop-strength='high']:not(.dark) {
+  --glass-bg: 255 255 255 / 0.78;
+  --glass-bg-elevated: 255 255 255 / 0.92;
+  --glass-bg-shell: 255 255 255 / 0.85;
+  --glass-white-bg: 255 255 255 / 0.86;
+  --backdrop-photo-blur: 2px;
+}
+
 @media (max-width: 767px) {
   :root,
   .dark {
-    --backdrop-blur: 12px;
+    --backdrop-blur: 16px;
   }
 }
 

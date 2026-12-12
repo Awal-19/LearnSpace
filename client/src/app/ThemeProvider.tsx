@@ -3,8 +3,10 @@ import { META_THEME_COLORS } from '../design/palette';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
+export type BackdropStrength = 'low' | 'medium' | 'high';
 
 export const THEME_STORAGE_KEY = 'ls-theme';
+export const BACKDROP_STRENGTH_STORAGE_KEY = 'ls-backdrop-strength';
 export const THEME_SWITCHING_CLASS = 'theme-switching';
 
 interface ThemeSnapshot {
@@ -24,6 +26,27 @@ let switchRafB = 0;
 function getSystemMatchesDark(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+export function readBackdropStrength(): BackdropStrength {
+  if (typeof localStorage === 'undefined') return 'medium';
+  try {
+    const value = localStorage.getItem(BACKDROP_STRENGTH_STORAGE_KEY);
+    return value === 'low' || value === 'medium' || value === 'high' ? value : 'medium';
+  } catch {
+    return 'medium';
+  }
+}
+
+export function setBackdropStrength(strength: BackdropStrength): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-backdrop-strength', strength);
+  }
+  try {
+    localStorage.setItem(BACKDROP_STRENGTH_STORAGE_KEY, strength);
+  } catch {
+    /* ignore */
+  }
 }
 
 function readStored(): ThemePreference {
@@ -53,6 +76,7 @@ function applyToDocument(theme: ResolvedTheme, disableTransitions = false): void
 
   root.classList.toggle('dark', theme === 'dark');
   root.setAttribute('data-theme', theme);
+  root.setAttribute('data-backdrop-strength', readBackdropStrength());
   root.style.colorScheme = theme;
 
   const meta = document.querySelector('meta[name="theme-color"]');

@@ -45,6 +45,28 @@
     @apply font-display font-semibold tracking-tight;
   }
 
+  :root:not(.dark) body {
+    font-weight: 500;
+  }
+
+  :root:not(.dark) h1,
+  :root:not(.dark) h2,
+  :root:not(.dark) h3 {
+    font-weight: 700;
+  }
+
+  :root:not(.dark) label,
+  :root:not(.dark) nav a,
+  :root:not(.dark) th {
+    font-weight: 600;
+  }
+
+  :root:not(.dark) input,
+  :root:not(.dark) textarea,
+  :root:not(.dark) select {
+    font-weight: 500;
+  }
+
   :root:not(.dark) .app-hero-glass h1,
   :root:not(.dark) .app-hero-warm h1,
   :root:not(.dark) .admin-hero-band h1 {
@@ -139,7 +161,12 @@
     object-fit: cover;
     object-position: center center;
     display: block;
+    filter: blur(var(--backdrop-photo-blur));
+    transform: scale(1.03);
     transition: opacity var(--dur-slow) var(--ease);
+  }
+  .dark .app-backdrop-img {
+    transform: none;
   }
 
   .app-backdrop-tint {

@@ -199,7 +199,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   return (
     <div className="space-y-1.5">
       {label ? (
-        <label htmlFor={id} className="block text-sm font-medium text-fg">
+        <label htmlFor={id} className="block text-sm font-semibold text-fg">
           {label}
         </label>
       ) : null}
@@ -207,7 +207,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         ref={ref}
         id={id}
         className={cn(
-          'h-10 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:text-sm',
+          'h-11 w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] px-3 text-base font-medium text-fg transition-colors focus:border-primary-600 focus:bg-surface focus:outline-none',
           className,
         )}
         {...rest}

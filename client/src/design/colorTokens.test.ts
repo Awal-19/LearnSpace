@@ -129,6 +129,40 @@ describe('RYBW design tokens & colour guardrails', () => {
     expect(rootVars['--color-coral-500']).not.toEqual(rootVars['--color-danger-700']);
   });
 
+  it('enforces high-legibility light-mode panel opacities and worst-case contrast', () => {
+    const parseAlpha = (name: string, css: string) => {
+      const m = css.match(new RegExp(`${name}:\\s*\\d+\\s+\\d+\\s+\\d+\\s*\\/\\s*([0-9.]+)`));
+      expect(m, `missing alpha token ${name}`).not.toBeNull();
+      return Number(m![1]);
+    };
+
+    const rootEnd = tokensCss.indexOf('.dark {');
+    const lightCss = tokensCss.slice(0, rootEnd);
+    const highCss = tokensCss.slice(tokensCss.indexOf("data-backdrop-strength='high'"));
+
+    const glassAlpha = parseAlpha('--glass-bg', lightCss);
+    const shellAlpha = parseAlpha('--glass-bg-shell', lightCss);
+    const inputAlpha = parseAlpha('--color-input-bg', lightCss);
+    const highGlassAlpha = parseAlpha('--glass-bg', highCss);
+
+    expect(glassAlpha).toBeGreaterThanOrEqual(0.82);
+    expect(shellAlpha).toBeGreaterThanOrEqual(0.85);
+    expect(inputAlpha).toBeGreaterThanOrEqual(0.95);
+    expect(highGlassAlpha).toBeGreaterThanOrEqual(0.75);
+
+    // Worst-case composite over pure black pixel (#000000)
+    const compositeOverBlack = (alpha: number): Rgb => {
+      const c = Math.round(255 * alpha);
+      return [c, c, c];
+    };
+    const cardWorst = compositeOverBlack(glassAlpha);
+    const inputWorst = compositeOverBlack(inputAlpha);
+
+    expect(contrastRatio(rootVars['--color-text']!, cardWorst)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(rootVars['--color-text-muted']!, cardWorst)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(rootVars['--color-placeholder']!, inputWorst)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('defines all required RYWB semantic & gradient tokens', () => {
     for (const token of [
       '--accent-blue',

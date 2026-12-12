@@ -16,13 +16,13 @@ interface FieldChromeProps {
 
 const controlClasses = (error?: string) =>
   cn(
-    'w-full rounded-xl border bg-surface/85 px-3.5 text-sm text-fg shadow-sm placeholder:text-[rgb(var(--color-placeholder))]',
-    'transition duration-fast ease-soft focus:bg-surface dark:bg-surface2/40 dark:shadow-none',
+    'w-full rounded-xl border bg-[rgb(var(--color-input-bg))] px-3.5 text-base font-medium text-fg shadow-sm placeholder:text-[rgb(var(--color-placeholder))]',
+    'transition duration-fast ease-soft focus:bg-surface dark:shadow-none',
     'focus-visible:ring-offset-0',
     error
       ? 'border-danger focus:border-danger'
-      : 'border-line hover:border-primary-400 focus:border-primary-600 focus:ring-2 focus:ring-primary-600/15',
-    'disabled:cursor-not-allowed disabled:opacity-60',
+      : 'border-[rgb(var(--color-input-border))] hover:border-primary-600 focus:border-primary-600 focus:ring-2 focus:ring-primary-600/15',
+    'disabled:cursor-not-allowed disabled:opacity-75',
   );
 
 function Chrome({
@@ -34,7 +34,7 @@ function Chrome({
 }: FieldChromeProps & { id: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-[13px] font-medium text-fg">
+      <label htmlFor={id} className="block text-sm font-semibold text-fg">
         {label}
       </label>
       {children}
