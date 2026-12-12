@@ -312,17 +312,47 @@ export function VideosPage() {
                 onRetry={() => void searchQuery.refetch()}
               />
             ) : !searchQuery.data?.items.length ? (
-              <GlassCard className="p-8">
+              <GlassCard className="space-y-4 p-8">
                 <EmptyState
                   icon={Search}
-                  title="No matching videos found"
-                  description="Try a different educational keyword or suggest a trusted YouTube channel for this subject."
+                  title="No educational videos found. Try searching for a school subject or learning topic."
+                  description="LearnSpace strictly shows educational tutorials, explanations, experiments, and exam preparation — never movies, music videos, or entertainment."
                   action={
-                    <Button variant="yellow" onClick={() => setSuggestOpen(true)}>
+                    <Button
+                      variant="secondary"
+                      pill
+                      onClick={() => {
+                        setSuggestCourseId(selectedCourseId || '');
+                        setSuggestError(null);
+                        setSuggestOpen(true);
+                      }}
+                    >
                       Suggest a channel
                     </Button>
                   }
                 />
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
+                  {[
+                    'Mathematics',
+                    'Photosynthesis',
+                    'Computer Networking',
+                    'Human Anatomy',
+                    'Chemistry experiments',
+                    'English Grammar',
+                  ].map((topic) => (
+                    <button
+                      key={topic}
+                      type="button"
+                      onClick={() => {
+                        setSearchInput(topic);
+                        setActiveSearch(topic);
+                      }}
+                      className="rounded-full border border-[rgb(var(--color-input-border))] bg-surface px-3.5 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-primary-600 hover:bg-surface2"
+                    >
+                      {topic}
+                    </button>
+                  ))}
+                </div>
               </GlassCard>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

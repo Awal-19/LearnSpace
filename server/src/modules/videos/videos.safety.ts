@@ -86,12 +86,34 @@ const UNSAFE_VIDEO_PATTERNS: RegExp[] = [
   /\b(sportybet|1xbet|betway|betting\s+odds|aviator\s+hack|casino\s+hack|gambling\s+trick)\b/i,
 ];
 
-const NON_EDUCATIONAL_SHS_CATEGORIES = new Set([
+const NON_EDUCATIONAL_CATEGORIES = new Set([
+  '1', // Film & Animation
+  '2', // Autos & Vehicles
   '10', // Music
+  '15', // Pets & Animals
   '17', // Sports
+  '18', // Short Movies
+  '19', // Travel & Events
   '20', // Gaming
+  '21', // Videoblogging
+  '22', // People & Blogs
   '23', // Comedy
   '24', // Entertainment
+  '25', // News & Politics
+  '30', // Movies
+  '31', // Anime/Animation
+  '32', // Action/Adventure
+  '33', // Classics
+  '34', // Comedy
+  '36', // Drama
+  '37', // Family
+  '38', // Foreign
+  '39', // Horror
+  '40', // Sci-Fi/Fantasy
+  '41', // Thriller
+  '42', // Shorts
+  '43', // Shows
+  '44', // Trailers
 ]);
 
 const EDUCATIONAL_CATEGORY_IDS = new Set([
@@ -99,8 +121,24 @@ const EDUCATIONAL_CATEGORY_IDS = new Set([
   '28', // Science & Technology
 ]);
 
+const ENTERTAINMENT_PATTERNS: RegExp[] = [
+  /\b(full\s+movie|official\s+trailer|teaser\s+trailer|movie\s+clip|movie\s+trailer|film\s+trailer|official\s+movie|nollywood|bollywood|kumawood|hollywood\s+movie|box\s+office|behind\s+the\s+scenes\s+movie)\b/i,
+  /\b(tv\s+series|web\s+series|full\s+episode|season\s+\d+\s+episode\s+\d+|s\d+\s*e\d+|episode\s+\d+\s+full|soap\s+opera|netflix\s+series|netflix\s+trailer)\b/i,
+  /\b(official\s+music\s+video|music\s+video|official\s+video|official\s+audio|lyric\s+video|lyrics\s+video|\(lyrics\)|\[lyrics\]|official\s+visualizer|acoustic\s+cover|karaoke\s+version|afrobeats\s+mix|amapiano\s+mix|hip\s+hop\s+mix|live\s+concert|vevo|ft\.|feat\.)\b/i,
+  /\b(comedy\s+skit|funny\s+skit|funny\s+moments|try\s+not\s+to\s+laugh|prank\s+video|social\s+experiment\s+prank|reaction\s+video|celebrity\s+gossip|celebrity\s+news|red\s+carpet|daily\s+vlog|day\s+in\s+my\s+life|get\s+ready\s+with\s+me|grwm|mukbang|unboxing\s+haul|gameplay\s+walkthrough|let'?s\s+play|twitch\s+highlights|fortnite|gta\s*5|gta\s*v|call\s+of\s+duty|minecraft\s+survival|fifa\s+2\d)\b/i,
+];
+
+const ENTERTAINMENT_QUERY_PATTERNS: RegExp[] = [
+  /\b(movie|movies|film|films|full\s+movie|trailer|movie\s+clip|tv\s+series|tv\s+show|netflix|sitcom|season\s+\d+|episode\s+\d+|s\d+e\d+|nollywood|bollywood|kumawood)\b/i,
+  /\b(music\s+video|lyric\s+video|lyrics|official\s+video|official\s+audio|song|songs|album|mixtape|afrobeats|amapiano|hip\s+hop|rap\s+music|concert|karaoke|vevo|remix)\b/i,
+  /\b(comedy|skit|stand[- ]?up|prank|funny\s+video|meme|celebrity|gossip|vlog|mukbang|gameplay|fortnite|gta|call\s+of\s+duty|avengers|spider[- ]?man|black\s+panther|batman|superman|game\s+of\s+thrones|stranger\s+things|breaking\s+bad|drake|taylor\s+swift|beyonce|burna\s+boy|wizkid|davido|sarkodie|stonebwoy|shatta\s+wale|black\s+sherif)\b/i,
+];
+
 const EDUCATIONAL_SIGNAL_RE =
-  /\b(shs|wassce|lesson|tutorial|explained|lecture|revision|syllabus|course|learn|study|class|teacher|academy|khan|gcse|igcse|high\s+school|past\s+question|physics|chemistry|biology|math|mathematics|algebra|calculus|geometry|english|grammar|essay|computing|ict|programming|algorithm|database|economics|accounting|geography|history|government)\b/i;
+  /\b(shs|jhs|wassce|bece|lesson|tutorial|explained|explanation|lecture|revision|syllabus|curriculum|course|learn|study|class|teacher|academy|khan|gcse|igcse|high\s+school|past\s+question|exam\s+prep|worked\s+example|experiment|demonstration|practical|lab\s+demo|derivation|math|mathematics|algebra|calculus|geometry|trigonometry|statistics|probability|english|grammar|essay|literature|comprehension|integrated\s+science|science|biology|photosynthesis|anatomy|cell|genetics|chemistry|periodic\s+table|reaction|titration|physics|mechanics|electricity|optics|waves|computer|computing|ict|networking|tcp\/ip|osi\s+model|programming|coding|algorithm|database|sql|social\s+studies|geography|history|government|economics|business|accounting|bookkeeping|financial|technical|vocational|tvet|engineering)\b/i;
+
+export const NO_EDUCATIONAL_VIDEOS_MESSAGE =
+  'No educational videos found. Try searching for a school subject or learning topic.';
 
 /**
  * Checks if a student search query contains explicitly inappropriate or harmful terms.
@@ -109,6 +147,26 @@ export function isUnsafeVideoQuery(query: string): boolean {
   const cleaned = query.trim();
   if (!cleaned) return false;
   return UNSAFE_VIDEO_PATTERNS.some((rx) => rx.test(cleaned));
+}
+
+/**
+ * Checks if a student search query is clearly targeting entertainment (movies, music, TV series, comedy, gaming).
+ */
+export function isEntertainmentQuery(query: string): boolean {
+  const cleaned = query.trim();
+  if (!cleaned) return false;
+  // Allow legitimate academic queries that happen to mention words like "history of cinema" or "music theory"
+  const hasStrongAcademicContext =
+    /\b(theory|lesson|tutorial|history\s+of|science\s+of|physics\s+of|math\s+of|analysis|literature|curriculum|wassce|bece|shs|jhs|exam|explained|study)\b/i.test(
+      cleaned,
+    );
+  if (
+    hasStrongAcademicContext &&
+    !/\b(full\s+movie|official\s+video|music\s+video|lyrics|trailer)\b/i.test(cleaned)
+  ) {
+    return false;
+  }
+  return ENTERTAINMENT_QUERY_PATTERNS.some((rx) => rx.test(cleaned));
 }
 
 /**
@@ -121,6 +179,39 @@ export function isInappropriateVideoContent(
 ): boolean {
   const combined = `${title}\n${channelTitle}\n${description.slice(0, 1000)}`;
   return UNSAFE_VIDEO_PATTERNS.some((rx) => rx.test(combined));
+}
+
+/**
+ * Strictly classifies whether a video is educational (rejecting movies, music, comedy,
+ * trailers, TV series, vlogs, and unrelated gaming — even if from an approved channel).
+ */
+export function isStrictEducationalVideo(metadata: {
+  title: string;
+  description: string;
+  channelTitle: string;
+  categoryId?: string | null;
+}): boolean {
+  if (isInappropriateVideoContent(metadata.title, metadata.description, metadata.channelTitle)) {
+    return false;
+  }
+
+  const combined = `${metadata.title}\n${metadata.channelTitle}\n${metadata.description.slice(0, 800)}`;
+  if (ENTERTAINMENT_PATTERNS.some((rx) => rx.test(combined))) {
+    return false;
+  }
+
+  if (metadata.categoryId && NON_EDUCATIONAL_CATEGORIES.has(metadata.categoryId)) {
+    return false;
+  }
+
+  // Never rely on channel name alone — require educational metadata signal in title or description.
+  const hasEduSignal = EDUCATIONAL_SIGNAL_RE.test(
+    `${metadata.title} ${metadata.description.slice(0, 600)}`,
+  );
+  if (metadata.categoryId && EDUCATIONAL_CATEGORY_IDS.has(metadata.categoryId)) {
+    return true;
+  }
+  return hasEduSignal;
 }
 
 /**
@@ -191,15 +282,13 @@ export function isEligibleVideo(video: YoutubeVideoMetadata, config: VideoFilter
     return false;
   }
 
-  if (isInappropriateVideoContent(video.title, video.description, video.channelTitle)) {
-    return false;
-  }
-
   if (
-    config.learnerScope === 'shs' &&
-    config.isSearchResult &&
-    video.categoryId &&
-    NON_EDUCATIONAL_SHS_CATEGORIES.has(video.categoryId)
+    !isStrictEducationalVideo({
+      title: video.title,
+      description: video.description,
+      channelTitle: video.channelTitle,
+      categoryId: video.categoryId,
+    })
   ) {
     return false;
   }

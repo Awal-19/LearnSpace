@@ -16,8 +16,10 @@ import {
   isBlockedByList,
   isEducationalPriorityVideo,
   isEligibleVideo,
-  isInappropriateVideoContent,
+  isEntertainmentQuery,
+  isStrictEducationalVideo,
   isUnsafeVideoQuery,
+  NO_EDUCATIONAL_VIDEOS_MESSAGE,
   normalizeCourseKey,
   sanitizeShsDescription,
   sanitizeVideoText,
@@ -387,8 +389,11 @@ export function createVideosService(deps: VideosServiceDeps) {
       if (!v) continue;
       if (isBlockedByList(v.channelId, v.description, blocklist)) continue;
       if (
-        input.learnerScope === 'shs' &&
-        isInappropriateVideoContent(v.title, v.description, v.channelTitle)
+        !isStrictEducationalVideo({
+          title: v.title,
+          description: v.description,
+          channelTitle: v.channelTitle,
+        })
       ) {
         continue;
       }
@@ -820,11 +825,11 @@ export function createVideosService(deps: VideosServiceDeps) {
         return { items: [] as VideoCardDto[], source: 'curated' as const, notice: null };
       }
 
-      if (learnerScope === 'shs' && isUnsafeVideoQuery(query)) {
+      if (isUnsafeVideoQuery(query) || isEntertainmentQuery(query)) {
         return {
           items: [] as VideoCardDto[],
           source: 'curated' as const,
-          notice: 'Please search for educational SHS subjects and topics.',
+          notice: NO_EDUCATIONAL_VIDEOS_MESSAGE,
         };
       }
 
@@ -1064,8 +1069,11 @@ export function createVideosService(deps: VideosServiceDeps) {
 
       // SHS content safety: block inappropriate videos while allowing open educational YouTube search results
       if (
-        user.learnerType === 'shs' &&
-        isInappropriateVideoContent(video.title, video.description, video.channelTitle)
+        !isStrictEducationalVideo({
+          title: video.title,
+          description: video.description,
+          channelTitle: video.channelTitle,
+        })
       ) {
         throw new AppError('NOT_FOUND', 'Video unavailable');
       }
