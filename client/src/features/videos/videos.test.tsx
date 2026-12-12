@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { VideoCard } from './VideoCard';
 import { VideoNotesPanel } from './VideoNotesPanel';
+import { validateYoutubeSuggestionUrl } from './VideosPage';
 import { getYoutubeErrorMessage, YoutubePlayer } from './YoutubePlayer';
 
 describe('YoutubePlayer', () => {
@@ -173,5 +174,20 @@ describe('VideoCard', () => {
       screen.getByText(/Clear SHS Biology walkthrough covering chlorophyll/i),
     ).toBeInTheDocument();
     expect(screen.getByRole('link')).toHaveAttribute('href', '/community/videos/vidShsBio1');
+  });
+});
+
+describe('validateYoutubeSuggestionUrl', () => {
+  it('accepts https youtube.com, m.youtube.com, youtu.be URLs and handles', () => {
+    expect(validateYoutubeSuggestionUrl('https://www.youtube.com/@khanacademy')).toBeNull();
+    expect(validateYoutubeSuggestionUrl('https://m.youtube.com/playlist?list=PL123')).toBeNull();
+    expect(validateYoutubeSuggestionUrl('https://youtu.be/abc123def45')).toBeNull();
+    expect(validateYoutubeSuggestionUrl('@mitocw')).toBeNull();
+  });
+
+  it('rejects empty, http://, and non-YouTube URLs', () => {
+    expect(validateYoutubeSuggestionUrl('   ')).not.toBeNull();
+    expect(validateYoutubeSuggestionUrl('http://www.youtube.com/@khanacademy')).toContain('https');
+    expect(validateYoutubeSuggestionUrl('https://vimeo.com/123456')).toContain('youtube.com');
   });
 });

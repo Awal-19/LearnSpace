@@ -227,7 +227,7 @@ export function CommunityLayout({
 
         {/* Right Sidebar: hidden in focusMode so Watch Page gets full width */}
         {!focusMode ? (
-          <aside className="min-w-0 space-y-4 lg:col-span-2 xl:col-span-1">
+          <aside className="min-w-0 space-y-4 pb-16 lg:col-span-2 lg:pb-8 xl:col-span-1">
             {!dashboard ? (
               <div className="space-y-4">
                 <Skeleton className="h-48 rounded-2xl" />
@@ -237,16 +237,19 @@ export function CommunityLayout({
               <>
                 {/* Trending Discussions */}
                 <GlassCard className="space-y-3 p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Flame className="h-4 w-4 text-highlightYellowHover" aria-hidden="true" />
-                      <h2 className="font-display text-sm font-semibold text-fg">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <Flame
+                        className="mt-0.5 h-4 w-4 shrink-0 text-highlightYellowHover"
+                        aria-hidden="true"
+                      />
+                      <h2 className="line-clamp-2 font-display text-sm font-bold leading-snug text-fg">
                         Trending Discussions
                       </h2>
                     </div>
                     <Link
                       to={path('/community/discussions')}
-                      className="text-xs font-medium text-primary-600 hover:underline"
+                      className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-600 hover:underline dark:text-primary-400"
                     >
                       See all
                     </Link>
@@ -276,16 +279,19 @@ export function CommunityLayout({
 
                 {/* Recommended Study Groups */}
                 <GlassCard className="space-y-3 p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Users className="h-4 w-4 text-primary-500" aria-hidden="true" />
-                      <h2 className="font-display text-sm font-semibold text-fg">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <Users
+                        className="mt-0.5 h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
+                        aria-hidden="true"
+                      />
+                      <h2 className="line-clamp-2 font-display text-sm font-bold leading-snug text-fg">
                         Recommended Study Groups
                       </h2>
                     </div>
                     <Link
                       to={path('/community/groups')}
-                      className="text-xs font-medium text-primary-600 hover:underline"
+                      className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-600 hover:underline dark:text-primary-400"
                     >
                       Browse
                     </Link>
@@ -324,16 +330,19 @@ export function CommunityLayout({
 
                 {/* Popular Subjects / Courses */}
                 <GlassCard className="space-y-3 p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <BookOpen className="h-4 w-4 text-successScale-500" aria-hidden="true" />
-                      <h2 className="font-display text-sm font-semibold text-fg">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <BookOpen
+                        className="mt-0.5 h-4 w-4 shrink-0 text-success"
+                        aria-hidden="true"
+                      />
+                      <h2 className="line-clamp-2 font-display text-sm font-bold leading-snug text-fg">
                         Popular {exp.labels.coursePlural}
                       </h2>
                     </div>
                     <Link
                       to={path('/community/discover')}
-                      className="text-xs font-medium text-primary-600 hover:underline"
+                      className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-600 hover:underline dark:text-primary-400"
                     >
                       Discover
                     </Link>
@@ -347,30 +356,38 @@ export function CommunityLayout({
                       {dashboard.popularSubjects.slice(0, 5).map((subj) => (
                         <div
                           key={subj.id}
-                          className="flex items-center justify-between gap-2 text-xs"
+                          className="flex min-h-10 items-center justify-between gap-3 text-xs"
                         >
                           <Link
                             to={path(`/community/courses/${subj.id}`)}
-                            className="min-w-0 flex-1 truncate font-medium text-fg hover:text-primary-600"
+                            className="min-w-0 flex-1 truncate font-semibold text-fg hover:text-primary-600 dark:hover:text-primary-400"
                           >
                             {subj.displayName}
-                            <span className="ml-1.5 text-[11px] font-normal text-muted">
+                            <span className="ml-1.5 text-[11px] font-medium text-muted">
                               ({subj.memberCount})
                             </span>
                           </Link>
-                          {subj.isJoined ? (
-                            <Badge tone="success">Joined</Badge>
-                          ) : (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              loading={busyId === subj.id}
-                              onClick={() => void handleJoinSubject(subj.id, subj.displayName)}
-                            >
-                              Join
-                            </Button>
-                          )}
+                          <div className="flex shrink-0 justify-end">
+                            {subj.isJoined ? (
+                              <Badge
+                                tone="success"
+                                className="inline-flex h-8 min-w-[68px] items-center justify-center px-2.5 text-xs font-semibold"
+                              >
+                                Joined
+                              </Badge>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                className="h-8 min-w-[68px] px-2.5 text-xs"
+                                loading={busyId === subj.id}
+                                onClick={() => void handleJoinSubject(subj.id, subj.displayName)}
+                              >
+                                Join
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -380,16 +397,19 @@ export function CommunityLayout({
                 {/* Suggested Students (University opt-in only, never shown to SHS) */}
                 {!exp.isShs ? (
                   <GlassCard className="space-y-3 p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-primary-500" aria-hidden="true" />
-                        <h2 className="font-display text-sm font-semibold text-fg">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 items-start gap-2">
+                        <Users
+                          className="mt-0.5 h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
+                          aria-hidden="true"
+                        />
+                        <h2 className="line-clamp-2 font-display text-sm font-bold leading-snug text-fg">
                           Suggested Students
                         </h2>
                       </div>
                       <Link
                         to={path('/community/discover')}
-                        className="text-xs font-medium text-primary-600 hover:underline"
+                        className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-600 hover:underline dark:text-primary-400"
                       >
                         Find peers
                       </Link>

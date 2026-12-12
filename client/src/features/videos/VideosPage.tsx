@@ -13,6 +13,7 @@ import {
   Input,
   Modal,
   Skeleton,
+  Textarea,
   useToast,
 } from '../../design';
 import { ApiError } from '../../lib/apiClient';
@@ -37,6 +38,28 @@ function VideoGridSection({ title, videos }: { title: string; videos: VideoCardI
   );
 }
 
+/** Validates that a URL suggestion uses HTTPS and points to youtube.com or youtu.be. */
+export function validateYoutubeSuggestionUrl(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return 'Please enter a YouTube channel or playlist link.';
+  if (/^[a-z]+:\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      const isYoutube = host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be';
+      if (parsed.protocol !== 'https:') {
+        return 'Only https:// YouTube links are allowed.';
+      }
+      if (!isYoutube) {
+        return 'Please enter a link from youtube.com or youtu.be.';
+      }
+    } catch {
+      return 'Please enter a valid YouTube link.';
+    }
+  }
+  return null;
+}
+
 export function VideosPage() {
   const exp = useExperience();
   const path = useAppPath();
@@ -47,6 +70,9 @@ export function VideosPage() {
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestKind, setSuggestKind] = useState<'channel' | 'playlist'>('channel');
   const [suggestUrl, setSuggestUrl] = useState('');
+  const [suggestCourseId, setSuggestCourseId] = useState('');
+  const [suggestNote, setSuggestNote] = useState('');
+  const [suggestError, setSuggestError] = useState<string | null>(null);
   const [suggestTitle, setSuggestTitle] = useState('');
 
   const feedQuery = useQuery({
@@ -66,7 +92,10 @@ export function VideosPage() {
         kind: suggestKind,
         youtubeInput: suggestUrl.trim(),
         ...(suggestTitle.trim() ? { title: suggestTitle.trim() } : {}),
-        ...(selectedCourseId ? { courseId: selectedCourseId } : {}),
+        ...(suggestCourseId || selectedCourseId
+          ? { courseId: suggestCourseId || selectedCourseId }
+          : {}),
+        ...(suggestNote.trim() ? { note: suggestNote.trim() } : {}),
       }),
     onSuccess: () => {
       toast.show({
@@ -77,12 +106,16 @@ export function VideosPage() {
       setSuggestOpen(false);
       setSuggestUrl('');
       setSuggestTitle('');
+      setSuggestNote('');
+      setSuggestError(null);
     },
     onError: (err) => {
+      const msg = err instanceof ApiError ? err.message : 'Check the YouTube URL.';
+      setSuggestError(msg);
       toast.show({
         kind: 'error',
         title: 'Could not submit suggestion',
-        description: err instanceof ApiError ? err.message : 'Check the YouTube URL.',
+        description: msg,
       });
     },
   });
@@ -103,16 +136,16 @@ export function VideosPage() {
       <div className="space-y-6">
         {/* Header & Search */}
         <GlassCard bright className="p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div className="flex min-w-0 items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
                 <Film className="h-5 w-5" aria-hidden="true" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="font-display text-xl font-bold tracking-tight text-fg sm:text-2xl">
                   {heading}
                 </h1>
-                <p className="mt-0.5 text-xs text-muted sm:text-sm">
+                <p className="mt-0.5 text-sm text-muted">
                   {exp.isShs
                     ? 'Safe educational YouTube videos for your SHS subjects, topics, and WASSCE revision.'
                     : 'Curated and cached educational videos matched to your current and planned courses.'}
@@ -122,19 +155,27 @@ export function VideosPage() {
 
             <Button
               type="button"
-              size="sm"
-              variant="whiteOutline"
-              onClick={() => setSuggestOpen(true)}
+              size="md"
+              variant="secondary"
+              className="min-h-11 w-full shrink-0 whitespace-nowrap rounded-full md:w-auto"
+              onClick={() => {
+                setSuggestCourseId(selectedCourseId || '');
+                setSuggestError(null);
+                setSuggestOpen(true);
+              }}
             >
-              <PlusCircle className="h-4 w-4" aria-hidden="true" />
-              Suggest a channel
+              <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Suggest a channel</span>
             </Button>
           </div>
 
-          <form onSubmit={handleSearchSubmit} className="mt-4 flex flex-wrap gap-2">
-            <div className="relative flex-1">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center"
+          >
+            <div className="relative min-w-0 flex-1">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
                 aria-hidden="true"
               />
               <input
@@ -145,30 +186,34 @@ export function VideosPage() {
                   if (!e.target.value.trim()) setActiveSearch('');
                 }}
                 placeholder={
-                  exp.isShs
-                    ? 'Search educational videos for any SHS subject or topic...'
-                    : 'Search educational videos for the selected course...'
+                  exp.isShs ? 'Search videos for your subjects' : 'Search videos for your courses'
                 }
-                className="w-full rounded-xl border border-line bg-surface/90 py-2 pl-9 pr-3 text-sm text-fg placeholder:text-muted focus:border-primary-500 focus:outline-none"
+                aria-label={
+                  exp.isShs ? 'Search videos for your subjects' : 'Search videos for your courses'
+                }
+                className="h-11 w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] pl-10 pr-3.5 text-base font-medium text-fg placeholder:text-[rgb(var(--color-placeholder))] focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/15"
               />
             </div>
-            <Button type="submit" variant="yellow" size="sm">
-              Search
-            </Button>
-            {activeSearch ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSearchInput('');
-                  setActiveSearch('');
-                }}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-                Clear
+            <div className="flex shrink-0 items-center gap-2">
+              <Button type="submit" variant="yellow" size="md" className="h-11 w-full sm:w-auto">
+                Search
               </Button>
-            ) : null}
+              {activeSearch ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="h-11 shrink-0"
+                  onClick={() => {
+                    setSearchInput('');
+                    setActiveSearch('');
+                  }}
+                >
+                  <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Clear
+                </Button>
+              ) : null}
+            </div>
           </form>
 
           {/* Course / Subject Filter Chips */}
@@ -298,7 +343,7 @@ export function VideosPage() {
               }
               action={
                 <Link to={path('/courses')}>
-                  <Button variant="yellow">
+                  <Button variant="primary">
                     {exp.isShs ? 'Choose Subjects' : 'Go to Courses'}
                   </Button>
                 </Link>
@@ -332,25 +377,35 @@ export function VideosPage() {
 
       <Modal
         open={suggestOpen}
-        onClose={() => setSuggestOpen(false)}
+        onClose={() => {
+          setSuggestOpen(false);
+          setSuggestError(null);
+        }}
         title="Suggest a YouTube Channel or Playlist"
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            const validationError = validateYoutubeSuggestionUrl(suggestUrl);
+            if (validationError) {
+              setSuggestError(validationError);
+              return;
+            }
+            setSuggestError(null);
             suggestMutation.mutate();
           }}
           className="space-y-4"
         >
-          <p className="text-xs text-muted">
-            Suggestions go to the admin review queue before appearing in the library.
+          <p className="text-sm text-muted">
+            Suggestions go to the admin review queue before appearing in the library (up to 5 per
+            day).
           </p>
-          <label className="block space-y-1 text-xs font-medium text-fg">
+          <label className="block space-y-1.5 text-sm font-semibold text-fg">
             <span>Type</span>
             <select
               value={suggestKind}
               onChange={(e) => setSuggestKind(e.target.value as 'channel' | 'playlist')}
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg"
+              className="h-11 w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] px-3 text-base font-medium text-fg focus:border-primary-600 focus:outline-none"
             >
               <option value="channel">YouTube Channel</option>
               <option value="playlist">YouTube Playlist</option>
@@ -359,25 +414,54 @@ export function VideosPage() {
           <Input
             label="YouTube URL or ID"
             value={suggestUrl}
-            onChange={(e) => setSuggestUrl(e.target.value)}
+            onChange={(e) => {
+              setSuggestUrl(e.target.value);
+              if (suggestError) setSuggestError(null);
+            }}
             placeholder={
               suggestKind === 'channel'
                 ? 'https://www.youtube.com/@khanacademy'
                 : 'https://www.youtube.com/playlist?list=...'
             }
+            error={suggestError ?? undefined}
             required
           />
+          {feed && feed.courses.length > 0 ? (
+            <label className="block space-y-1.5 text-sm font-semibold text-fg">
+              <span>{exp.isShs ? 'Subject (optional)' : 'Course (optional)'}</span>
+              <select
+                value={suggestCourseId}
+                onChange={(e) => setSuggestCourseId(e.target.value)}
+                className="h-11 w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] px-3 text-base font-medium text-fg focus:border-primary-600 focus:outline-none"
+              >
+                <option value="">Any / general</option>
+                {feed.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code ? `${c.code} · ${c.name}` : c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <Input
             label="Channel or Playlist Name (optional)"
             value={suggestTitle}
             onChange={(e) => setSuggestTitle(e.target.value)}
             placeholder="e.g. MIT OpenCourseWare"
           />
+          <Textarea
+            label="Why is this helpful? (optional)"
+            value={suggestNote}
+            onChange={(e) => setSuggestNote(e.target.value)}
+            placeholder="Briefly share which topics this explains well."
+            rows={2}
+            maxLength={500}
+          />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setSuggestOpen(false)}>
+            <Button type="button" variant="secondary" onClick={() => setSuggestOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="yellow" loading={suggestMutation.isPending}>
+            <Button type="submit" variant="primary" loading={suggestMutation.isPending}>
               Submit Suggestion
             </Button>
           </div>

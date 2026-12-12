@@ -80,6 +80,7 @@ export const suggestSourceSchema = z
     youtubeInput: z.string().trim().min(2).max(300),
     title: z.string().trim().min(2).max(240).optional(),
     courseId: z.string().uuid().optional(),
+    note: z.string().trim().max(500).optional(),
   })
   .strict();
 

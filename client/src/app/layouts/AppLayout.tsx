@@ -229,7 +229,7 @@ function FeedbackWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
-        className={`glass-white fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-30 inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full text-xs font-semibold text-fg shadow-md transition-all hover:border-highlightYellow lg:bottom-5 lg:right-6 lg:h-auto lg:w-auto lg:px-3.5 lg:py-2 ${
+        className={`glass-white fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-30 inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-fg shadow-md transition-opacity hover:border-highlightYellow lg:bottom-4 lg:right-5 lg:h-9 lg:w-auto lg:px-3 ${
           hiddenMobile
             ? 'pointer-events-none translate-y-4 opacity-0 lg:pointer-events-auto lg:translate-y-0 lg:opacity-100'
             : 'opacity-100'
@@ -343,7 +343,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
           className={
             isChatRoute
               ? 'flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0'
-              : 'mx-auto w-full max-w-content flex-1 animate-fade-up px-4 py-6 pb-28 outline-none sm:px-6 lg:pb-10'
+              : 'mx-auto w-full max-w-content flex-1 animate-fade-up px-4 py-6 pb-28 outline-none sm:px-6 lg:pb-24'
           }
         >
           {isChatRoute ? (

@@ -1521,6 +1521,7 @@ export function createVideosService(deps: VideosServiceDeps) {
         youtubeInput: string;
         title?: string;
         courseId?: string;
+        note?: string;
       },
     ) {
       const user = await prisma.user.findUnique({
@@ -1529,14 +1530,65 @@ export function createVideosService(deps: VideosServiceDeps) {
       });
       if (!user) throw new AppError('UNAUTHENTICATED');
 
-      const parsed = parseYoutubeSourceInput(input.youtubeInput, input.kind);
+      const rawInput = input.youtubeInput.trim();
+      if (/^[a-z]+:\/\//i.test(rawInput)) {
+        try {
+          const parsedUrl = new URL(rawInput);
+          const host = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
+          const isYoutubeHost =
+            host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be';
+          if (parsedUrl.protocol !== 'https:' || !isYoutubeHost) {
+            throw new AppError(
+              'VALIDATION_ERROR',
+              'Only https://youtube.com or https://youtu.be links are allowed.',
+            );
+          }
+        } catch (err) {
+          if (err instanceof AppError) throw err;
+          throw new AppError(
+            'VALIDATION_ERROR',
+            `Please enter a valid YouTube ${input.kind} link or ID.`,
+          );
+        }
+      }
+
+      const parsed = parseYoutubeSourceInput(rawInput, input.kind);
       if (!parsed) {
         throw new AppError(
           'VALIDATION_ERROR',
           `Please enter a valid YouTube ${input.kind} link or ID.`,
         );
       }
-      const youtubeId = parsed.id ?? parsed.handle ?? input.youtubeInput.trim();
+      const youtubeId = (parsed.id ?? parsed.handle ?? rawInput).slice(0, 80);
+
+      // Rate limit: max 5 channel/playlist suggestions per student per 24 hours.
+      const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const recentCount = await prisma.videoSource.count({
+        where: {
+          addedById: userId,
+          suggestedByStudent: true,
+          createdAt: { gte: dayAgo },
+        },
+      });
+      if (recentCount >= 5) {
+        throw new AppError(
+          'RATE_LIMITED',
+          'You have reached the daily limit of 5 video suggestions. Please try again tomorrow.',
+        );
+      }
+
+      // Duplicate check: one suggestion per link per student.
+      const duplicate = await prisma.videoSource.findFirst({
+        where: {
+          addedById: userId,
+          suggestedByStudent: true,
+          youtubeId,
+        },
+        select: { id: true },
+      });
+      if (duplicate) {
+        throw new AppError('CONFLICT', 'You have already suggested this channel or playlist.');
+      }
 
       let courseKey: string | null = null;
       let courseCode: string | null = null;
@@ -1561,11 +1613,15 @@ export function createVideosService(deps: VideosServiceDeps) {
         }
       }
 
+      const titleBase = sanitizeVideoText(input.title || youtubeId, 200);
+      const noteText = input.note ? sanitizeVideoText(input.note, 200) : '';
+      const finalTitle = noteText ? `${titleBase} — ${noteText}`.slice(0, 240) : titleBase;
+
       return prisma.videoSource.create({
         data: {
           kind: input.kind,
-          youtubeId: youtubeId.slice(0, 80),
-          title: sanitizeVideoText(input.title || youtubeId, 240),
+          youtubeId,
+          title: finalTitle,
           learnerScope: user.learnerType,
           targetType,
           courseKey,

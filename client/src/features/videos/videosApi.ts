@@ -305,6 +305,7 @@ export function suggestVideoSource(body: {
   youtubeInput: string;
   title?: string;
   courseId?: string;
+  note?: string;
 }) {
   return request(`/videos/suggest-source`, {
     method: 'POST',
