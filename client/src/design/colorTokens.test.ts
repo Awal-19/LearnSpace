@@ -163,6 +163,42 @@ describe('RYBW design tokens & colour guardrails', () => {
     expect(contrastRatio(rootVars['--color-placeholder']!, inputWorst)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('enforces high-legibility dark-mode panel opacities and worst-case contrast', () => {
+    const parseAlpha = (name: string, css: string) => {
+      const m = css.match(new RegExp(`${name}:\\s*\\d+\\s+\\d+\\s+\\d+\\s*\\/\\s*([0-9.]+)`));
+      expect(m, `missing dark alpha token ${name}`).not.toBeNull();
+      return Number(m![1]);
+    };
+
+    const darkStart = tokensCss.indexOf('.dark {');
+    const darkEnd = tokensCss.indexOf("data-backdrop-strength='low'");
+    const darkCss = tokensCss.slice(darkStart, darkEnd);
+    const darkHighCss = tokensCss.slice(tokensCss.indexOf(".dark[data-backdrop-strength='high']"));
+
+    const glassAlpha = parseAlpha('--glass-bg', darkCss);
+    const shellAlpha = parseAlpha('--glass-bg-shell', darkCss);
+    const inputAlpha = parseAlpha('--color-input-bg', darkCss);
+    const highGlassAlpha = parseAlpha('--glass-bg', darkHighCss);
+
+    expect(glassAlpha).toBeGreaterThanOrEqual(0.82);
+    expect(shellAlpha).toBeGreaterThanOrEqual(0.85);
+    expect(inputAlpha).toBeGreaterThanOrEqual(0.92);
+    expect(highGlassAlpha).toBeGreaterThanOrEqual(0.75);
+
+    // Worst-case composite of dark navy (#0F1B3D) over pure white sunlit window (#FFFFFF)
+    const compositeOverWhite = (base: Rgb, alpha: number): Rgb => [
+      Math.round(base[0] * alpha + 255 * (1 - alpha)),
+      Math.round(base[1] * alpha + 255 * (1 - alpha)),
+      Math.round(base[2] * alpha + 255 * (1 - alpha)),
+    ];
+    const cardWorst = compositeOverWhite([15, 27, 61], glassAlpha);
+    const inputWorst = compositeOverWhite([11, 18, 32], inputAlpha);
+
+    expect(contrastRatio(darkVars['--color-text']!, cardWorst)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(darkVars['--color-text-muted']!, cardWorst)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(darkVars['--color-placeholder']!, inputWorst)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('defines all required RYWB semantic & gradient tokens', () => {
     for (const token of [
       '--accent-blue',

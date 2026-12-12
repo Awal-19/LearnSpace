@@ -45,25 +45,25 @@
     @apply font-display font-semibold tracking-tight;
   }
 
-  :root:not(.dark) body {
+  body {
     font-weight: 500;
   }
 
-  :root:not(.dark) h1,
-  :root:not(.dark) h2,
-  :root:not(.dark) h3 {
+  h1,
+  h2,
+  h3 {
     font-weight: 700;
   }
 
-  :root:not(.dark) label,
-  :root:not(.dark) nav a,
-  :root:not(.dark) th {
+  label,
+  nav a,
+  th {
     font-weight: 600;
   }
 
-  :root:not(.dark) input,
-  :root:not(.dark) textarea,
-  :root:not(.dark) select {
+  input,
+  textarea,
+  select {
     font-weight: 500;
   }
 
@@ -164,9 +164,6 @@
     filter: blur(var(--backdrop-photo-blur));
     transform: scale(1.03);
     transition: opacity var(--dur-slow) var(--ease);
-  }
-  .dark .app-backdrop-img {
-    transform: none;
   }
 
   .app-backdrop-tint {

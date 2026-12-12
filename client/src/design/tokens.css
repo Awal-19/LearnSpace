@@ -216,12 +216,12 @@
   --color-bg: 11 18 32; /* #0B1220 Deep Navy Base */
   --color-surface: 15 27 61; /* #0F1B3D Navy Surface */
   --color-surface-2: 22 38 84; /* #162654 Elevated Navy */
-  --color-border: 255 255 255 / 0.14;
-  --color-input-bg: 22 38 84 / 0.55;
-  --color-input-border: 255 255 255 / 0.18;
-  --color-text: 255 255 255; /* #FFFFFF Crisp White */
-  --color-text-muted: 203 213 225; /* #CBD5E1 Accessible soft white-slate */
-  --color-placeholder: 148 163 184; /* #94A3B8 Accessible dark-mode placeholder */
+  --color-border: 255 255 255 / 0.22;
+  --color-input-bg: 11 18 32 / 0.94;
+  --color-input-border: 255 255 255 / 0.28;
+  --color-text: 255 255 255; /* #FFFFFF Crisp White (AAA) */
+  --color-text-muted: 226 232 240; /* #E2E8F0 Bright Slate (AAA) */
+  --color-placeholder: 203 213 225; /* #CBD5E1 High-contrast dark placeholder (AAA) */
 
   --color-primary-50: 15 27 61;
   --color-primary-100: 22 38 84;
@@ -273,17 +273,17 @@
   --glow-primary: 0 10px 26px rgb(37 99 235 / 0.36);
   --glow-sun: 0 10px 28px rgb(255 200 61 / 0.26);
 
-  --glass-bg: 15 27 61 / 0.66;
-  --glass-bg-elevated: 15 27 61 / 0.78;
-  --glass-bg-shell: 15 27 61 / 0.72;
-  --glass-border: 255 255 255 / 0.16;
-  --glass-inset: 255 255 255 / 0.24;
-  --glass-white-bg: 255 255 255 / 0.1;
-  --glass-white-border: 255 255 255 / 0.24;
-  --glass-fallback-bg: 15 27 61 / 0.94;
-  --backdrop-blur: 20px;
-  --backdrop-saturate: 1.5;
-  --backdrop-photo-blur: 0px;
+  --glass-bg: 15 27 61 / 0.86;
+  --glass-bg-elevated: 15 27 61 / 0.95;
+  --glass-bg-shell: 15 27 61 / 0.88;
+  --glass-border: 255 255 255 / 0.2;
+  --glass-inset: 255 255 255 / 0.28;
+  --glass-white-bg: 255 255 255 / 0.14;
+  --glass-white-border: 255 255 255 / 0.28;
+  --glass-fallback-bg: 15 27 61 / 0.96;
+  --backdrop-blur: 30px;
+  --backdrop-saturate: 1.6;
+  --backdrop-photo-blur: 4px;
 
   /* Hero glass gradients (Dark mode) */
   --hero-glass-bg:
@@ -326,7 +326,7 @@
   --shadow-lg: 0 16px 42px rgb(0 0 0 / 0.62);
 }
 
-/* User-selectable background strength presets (light mode only; dark mode stays unchanged) */
+/* User-selectable background strength presets (both light and dark mode) */
 :root[data-backdrop-strength='low']:not(.dark) {
   --glass-bg: 255 255 255 / 0.94;
   --glass-bg-elevated: 255 255 255 / 0.98;
@@ -340,6 +340,20 @@
   --glass-bg-elevated: 255 255 255 / 0.92;
   --glass-bg-shell: 255 255 255 / 0.85;
   --glass-white-bg: 255 255 255 / 0.86;
+  --backdrop-photo-blur: 2px;
+}
+
+:root.dark[data-backdrop-strength='low'] {
+  --glass-bg: 15 27 61 / 0.94;
+  --glass-bg-elevated: 15 27 61 / 0.98;
+  --glass-bg-shell: 15 27 61 / 0.95;
+  --backdrop-photo-blur: 6px;
+}
+
+:root.dark[data-backdrop-strength='high'] {
+  --glass-bg: 15 27 61 / 0.78;
+  --glass-bg-elevated: 15 27 61 / 0.92;
+  --glass-bg-shell: 15 27 61 / 0.85;
   --backdrop-photo-blur: 2px;
 }
 
