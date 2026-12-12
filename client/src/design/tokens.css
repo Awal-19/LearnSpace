@@ -199,7 +199,7 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-fast: 120ms;
   --dur-base: 200ms;
-  --dur-theme: 250ms;
+  --dur-theme: 120ms;
   --dur-slow: 400ms;
 
   /* Layout */
@@ -276,7 +276,7 @@
   --glass-white-bg: 255 255 255 / 0.1;
   --glass-white-border: 255 255 255 / 0.24;
   --glass-fallback-bg: 15 27 61 / 0.94;
-  --backdrop-blur: 22px;
+  --backdrop-blur: 20px;
   --backdrop-saturate: 1.5;
 
   /* Hero glass gradients (Dark mode) */
@@ -318,6 +318,13 @@
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
   --shadow-md: 0 8px 22px rgb(0 0 0 / 0.5);
   --shadow-lg: 0 16px 42px rgb(0 0 0 / 0.62);
+}
+
+@media (max-width: 767px) {
+  :root,
+  .dark {
+    --backdrop-blur: 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

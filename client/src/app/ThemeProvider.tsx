@@ -1,32 +1,33 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { META_THEME_COLORS } from '../design/palette';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'ls-theme';
+export const THEME_SWITCHING_CLASS = 'theme-switching';
 
-interface ThemeContextValue {
+interface ThemeSnapshot {
   preference: ThemePreference;
   resolved: ResolvedTheme;
-  setPreference: (preference: ThemePreference, options?: { skipRemote?: boolean }) => void;
-  /** Flip between light and dark based on what is currently shown. */
-  toggle: () => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+type ThemePersistListener = (next: ThemePreference) => void;
+type StoreListener = () => void;
 
-const systemQuery = () => window.matchMedia('(prefers-color-scheme: dark)');
+const storeListeners = new Set<StoreListener>();
+let persistListener: ThemePersistListener | null = null;
+let systemListenerBound = false;
+let switchRafA = 0;
+let switchRafB = 0;
+
+function getSystemMatchesDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
 
 function readStored(): ThemePreference {
+  if (typeof localStorage === 'undefined') return 'system';
   try {
     const value = localStorage.getItem(THEME_STORAGE_KEY);
     return value === 'light' || value === 'dark' || value === 'system' ? value : 'system';
@@ -36,15 +37,24 @@ function readStored(): ThemePreference {
 }
 
 function resolve(preference: ThemePreference): ResolvedTheme {
-  if (preference === 'system') return systemQuery().matches ? 'dark' : 'light';
+  if (preference === 'system') return getSystemMatchesDark() ? 'dark' : 'light';
   return preference;
 }
 
-function applyToDocument(theme: ResolvedTheme) {
+function applyToDocument(theme: ResolvedTheme, disableTransitions = false): void {
+  if (typeof document === 'undefined') return;
   const root = document.documentElement;
+
+  if (disableTransitions) {
+    root.classList.add(THEME_SWITCHING_CLASS);
+    if (switchRafA) cancelAnimationFrame(switchRafA);
+    if (switchRafB) cancelAnimationFrame(switchRafB);
+  }
+
   root.classList.toggle('dark', theme === 'dark');
   root.setAttribute('data-theme', theme);
   root.style.colorScheme = theme;
+
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     meta.setAttribute(
@@ -52,65 +62,151 @@ function applyToDocument(theme: ResolvedTheme) {
       theme === 'dark' ? META_THEME_COLORS.dark : META_THEME_COLORS.light,
     );
   }
+
+  if (disableTransitions && typeof requestAnimationFrame === 'function') {
+    switchRafA = requestAnimationFrame(() => {
+      switchRafB = requestAnimationFrame(() => {
+        root.classList.remove(THEME_SWITCHING_CLASS);
+        switchRafA = 0;
+        switchRafB = 0;
+        if (import.meta.env.DEV && typeof performance !== 'undefined') {
+          try {
+            performance.mark('theme-toggle-end');
+            performance.measure('theme-toggle', 'theme-toggle-start', 'theme-toggle-end');
+          } catch {
+            /* ignore missing mark */
+          }
+        }
+      });
+    });
+  }
 }
 
-type ThemePersistListener = (next: ThemePreference) => void;
-let persistListener: ThemePersistListener | null = null;
+let currentSnapshot: ThemeSnapshot = {
+  preference: readStored(),
+  resolved: resolve(readStored()),
+};
+
+function emitChange(): void {
+  for (const listener of storeListeners) listener();
+}
+
+function bindSystemListener(): void {
+  if (systemListenerBound || typeof window === 'undefined' || !window.matchMedia) return;
+  systemListenerBound = true;
+  const query = window.matchMedia('(prefers-color-scheme: dark)');
+  const onChange = () => {
+    if (currentSnapshot.preference !== 'system') return;
+    const nextResolved = query.matches ? 'dark' : 'light';
+    if (nextResolved === currentSnapshot.resolved) return;
+    currentSnapshot = { preference: 'system', resolved: nextResolved };
+    applyToDocument(nextResolved, true);
+    emitChange();
+  };
+  query.addEventListener('change', onChange);
+}
+
+function subscribe(listener: StoreListener): () => void {
+  bindSystemListener();
+  storeListeners.add(listener);
+  return () => {
+    storeListeners.delete(listener);
+  };
+}
+
+function getSnapshot(): ThemeSnapshot {
+  return currentSnapshot;
+}
 
 /**
  * Allows the authenticated settings sync layer to persist theme toggles to the
- * user's account without coupling `ThemeProvider` to `AuthContext`.
+ * user's account in the background without coupling the theme store to AuthContext.
  */
 export function registerThemePersistListener(fn: ThemePersistListener | null): void {
   persistListener = fn;
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>(readStored);
-  const [resolved, setResolved] = useState<ResolvedTheme>(() => resolve(readStored()));
-
-  useEffect(() => {
-    const next = resolve(preference);
-    setResolved(next);
-    applyToDocument(next);
-
-    if (preference !== 'system') return;
-    const query = systemQuery();
-    const onChange = () => {
-      const updated = resolve('system');
-      setResolved(updated);
-      applyToDocument(updated);
-    };
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, [preference]);
-
-  const setPreference = useCallback((next: ThemePreference, options?: { skipRemote?: boolean }) => {
-    setPreferenceState(next);
+/**
+ * Synchronously updates `data-theme`, `.dark`, `colorScheme`, `<meta name="theme-color">`,
+ * and `localStorage`, then notifies only subscribed consumers (no root React re-render).
+ */
+export function setThemePreference(
+  next: ThemePreference,
+  options?: { skipRemote?: boolean; disableTransitions?: boolean },
+): void {
+  if (import.meta.env.DEV && typeof performance !== 'undefined') {
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
+      performance.clearMarks('theme-toggle-start');
+      performance.clearMarks('theme-toggle-end');
+      performance.clearMeasures('theme-toggle');
+      performance.mark('theme-toggle-start');
     } catch {
-      /* storage unavailable: preference lasts for this session only */
+      /* ignore */
     }
-    if (!options?.skipRemote && persistListener) {
-      persistListener(next);
-    }
-  }, []);
+  }
 
-  const toggle = useCallback(() => {
-    setPreference(resolved === 'dark' ? 'light' : 'dark');
-  }, [resolved, setPreference]);
+  const nextResolved = resolve(next);
+  currentSnapshot = { preference: next, resolved: nextResolved };
+  applyToDocument(nextResolved, options?.disableTransitions ?? true);
 
-  const value = useMemo(
-    () => ({ preference, resolved, setPreference, toggle }),
-    [preference, resolved, setPreference, toggle],
-  );
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    /* storage unavailable: preference lasts for this session only */
+  }
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  emitChange();
+
+  if (!options?.skipRemote && persistListener) {
+    persistListener(next);
+  }
+}
+
+export function toggleTheme(): void {
+  const next: ThemePreference = currentSnapshot.resolved === 'dark' ? 'light' : 'dark';
+  setThemePreference(next);
+}
+
+/**
+ * Re-syncs the external store from `localStorage` (used on mount and in tests).
+ */
+export function syncThemeFromStorage(): void {
+  const pref = readStored();
+  const nextResolved = resolve(pref);
+  currentSnapshot = { preference: pref, resolved: nextResolved };
+  applyToDocument(nextResolved, false);
+  emitChange();
+}
+
+/**
+ * Pure pass-through provider (holds NO React state at the root).
+ * Re-syncs the DOM attribute on mount if `localStorage` changed before hydration.
+ */
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  bindSystemListener();
+  const pref = readStored();
+  const nextResolved = resolve(pref);
+  if (pref !== currentSnapshot.preference || nextResolved !== currentSnapshot.resolved) {
+    currentSnapshot = { preference: pref, resolved: nextResolved };
+  }
+  applyToDocument(nextResolved, false);
+  return <>{children}</>;
+}
+
+export interface ThemeContextValue {
+  preference: ThemePreference;
+  resolved: ResolvedTheme;
+  setPreference: (preference: ThemePreference, options?: { skipRemote?: boolean }) => void;
+  /** Flip between light and dark based on what is currently shown. */
+  toggle: () => void;
 }
 
 export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error('useTheme must be used inside <ThemeProvider>');
-  return ctx;
+  const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return {
+    preference: snap.preference,
+    resolved: snap.resolved,
+    setPreference: setThemePreference,
+    toggle: toggleTheme,
+  };
 }

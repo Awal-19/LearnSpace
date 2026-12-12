@@ -18,7 +18,7 @@ export function GlassCard({
   return (
     <div
       className={cn(
-        'specular-rim min-w-0 rounded-[28px] p-5 transition-all duration-base ease-soft sm:p-6',
+        'specular-rim min-w-0 rounded-[28px] p-5 transition-transform duration-base ease-soft sm:p-6',
         bright ? 'glass-white' : 'liquid-glass',
         className,
       )}
@@ -164,7 +164,7 @@ export function Tabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.id)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-base ease-soft',
+              'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors duration-base ease-soft',
               active
                 ? 'bg-primary-600 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                 : 'text-muted hover:bg-surface/60 hover:text-fg dark:hover:bg-onPrimary/[0.08]',

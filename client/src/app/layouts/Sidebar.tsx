@@ -17,7 +17,7 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: string }) {
       end={item.end}
       className={({ isActive }) =>
         cn(
-          'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-all duration-fast ease-soft',
+          'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-colors duration-fast ease-soft',
           isActive
             ? 'border border-[rgb(var(--glass-white-border))] bg-surface/90 font-semibold text-fg shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
             : 'text-fg/85 hover:bg-surface/55 hover:text-fg dark:text-muted dark:hover:bg-onPrimary/[0.09] dark:hover:text-onPrimary',
