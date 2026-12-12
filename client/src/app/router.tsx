@@ -10,6 +10,7 @@ import { VerifyEmailPage } from '../features/auth/VerifyEmailPage';
 import { MorePage } from '../pages/MorePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { BasePathProvider } from './basePath';
+import { lazyWithRetry } from './lazyWithRetry';
 import { RequireAuth } from './RequireAuth';
 import { RootShell } from './RootShell';
 import { AppLayout } from './layouts/AppLayout';
@@ -70,10 +71,10 @@ const CourseCommunityPage = lazy(() =>
 const StudyGroupPage = lazy(() =>
   import('../features/community/StudyGroupPage').then((m) => ({ default: m.StudyGroupPage })),
 );
-const VideosPage = lazy(() =>
+const VideosPage = lazyWithRetry(() =>
   import('../features/videos/VideosPage').then((m) => ({ default: m.VideosPage })),
 );
-const WatchVideoPage = lazy(() =>
+const WatchVideoPage = lazyWithRetry(() =>
   import('../features/videos/WatchVideoPage').then((m) => ({ default: m.WatchVideoPage })),
 );
 const AdminVideosPage = lazy(() =>

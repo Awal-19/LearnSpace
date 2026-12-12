@@ -9,8 +9,15 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 import './index.css';
 import { ErrorBoundary } from './app/ErrorBoundary';
+import { reloadOnceForStaleChunk } from './app/lazyWithRetry';
 import { Providers } from './app/Providers';
 import { createAppRouter } from './app/router';
+
+// Automatically recover once if a stale open tab requests a chunk replaced by a newer deploy.
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  reloadOnceForStaleChunk();
+});
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element #root not found');
