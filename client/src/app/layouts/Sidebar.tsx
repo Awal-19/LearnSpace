@@ -17,22 +17,28 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: string }) {
       end={item.end}
       className={({ isActive }) =>
         cn(
-          'group relative flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-all duration-fast ease-soft',
+          'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-all duration-fast ease-soft',
           isActive
-            ? 'border border-primary-950/10 bg-primary-950 font-semibold text-onPrimary shadow-md dark:border-onPrimary/22 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
-            : 'text-fg/85 hover:bg-surface2 hover:text-primary-950 dark:text-muted dark:hover:bg-onPrimary/[0.09] dark:hover:text-onPrimary',
+            ? 'border border-[rgb(var(--glass-white-border))] bg-surface/90 font-semibold text-fg shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
+            : 'text-fg/85 hover:bg-surface/55 hover:text-fg dark:text-muted dark:hover:bg-onPrimary/[0.09] dark:hover:text-onPrimary',
         )
       }
     >
       {({ isActive }) => (
         <>
-          <Icon
+          <span
             className={cn(
-              'h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105',
-              isActive ? 'text-highlightYellow' : '',
+              'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-fast',
+              isActive
+                ? 'bg-highlightYellow text-onYellow shadow-sm dark:bg-highlightYellow/20 dark:text-highlightYellow'
+                : 'text-muted group-hover:text-fg dark:text-muted dark:group-hover:text-onPrimary',
             )}
-            aria-hidden="true"
-          />
+          >
+            <Icon
+              className="h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105"
+              aria-hidden="true"
+            />
+          </span>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
           {badge ? (
             <span
@@ -77,7 +83,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar flex-col overflow-hidden border-r border-line/90 bg-surface/98 shadow-sm backdrop-blur-xl dark:border-onPrimary/14 dark:bg-gradient-to-b dark:from-primary-950/80 dark:via-primary-900/82 dark:to-primary-950/88 dark:backdrop-blur-2xl dark:backdrop-saturate-150 lg:flex">
+    <aside className="glass-shell fixed inset-y-0 left-0 z-30 hidden w-sidebar flex-col overflow-hidden border-r lg:flex">
       {/* Faint warm sunrise glow near the bottom of the sidebar (dark mode) */}
       <div
         aria-hidden="true"

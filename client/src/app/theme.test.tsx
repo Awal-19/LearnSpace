@@ -15,7 +15,7 @@ describe('Theme (T-UI-04)', () => {
     expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument();
   });
 
-  it('toggles the dark class and persists the choice', async () => {
+  it('toggles the dark class and data-theme attribute and persists the choice', async () => {
     render(
       <ThemeProvider>
         <ThemeToggle />
@@ -23,8 +23,14 @@ describe('Theme (T-UI-04)', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
     expect(document.documentElement).toHaveClass('dark');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }));
+    expect(document.documentElement).not.toHaveClass('dark');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
   });
 
   it('restores a stored preference on load', () => {

@@ -325,30 +325,6 @@ export function AppLayout({ base = '' }: { base?: string }) {
           : 'rybw-canvas relative flex min-h-dvh flex-col overflow-x-clip'
       }
     >
-      {/* Subtle blended RYBW top-right glass ribbon ambience */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 720 320"
-        className="pointer-events-none fixed right-0 top-0 z-0 h-[280px] w-[620px] opacity-65 dark:opacity-20"
-      >
-        <defs>
-          <linearGradient id="appShellWave" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0" />
-            <stop offset="50%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.55" />
-            <stop offset="80%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="rgb(var(--color-coral-100))" stopOpacity="0.22" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M120,0 C240,120 420,90 540,210 C610,275 675,295 720,305 L720,0 Z"
-          fill="url(#appShellWave)"
-        />
-        <path
-          d="M270,0 C395,105 520,75 640,175 C680,208 702,228 720,242 L720,0 Z"
-          fill="url(#appShellWave)"
-        />
-      </svg>
-
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>

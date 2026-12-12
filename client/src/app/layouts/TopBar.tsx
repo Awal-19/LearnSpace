@@ -15,7 +15,7 @@ export function TopBar({ base = '' }: { base?: string }) {
   const experience = useExperience();
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-line/90 bg-surface/95 px-4 shadow-sm backdrop-blur-xl dark:border-onPrimary/14 dark:bg-primary-950/72 dark:backdrop-blur-2xl dark:backdrop-saturate-150 sm:px-6">
+    <header className="glass-shell sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b px-4 sm:px-6">
       <div className="flex items-center gap-2.5 lg:hidden">
         <Link to={path('/')} aria-label="LearnSpace Home" className="inline-flex">
           <BrandLogo variant="mark" size="sm" />

@@ -17,7 +17,7 @@ export const THEME_STORAGE_KEY = 'ls-theme';
 interface ThemeContextValue {
   preference: ThemePreference;
   resolved: ResolvedTheme;
-  setPreference: (preference: ThemePreference) => void;
+  setPreference: (preference: ThemePreference, options?: { skipRemote?: boolean }) => void;
   /** Flip between light and dark based on what is currently shown. */
   toggle: () => void;
 }
@@ -43,6 +43,7 @@ function resolve(preference: ThemePreference): ResolvedTheme {
 function applyToDocument(theme: ResolvedTheme) {
   const root = document.documentElement;
   root.classList.toggle('dark', theme === 'dark');
+  root.setAttribute('data-theme', theme);
   root.style.colorScheme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
@@ -51,6 +52,17 @@ function applyToDocument(theme: ResolvedTheme) {
       theme === 'dark' ? META_THEME_COLORS.dark : META_THEME_COLORS.light,
     );
   }
+}
+
+type ThemePersistListener = (next: ThemePreference) => void;
+let persistListener: ThemePersistListener | null = null;
+
+/**
+ * Allows the authenticated settings sync layer to persist theme toggles to the
+ * user's account without coupling `ThemeProvider` to `AuthContext`.
+ */
+export function registerThemePersistListener(fn: ThemePersistListener | null): void {
+  persistListener = fn;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -73,12 +85,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => query.removeEventListener('change', onChange);
   }, [preference]);
 
-  const setPreference = useCallback((next: ThemePreference) => {
+  const setPreference = useCallback((next: ThemePreference, options?: { skipRemote?: boolean }) => {
     setPreferenceState(next);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       /* storage unavailable: preference lasts for this session only */
+    }
+    if (!options?.skipRemote && persistListener) {
+      persistListener(next);
     }
   }, []);
 

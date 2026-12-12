@@ -63,29 +63,6 @@ export function AdminLayout() {
 
   return (
     <div className="rybw-canvas relative min-h-screen overflow-x-hidden text-fg">
-      {/* Ambient blended RYBW glass ribbon */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 720 320"
-        className="pointer-events-none fixed right-0 top-0 z-0 h-[280px] w-[620px] opacity-65 dark:opacity-20"
-      >
-        <defs>
-          <linearGradient id="adminShellWave" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0" />
-            <stop offset="55%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.28" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M120,0 C240,120 420,90 540,210 C610,275 675,295 720,305 L720,0 Z"
-          fill="url(#adminShellWave)"
-        />
-        <path
-          d="M270,0 C395,105 520,75 640,175 C680,208 702,228 720,242 L720,0 Z"
-          fill="url(#adminShellWave)"
-        />
-      </svg>
-
       {sidebarOpen ? (
         <button
           type="button"
@@ -97,13 +74,13 @@ export function AdminLayout() {
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden border-r border-line/80 bg-gradient-to-b from-surface/98 via-surface/95 to-primary-50/75 backdrop-blur-xl transition-transform duration-base ease-soft dark:border-onPrimary/12 dark:from-primary-950/98 dark:via-primary-900/95 dark:to-primary-950/98 lg:translate-x-0',
+          'glass-shell fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden border-r transition-transform duration-base ease-soft lg:translate-x-0',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-12 -left-10 z-0 h-56 w-64 rounded-full opacity-55 blur-2xl dark:opacity-30"
+          className="pointer-events-none absolute -bottom-12 -left-10 z-0 hidden h-56 w-64 rounded-full opacity-30 blur-2xl dark:block"
           style={{
             background:
               'radial-gradient(circle, rgb(var(--color-yellow-400) / 0.26) 0%, rgb(var(--color-coral-500) / 0.2) 55%, transparent 78%)',
@@ -145,22 +122,28 @@ export function AdminLayout() {
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-fast ease-soft',
+                    'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-all duration-fast ease-soft',
                     isActive
-                      ? 'border border-primary-900/10 bg-primary-900 font-semibold text-onPrimary shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.14] dark:text-onPrimary'
-                      : 'text-muted hover:bg-primary-900/[0.06] hover:text-fg dark:hover:bg-onPrimary/[0.08] dark:hover:text-onPrimary',
+                      ? 'border border-[rgb(var(--glass-white-border))] bg-surface/90 font-semibold text-fg shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
+                      : 'text-fg/85 hover:bg-surface/55 hover:text-fg dark:text-muted dark:hover:bg-onPrimary/[0.08] dark:hover:text-onPrimary',
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <Icon
+                    <span
                       className={cn(
-                        'h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105',
-                        isActive ? 'text-highlightYellow' : '',
+                        'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-fast',
+                        isActive
+                          ? 'bg-highlightYellow text-onYellow shadow-sm dark:bg-highlightYellow/20 dark:text-highlightYellow'
+                          : 'text-muted group-hover:text-fg dark:text-muted dark:group-hover:text-onPrimary',
                       )}
-                      aria-hidden="true"
-                    />
+                    >
+                      <Icon
+                        className="h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105"
+                        aria-hidden="true"
+                      />
+                    </span>
                     <span className="truncate">{item.label}</span>
                   </>
                 )}
@@ -184,24 +167,28 @@ export function AdminLayout() {
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-fast ease-soft',
+                          'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-all duration-fast ease-soft',
                           isActive
-                            ? 'border border-yellow-500/45 bg-primary-900 font-semibold text-onPrimary shadow-sm dark:border-highlightYellow/45 dark:bg-onPrimary/[0.14] dark:text-onPrimary'
-                            : 'text-muted hover:bg-yellow-50/70 hover:text-fg dark:hover:bg-highlightYellow/12 dark:hover:text-highlightYellow',
+                            ? 'border border-yellow-400/70 bg-surface/90 font-semibold text-fg shadow-sm dark:border-highlightYellow/45 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
+                            : 'text-fg/85 hover:bg-surface/55 hover:text-fg dark:text-muted dark:hover:bg-highlightYellow/12 dark:hover:text-highlightYellow',
                         )
                       }
                     >
                       {({ isActive }) => (
                         <>
-                          <Icon
+                          <span
                             className={cn(
-                              'h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105',
+                              'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-fast',
                               isActive
-                                ? 'text-highlightYellow'
+                                ? 'bg-highlightYellow text-onYellow shadow-sm dark:bg-highlightYellow/20 dark:text-highlightYellow'
                                 : 'text-highlightYellowText dark:text-highlightYellow',
                             )}
-                            aria-hidden="true"
-                          />
+                          >
+                            <Icon
+                              className="h-4 w-4 shrink-0 transition-transform duration-fast group-hover:scale-105"
+                              aria-hidden="true"
+                            />
+                          </span>
                           <span className="truncate">{item.label}</span>
                         </>
                       )}
@@ -270,7 +257,7 @@ export function AdminLayout() {
       </aside>
 
       <div className="relative z-10 flex min-h-screen min-w-0 flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center justify-between gap-2 border-b border-line/80 bg-surface/88 px-4 backdrop-blur-xl dark:border-onPrimary/16 dark:bg-primary-950/88 sm:gap-3 sm:px-6">
+        <header className="glass-shell sticky top-0 z-30 flex h-16 min-w-0 items-center justify-between gap-2 border-b px-4 sm:gap-3 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -286,7 +273,7 @@ export function AdminLayout() {
                 value={quickSearch}
                 onChange={(e) => setQuickSearch(e.target.value)}
                 placeholder="Search users by name or email…"
-                className="w-72 rounded-xl border border-line bg-surface2/50 py-2 pl-9 pr-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+                className="w-72 rounded-xl border border-line bg-surface/75 py-2 pl-9 pr-3 text-sm text-fg placeholder:text-[rgb(var(--color-placeholder))] transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none dark:bg-surface2/50"
               />
             </form>
           </div>

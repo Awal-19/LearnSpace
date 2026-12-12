@@ -15,15 +15,19 @@
   }
 
   body {
-    @apply bg-app text-fg min-h-dvh;
+    @apply text-fg min-h-dvh;
+    background-color: transparent;
     height: 100%;
     margin: 0;
     overflow-x: clip;
   }
 
   #root {
-    @apply bg-app text-fg min-h-dvh;
+    @apply text-fg min-h-dvh;
+    background-color: transparent;
     height: 100%;
+    position: relative;
+    z-index: 1;
   }
 
   /* Prevent iOS Safari from auto-zooming when focusing inputs smaller than 16px */
@@ -44,7 +48,7 @@
   :root:not(.dark) .app-hero-glass h1,
   :root:not(.dark) .app-hero-warm h1,
   :root:not(.dark) .admin-hero-band h1 {
-    color: rgb(var(--color-primary-800));
+    color: rgb(var(--color-text));
   }
 
   /* Visible keyboard focus everywhere (WCAG 2.4.7) */
@@ -102,75 +106,60 @@
   }
 
   /*
-   * Ambient RYWB canvas:
-   * - Light mode: crisp, clean off-white with a subtle airy cool-to-warm ambient wash (no hazy photo overlay)
-   * - Dark mode: photographic study backdrop veiled beneath frosted glass + RYWB glows
+   * Single fixed background layer behind the entire app shell.
+   * Photo is chosen by area (university / shs / admin / auth), NEVER by theme.
+   * Only `.app-backdrop-tint` transitions between light and dark mode (~250ms).
    */
-  .rybw-canvas {
-    background-color: rgb(var(--color-bg));
-    background-image:
-      radial-gradient(50% 45% at 15% 12%, rgb(var(--color-primary-100) / 0.45), transparent 68%),
-      radial-gradient(48% 45% at 88% 82%, rgb(var(--color-yellow-100) / 0.55), transparent 70%),
-      linear-gradient(
-        135deg,
-        rgb(var(--color-bg)) 0%,
-        rgb(var(--color-surface)) 55%,
-        rgb(var(--color-bg)) 100%
-      );
-    background-attachment: fixed;
+  .app-backdrop-root {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    contain: strict;
   }
 
-  .dark .rybw-canvas {
-    background-color: rgb(var(--color-bg));
-    background-image:
-      radial-gradient(46% 42% at 90% 8%, rgb(var(--glow-yellow)), transparent 70%),
-      radial-gradient(48% 44% at 10% 92%, rgb(var(--glow-coral)), transparent 70%),
-      radial-gradient(56% 50% at 52% 46%, rgb(var(--glow-blue)), transparent 72%),
-      linear-gradient(
-        45deg,
-        rgb(11 18 32 / 0.9) 0%,
-        rgb(11 18 32 / 0.78) 52%,
-        rgb(15 27 61 / 0.72) 100%
-      ),
-      url('/brand/dashboard-backdrop.jpg');
-    background-size: auto, auto, auto, auto, cover;
-    background-position: center, center, center, center, center;
-    background-attachment: fixed;
+  .app-backdrop-fallback {
+    position: absolute;
+    inset: 0;
+    background: var(--backdrop-fallback);
+    transition: background var(--dur-theme) var(--ease);
   }
 
-  @media (max-width: 767px) {
-    .rybw-canvas,
-    .dark .rybw-canvas {
-      background-attachment: scroll;
-    }
+  .app-backdrop-picture {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
-  /* Expressive blended RYWB frosted glass canvas for Login, Sign-up & Verification pages */
-  .auth-canvas {
-    background-color: rgb(var(--color-bg));
-    background-image:
-      radial-gradient(48% 44% at 88% 10%, rgb(var(--color-yellow-400) / 0.28), transparent 68%),
-      radial-gradient(48% 44% at 12% 88%, rgb(var(--color-coral-500) / 0.18), transparent 68%),
-      radial-gradient(58% 52% at 48% 45%, rgb(var(--color-primary-400) / 0.24), transparent 70%),
-      linear-gradient(
-        135deg,
-        rgb(var(--color-surface)) 0%,
-        rgb(var(--color-primary-50)) 58%,
-        rgb(var(--color-yellow-50)) 100%
-      );
+  .app-backdrop-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    display: block;
+    transition: opacity var(--dur-slow) var(--ease);
   }
+
+  .app-backdrop-tint {
+    position: absolute;
+    inset: 0;
+    background: var(--backdrop-tint-layer);
+    transition: background var(--dur-theme) var(--ease);
+  }
+
+  /*
+   * App & Auth canvases are transparent so the single fixed `<AppBackdrop />`
+   * photograph stays clearly visible in BOTH light and dark mode.
+   */
+  .rybw-canvas,
+  .dark .rybw-canvas,
+  .auth-canvas,
   .dark .auth-canvas {
-    background-color: rgb(var(--color-bg));
-    background-image:
-      radial-gradient(48% 44% at 88% 12%, rgb(var(--color-yellow-400) / 0.22), transparent 68%),
-      radial-gradient(50% 46% at 12% 88%, rgb(var(--color-coral-500) / 0.2), transparent 68%),
-      radial-gradient(58% 52% at 50% 48%, rgb(var(--color-primary-600) / 0.34), transparent 70%),
-      linear-gradient(
-        145deg,
-        rgb(var(--color-primary-950)) 0%,
-        rgb(var(--color-primary-900)) 58%,
-        rgb(var(--color-primary-950)) 100%
-      );
+    background-color: transparent;
+    background-image: none;
   }
 
   /* Brand Blue CTA gradient & Warm Sunrise gradient (Sun Yellow -> Amber, Dark Navy text) */
@@ -213,122 +202,76 @@
   .auth-feature-card {
     border: 1px solid rgb(var(--glass-border));
     background: rgb(var(--glass-bg));
-    backdrop-filter: blur(var(--backdrop-blur));
+    backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
     box-shadow:
       var(--shadow-md),
       inset 0 1px 0 rgb(var(--glass-inset));
+    transition:
+      background-color var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease),
+      box-shadow var(--dur-theme) var(--ease);
   }
 
   .auth-form-glass {
     border: 1px solid rgb(var(--glass-border));
-    background: rgb(var(--glass-bg));
-    backdrop-filter: blur(calc(var(--backdrop-blur) * 1.4));
+    background: rgb(var(--glass-bg-elevated));
+    backdrop-filter: blur(calc(var(--backdrop-blur) * 1.15)) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(calc(var(--backdrop-blur) * 1.15))
+      saturate(var(--backdrop-saturate));
     box-shadow:
       var(--shadow-lg),
       inset 0 1px 1px rgb(var(--glass-inset));
+    transition:
+      background-color var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease),
+      box-shadow var(--dur-theme) var(--ease);
   }
 
   /*
-   * Welcome Hero Card:
-   * - Light mode: soft white & sky glass with yellow top-right + coral bottom-left corner glows
-   * - Dark mode: deep navy -> royal blue gradient with yellow top-right + coral bottom-left corner glows
+   * Welcome Hero Card: token-driven frosted white glass (light) & deep navy glass (dark)
    */
   .app-hero-glass {
-    border: 1px solid rgb(var(--color-primary-200) / 0.9);
-    background-color: rgb(var(--color-surface));
-    background-image:
-      radial-gradient(42% 65% at 94% 12%, rgb(var(--color-yellow-400) / 0.28), transparent 72%),
-      radial-gradient(40% 62% at 6% 92%, rgb(var(--color-coral-500) / 0.16), transparent 72%),
-      linear-gradient(
-        125deg,
-        rgb(var(--color-surface) / 0.96) 0%,
-        rgb(var(--color-primary-50) / 0.92) 55%,
-        rgb(var(--color-primary-100) / 0.65) 100%
-      );
-    backdrop-filter: blur(var(--backdrop-blur));
+    border: 1px solid rgb(var(--glass-border));
+    background: var(--hero-glass-bg);
+    backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
     box-shadow:
       var(--shadow-md),
       inset 0 1px 1px rgb(var(--glass-inset));
-  }
-  .dark .app-hero-glass {
-    border: 1px solid rgb(var(--accent-white) / 0.2);
-    background-color: rgb(var(--color-primary-900));
-    background-image:
-      radial-gradient(42% 68% at 94% 12%, rgb(var(--color-yellow-400) / 0.26), transparent 70%),
-      radial-gradient(40% 64% at 6% 92%, rgb(var(--color-coral-500) / 0.24), transparent 70%),
-      linear-gradient(
-        125deg,
-        rgb(var(--color-primary-900) / 0.96) 0%,
-        rgb(var(--color-primary-800) / 0.94) 54%,
-        rgb(var(--color-primary-700) / 0.82) 100%
-      );
-    box-shadow:
-      var(--shadow-lg),
-      inset 0 1px 0 rgb(var(--accent-white) / 0.16);
+    transition:
+      background var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease),
+      box-shadow var(--dur-theme) var(--ease);
   }
 
-  /* SHS Warmer Hero Card: richer sun-yellow & coral corner glows */
+  /* SHS Warmer Hero Card: sun-yellow & coral corner glows over frosted glass */
   .app-hero-warm {
-    border: 1px solid rgb(var(--color-yellow-300) / 0.75);
-    background-color: rgb(var(--color-surface));
-    background-image:
-      radial-gradient(46% 70% at 92% 14%, rgb(var(--color-yellow-400) / 0.34), transparent 72%),
-      radial-gradient(44% 66% at 8% 90%, rgb(var(--color-coral-500) / 0.2), transparent 72%),
-      linear-gradient(
-        125deg,
-        rgb(var(--color-surface) / 0.96) 0%,
-        rgb(var(--color-yellow-50) / 0.9) 54%,
-        rgb(var(--color-primary-50) / 0.75) 100%
-      );
-    backdrop-filter: blur(var(--backdrop-blur));
+    border: 1px solid rgb(var(--glass-border));
+    background: var(--hero-warm-bg);
+    backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
     box-shadow:
       var(--shadow-md),
       inset 0 1px 1px rgb(var(--glass-inset));
-  }
-  .dark .app-hero-warm {
-    border: 1px solid rgb(var(--color-yellow-400) / 0.34);
-    background-color: rgb(var(--color-primary-900));
-    background-image:
-      radial-gradient(46% 72% at 92% 14%, rgb(var(--color-yellow-400) / 0.32), transparent 70%),
-      radial-gradient(44% 68% at 8% 90%, rgb(var(--color-coral-500) / 0.28), transparent 70%),
-      linear-gradient(
-        125deg,
-        rgb(var(--color-primary-900) / 0.96) 0%,
-        rgb(var(--color-primary-800) / 0.92) 56%,
-        rgb(var(--color-primary-700) / 0.78) 100%
-      );
-    box-shadow:
-      var(--shadow-lg),
-      inset 0 1px 0 rgb(var(--accent-white) / 0.16);
+    transition:
+      background var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease),
+      box-shadow var(--dur-theme) var(--ease);
   }
 
   /* Admin slim blended header band */
   .admin-hero-band {
-    border: 1px solid rgb(var(--color-primary-200) / 0.85);
-    background-color: rgb(var(--color-surface));
-    background-image:
-      radial-gradient(38% 65% at 95% 15%, rgb(var(--color-yellow-400) / 0.2), transparent 72%),
-      radial-gradient(36% 60% at 8% 90%, rgb(var(--color-coral-500) / 0.12), transparent 72%),
-      linear-gradient(
-        125deg,
-        rgb(var(--color-surface) / 0.96) 0%,
-        rgb(var(--color-primary-50) / 0.9) 62%,
-        rgb(var(--color-surface) / 0.95) 100%
-      );
-    backdrop-filter: blur(var(--backdrop-blur));
-  }
-  .dark .admin-hero-band {
-    border: 1px solid rgb(var(--accent-white) / 0.18);
-    background-color: rgb(var(--color-primary-900));
-    background-image:
-      radial-gradient(38% 68% at 95% 15%, rgb(var(--color-yellow-400) / 0.2), transparent 70%),
-      radial-gradient(36% 62% at 8% 90%, rgb(var(--color-coral-500) / 0.16), transparent 70%),
-      linear-gradient(
-        125deg,
-        rgb(var(--color-primary-900) / 0.95) 0%,
-        rgb(var(--color-primary-800) / 0.9) 62%,
-        rgb(var(--color-primary-900) / 0.95) 100%
-      );
+    border: 1px solid rgb(var(--glass-border));
+    background: var(--admin-hero-bg);
+    backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
+    box-shadow:
+      var(--shadow-sm),
+      inset 0 1px 1px rgb(var(--glass-inset));
+    transition:
+      background var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease);
   }
 
   /* Study Tools warm vibrant orange-yellow gradient banner (light) + liquid glass (dark) */
@@ -362,29 +305,55 @@
       inset 0 1px 0 rgb(var(--accent-white) / 0.16);
   }
 
-  /* Brighter white-tinted frosted glass panel for contrast against navy cards */
+  /* Brighter white-tinted frosted glass panel for contrast & large surfaces */
   .glass-white {
     border: 1px solid rgb(var(--glass-white-border));
     background: rgb(var(--glass-white-bg));
-    backdrop-filter: blur(var(--backdrop-blur));
     box-shadow:
       var(--shadow-sm),
-      inset 0 1px 0 rgb(var(--accent-white) / 0.18);
+      inset 0 1px 0 rgb(var(--glass-inset));
+    transition:
+      background-color var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease);
   }
 
-  /* Subtle Liquid Glass surfaces */
+  /* Large frosted shell surfaces (Sidebar, TopBar, BottomNav) */
+  .glass-shell {
+    border-color: rgb(var(--glass-border));
+    background: rgb(var(--glass-bg-shell));
+    backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
+    box-shadow:
+      var(--shadow-sm),
+      inset 0 1px 0 rgb(var(--glass-inset));
+    transition:
+      background-color var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease);
+  }
+
+  /* Subtle Liquid Glass surfaces (large cards) */
   .liquid-glass {
-    @apply border border-line/80 bg-surface/85;
-    backdrop-filter: blur(var(--backdrop-blur));
+    border: 1px solid rgb(var(--glass-border));
+    background: rgb(var(--glass-bg));
+    backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(var(--backdrop-blur)) saturate(var(--backdrop-saturate));
     box-shadow:
       var(--shadow-md),
       inset 0 1px 0 rgb(var(--glass-inset));
+    transition:
+      background-color var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease),
+      box-shadow var(--dur-theme) var(--ease);
   }
 
+  /* Nested glass panel — NO backdrop-filter to avoid heavy nested compositing */
   .liquid-glass-subtle {
-    @apply border border-line/70 bg-surface/65;
-    backdrop-filter: blur(var(--backdrop-blur));
+    border: 1px solid rgb(var(--glass-border));
+    background: rgb(var(--glass-white-bg));
     box-shadow: inset 0 1px 0 rgb(var(--glass-inset));
+    transition:
+      background-color var(--dur-theme) var(--ease),
+      border-color var(--dur-theme) var(--ease);
   }
 
   .liquid-glass-subcard {
@@ -429,6 +398,21 @@
   }
 }
 
+@supports not (backdrop-filter: blur(1px)) {
+  .auth-feature-card,
+  .auth-form-glass,
+  .app-hero-glass,
+  .app-hero-warm,
+  .admin-hero-band,
+  .glass-white,
+  .glass-shell,
+  .liquid-glass,
+  .liquid-glass-subtle,
+  .liquid-glass-subcard {
+    background: rgb(var(--glass-fallback-bg)) !important;
+  }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .auth-feature-card,
   .auth-form-glass,
@@ -436,11 +420,13 @@
   .app-hero-warm,
   .admin-hero-band,
   .glass-white,
+  .glass-shell,
   .liquid-glass,
   .liquid-glass-subtle,
   .liquid-glass-subcard {
     backdrop-filter: none !important;
-    background: rgb(var(--color-surface)) !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgb(var(--glass-fallback-bg)) !important;
   }
 }
 

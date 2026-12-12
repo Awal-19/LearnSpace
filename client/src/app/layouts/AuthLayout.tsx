@@ -1,4 +1,4 @@
-import { BookOpen, Sparkles, TrendingUp } from 'lucide-react';
+import { BookOpen, GraduationCap, TrendingUp } from 'lucide-react';
 import { Link, Outlet } from 'react-router-dom';
 import { BrandLogo } from '../../design';
 import { ThemeToggle } from '../ThemeToggle';
@@ -10,7 +10,7 @@ const highlights = [
     iconBg: 'bg-primary-100 text-primary-700 dark:bg-primary-800/40 dark:text-primary-300',
   },
   {
-    icon: Sparkles,
+    icon: GraduationCap,
     title: 'AI-Powered Assistance',
     iconBg: 'bg-yellow-400 text-onYellow',
   },
@@ -25,75 +25,6 @@ const highlights = [
 export function AuthLayout() {
   return (
     <div className="auth-canvas relative flex min-h-screen flex-col overflow-hidden text-fg">
-      {/* Subtle abstract Liquid Glass curved waves & translucent arcs behind right card */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <svg
-          className="h-full w-full opacity-90 dark:opacity-25"
-          viewBox="0 0 1440 900"
-          fill="none"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <defs>
-            <linearGradient
-              id="lsGlassRibbonA"
-              x1="520"
-              y1="0"
-              x2="1440"
-              y2="900"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="rgb(var(--color-surface))" stopOpacity="0.85" />
-              <stop offset="50%" stopColor="rgb(var(--color-primary-100))" stopOpacity="0.6" />
-              <stop offset="100%" stopColor="rgb(var(--color-primary-300))" stopOpacity="0.32" />
-            </linearGradient>
-            <linearGradient
-              id="lsGlassRibbonB"
-              x1="780"
-              y1="900"
-              x2="1440"
-              y2="120"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="rgb(var(--color-yellow-100))" stopOpacity="0.55" />
-              <stop offset="55%" stopColor="rgb(var(--color-primary-50))" stopOpacity="0.65" />
-              <stop offset="100%" stopColor="rgb(var(--color-coral-100))" stopOpacity="0.35" />
-            </linearGradient>
-          </defs>
-
-          <path
-            d="M 860 -80 C 660 210, 650 610, 1080 980 L 1520 980 L 1520 -80 Z"
-            fill="url(#lsGlassRibbonA)"
-          />
-          <path
-            d="M 1010 -60 C 815 240, 825 630, 1210 960"
-            stroke="rgb(var(--color-surface))"
-            strokeOpacity="0.85"
-            strokeWidth="2"
-          />
-          <path
-            d="M 460 940 C 690 660, 1040 520, 1490 620 L 1490 960 Z"
-            fill="url(#lsGlassRibbonB)"
-          />
-          <path
-            d="M 520 940 C 745 660, 1085 535, 1490 630"
-            stroke="rgb(var(--color-surface))"
-            strokeOpacity="0.8"
-            strokeWidth="2"
-          />
-          <ellipse
-            cx="1090"
-            cy="350"
-            rx="340"
-            ry="340"
-            fill="rgb(var(--color-surface))"
-            fillOpacity="0.28"
-            stroke="rgb(var(--color-surface))"
-            strokeOpacity="0.7"
-            strokeWidth="1.5"
-          />
-        </svg>
-      </div>
-
       {/* Top Header Bar: Brand on left, circular theme toggle on right */}
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 pt-6 sm:px-10 sm:pt-7">
         <Link
@@ -113,8 +44,8 @@ export function AuthLayout() {
           {/* Left Branding Section */}
           <div className="space-y-6">
             {/* Eyebrow badge */}
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/60 bg-yellow-100/85 px-3.5 py-1.5 text-xs font-semibold text-highlightYellowText shadow-sm backdrop-blur-sm dark:border-highlightYellow/40 dark:bg-highlightYellow/15 dark:text-highlightYellow">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="glass-white inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-fg">
+              <span className="h-2 w-2 rounded-full bg-highlightYellow" aria-hidden="true" />
               <span>Smarter Learning. Brighter Future.</span>
             </div>
 

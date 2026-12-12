@@ -11,6 +11,7 @@ import { MorePage } from '../pages/MorePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { BasePathProvider } from './basePath';
 import { RequireAuth } from './RequireAuth';
+import { RootShell } from './RootShell';
 import { AppLayout } from './layouts/AppLayout';
 import { AuthLayout } from './layouts/AuthLayout';
 
@@ -345,55 +346,60 @@ const GuardianConsentActionPage = lazy(() =>
 );
 
 export const routes: RouteObject[] = [
-  { path: '/terms-and-conditions', element: withSuspense(<TermsPage />) },
-  { path: '/privacy-policy', element: withSuspense(<PrivacyPolicyPage />) },
-  { path: '/guardian-consent', element: withSuspense(<GuardianConsentActionPage />) },
-  { path: '/guardian-consent-required', element: withSuspense(<GuardianConsentGatePage />) },
   {
-    element: <AuthLayout />,
+    element: <RootShell />,
     children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/signup', element: <SignupPage /> },
-      { path: '/forgot-password', element: <ForgotPasswordPage /> },
-      { path: '/reset-password', element: <ResetPasswordPage /> },
-      { path: '/verify-email', element: <VerifyEmailPage /> },
-      { path: '/accept-admin-invite', element: withSuspense(<AcceptAdminInvitePage />) },
-      { path: '/auth/callback', element: <AuthCallbackPage /> },
-    ],
-  },
-  {
-    element: <RequireAuth />,
-    children: [{ path: '/', element: <AppLayout />, children: appRoutes }],
-  },
-  {
-    path: '/admin',
-    element: withSuspense(<RequireAdmin />),
-    children: [
+      { path: '/terms-and-conditions', element: withSuspense(<TermsPage />) },
+      { path: '/privacy-policy', element: withSuspense(<PrivacyPolicyPage />) },
+      { path: '/guardian-consent', element: withSuspense(<GuardianConsentActionPage />) },
+      { path: '/guardian-consent-required', element: withSuspense(<GuardianConsentGatePage />) },
       {
-        element: withSuspense(<AdminLayout />),
+        element: <AuthLayout />,
         children: [
-          { index: true, element: withSuspense(<AdminOverviewPage />) },
-          { path: 'users', element: withSuspense(<AdminUsersPage />) },
-          { path: 'users/:userId', element: withSuspense(<AdminUserDetailPage />) },
-          { path: 'ai-usage', element: withSuspense(<AdminAiUsagePage />) },
-          { path: 'content', element: withSuspense(<AdminContentPage />) },
-          { path: 'learning', element: withSuspense(<AdminLearningPage />) },
-          { path: 'videos', element: withSuspense(<AdminVideosPage />) },
-          { path: 'shs', element: withSuspense(<AdminShsPage />) },
-          { path: 'announcements', element: withSuspense(<AdminAnnouncementsPage />) },
-          { path: 'feedback', element: withSuspense(<AdminFeedbackPage />) },
-          { path: 'audit-log', element: withSuspense(<AdminAuditLogPage />) },
-          { path: 'system', element: withSuspense(<AdminSystemPage />) },
-          { path: 'settings', element: withSuspense(<AdminSettingsPage />) },
-          { path: 'reports', element: withSuspense(<AdminReportsPage />) },
-          { path: 'team', element: withSuspense(<AdminTeamPage />) },
-          { path: 'platform-settings', element: withSuspense(<AdminPlatformSettingsPage />) },
+          { path: '/login', element: <LoginPage /> },
+          { path: '/signup', element: <SignupPage /> },
+          { path: '/forgot-password', element: <ForgotPasswordPage /> },
+          { path: '/reset-password', element: <ResetPasswordPage /> },
+          { path: '/verify-email', element: <VerifyEmailPage /> },
+          { path: '/accept-admin-invite', element: withSuspense(<AcceptAdminInvitePage />) },
+          { path: '/auth/callback', element: <AuthCallbackPage /> },
         ],
       },
+      {
+        element: <RequireAuth />,
+        children: [{ path: '/', element: <AppLayout />, children: appRoutes }],
+      },
+      {
+        path: '/admin',
+        element: withSuspense(<RequireAdmin />),
+        children: [
+          {
+            element: withSuspense(<AdminLayout />),
+            children: [
+              { index: true, element: withSuspense(<AdminOverviewPage />) },
+              { path: 'users', element: withSuspense(<AdminUsersPage />) },
+              { path: 'users/:userId', element: withSuspense(<AdminUserDetailPage />) },
+              { path: 'ai-usage', element: withSuspense(<AdminAiUsagePage />) },
+              { path: 'content', element: withSuspense(<AdminContentPage />) },
+              { path: 'learning', element: withSuspense(<AdminLearningPage />) },
+              { path: 'videos', element: withSuspense(<AdminVideosPage />) },
+              { path: 'shs', element: withSuspense(<AdminShsPage />) },
+              { path: 'announcements', element: withSuspense(<AdminAnnouncementsPage />) },
+              { path: 'feedback', element: withSuspense(<AdminFeedbackPage />) },
+              { path: 'audit-log', element: withSuspense(<AdminAuditLogPage />) },
+              { path: 'system', element: withSuspense(<AdminSystemPage />) },
+              { path: 'settings', element: withSuspense(<AdminSettingsPage />) },
+              { path: 'reports', element: withSuspense(<AdminReportsPage />) },
+              { path: 'team', element: withSuspense(<AdminTeamPage />) },
+              { path: 'platform-settings', element: withSuspense(<AdminPlatformSettingsPage />) },
+            ],
+          },
+        ],
+      },
+      ...devRoutes,
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
-  ...devRoutes,
-  { path: '*', element: <NotFoundPage /> },
 ];
 
 export const createAppRouter = () => createBrowserRouter(routes);

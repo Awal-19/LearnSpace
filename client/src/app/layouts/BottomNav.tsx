@@ -9,7 +9,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-surface/92 backdrop-blur-md dark:border-onPrimary/15 dark:bg-primary-950/92 lg:hidden"
+      className="glass-shell fixed inset-x-0 bottom-0 z-30 border-t lg:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <ul className="mx-auto flex h-16 max-w-xl items-stretch justify-around px-2">

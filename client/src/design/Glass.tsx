@@ -18,10 +18,8 @@ export function GlassCard({
   return (
     <div
       className={cn(
-        'specular-rim min-w-0 rounded-[28px] p-5 shadow-md backdrop-blur-[var(--backdrop-blur)] backdrop-saturate-150 transition-all duration-base ease-soft sm:p-6 dark:shadow-[0_16px_40px_-8px_rgba(0,0,0,0.45),inset_0_1px_1px_0_rgba(255,255,255,0.28)]',
-        bright
-          ? 'glass-white'
-          : 'border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))]',
+        'specular-rim min-w-0 rounded-[28px] p-5 transition-all duration-base ease-soft sm:p-6',
+        bright ? 'glass-white' : 'liquid-glass',
         className,
       )}
       {...rest}
@@ -29,16 +27,10 @@ export function GlassCard({
   );
 }
 
-/** Nested translucent glass panel for toolbars, filters, and grouped controls. */
+/** Nested translucent glass panel for toolbars, filters, and grouped controls (no nested blur). */
 export function GlassPanel({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn(
-        'min-w-0 rounded-xl border border-line/80 bg-surface2/60 p-3.5 backdrop-blur-[var(--backdrop-blur)] dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]',
-        className,
-      )}
-      {...rest}
-    />
+    <div className={cn('liquid-glass-subtle min-w-0 rounded-xl p-3.5', className)} {...rest} />
   );
 }
 
@@ -157,7 +149,7 @@ export function Tabs<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex flex-wrap gap-1 rounded-xl border border-line/70 bg-surface2/80 p-1 backdrop-blur-md dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]',
+        'inline-flex flex-wrap gap-1 rounded-xl border border-[rgb(var(--glass-border))] bg-surface/65 p-1 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06]',
         className,
       )}
     >
@@ -174,8 +166,8 @@ export function Tabs<T extends string>({
             className={cn(
               'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-base ease-soft',
               active
-                ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
-                : 'text-muted hover:bg-onPrimary/[0.08] hover:text-fg',
+                ? 'bg-primary-600 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
+                : 'text-muted hover:bg-surface/60 hover:text-fg dark:hover:bg-onPrimary/[0.08]',
             )}
           >
             {Icon ? (

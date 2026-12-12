@@ -43,7 +43,7 @@ export function AcceptAdminInvitePage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-app p-6">
+    <div className="flex min-h-screen items-center justify-center p-6">
       <Card className="w-full max-w-md p-6">
         <div className="flex justify-center">
           <BrandLogo variant="mark" size="lg" decorative />

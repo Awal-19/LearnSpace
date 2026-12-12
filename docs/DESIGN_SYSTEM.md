@@ -43,3 +43,27 @@ All paired semantic tokens in `client/src/design/tokens.css` meet WCAG 2.1 AA (`
 - Primary CTA fill: `#1769E8` (text `#FFFFFF`)
 - Muted footer ink: `#475569`
 - Warning / withdrawal link: `#B91C1C`
+
+---
+
+## 4. Single Background Layer & Frosted Glass Architecture
+
+LearnSpace renders **one** fixed background layer ([`AppBackdrop.tsx`](../client/src/app/AppBackdrop.tsx)) via [`RootShell.tsx`](../client/src/app/RootShell.tsx) above every route so toggling between Light and Dark mode **never** reloads, remounts, crops, or moves the photograph.
+
+### Per-Area Photos (chosen by route/learner type, never by theme)
+
+All backdrop assets live locally in `client/public/brand/` as responsive AVIF & WebP (`768`, `1280`, `1920` px) with immutable 1-year caching in [`client/nginx.conf`](../client/nginx.conf). They are original architectural interiors with no identifiable people, text, logos, or watermarks.
+
+| Area         | Route / Learner                   | Assets                                      | 1280px Size                 |
+| :----------- | :-------------------------------- | :------------------------------------------ | :-------------------------- |
+| `university` | Default student dashboard & pages | `bg-university-{768,1280,1920}.{avif,webp}` | 42.5 KB AVIF / 67.1 KB WebP |
+| `shs`        | SHS student dashboard & spaces    | `bg-shs-{768,1280,1920}.{avif,webp}`        | 54.1 KB AVIF / 86.8 KB WebP |
+| `admin`      | `/admin` & Super Admin console    | `bg-admin-{768,1280,1920}.{avif,webp}`      | 46.8 KB AVIF / 80.7 KB WebP |
+| `auth`       | Login, sign-up, verify, invite    | Reuses `bg-university-*`                    | 42.5 KB AVIF / 67.1 KB WebP |
+
+### Mode Tint & Glass Tokens (`client/src/design/tokens.css`)
+
+- **Light Mode:** Cool white-blue tint (`20–34%` opacity) with soft top-right Sun Yellow (`24%`) and bottom-left Coral (`16%`) glows. Panels use bright frosted white glass (`--glass-bg: 255 255 255 / 0.58`, `--glass-bg-shell: 255 255 255 / 0.6`, `--backdrop-blur: 20px`, `--backdrop-saturate: 1.5`), `1px` crisp white border, inner top highlight, and soft blue-tinted shadow. Text uses `#0F1B3D` (`--color-text`) and `#3A4A70` (`--color-text-muted`). Selected sidebar items use a white glass pill with a Sun Yellow icon badge and no left bar.
+- **Dark Mode:** Navy tint (`60–70%` opacity) with subtle yellow/coral/blue glows and dark translucent navy glass (`--glass-bg: 15 27 61 / 0.66`).
+- **Pre-paint & Persistence:** [`client/public/theme-init.js`](../client/public/theme-init.js) sets `.dark`, `data-theme`, `colorScheme`, and `<meta name="theme-color">` before first paint. Authenticated toggles persist to both `localStorage['ls-theme']` and `PATCH /users/me/settings`. Only the tint layer and panel colours transition (`--dur-theme: 250ms`), respecting `prefers-reduced-motion`.
+- **Resilience & Fallbacks:** A solid gradient fallback renders underneath; `Save-Data` and image load errors fall back gracefully without blanking the app; `backdrop-filter` is restricted to large surfaces (`.glass-shell`, `.liquid-glass`, hero cards) with `@supports not (backdrop-filter: blur(1px))` and `@media (prefers-reduced-transparency: reduce)` solid translucent fallbacks (`--glass-fallback-bg`).

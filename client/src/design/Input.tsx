@@ -16,7 +16,7 @@ interface FieldChromeProps {
 
 const controlClasses = (error?: string) =>
   cn(
-    'w-full rounded-xl border bg-surface px-3.5 text-sm text-fg shadow-sm placeholder:text-muted/70',
+    'w-full rounded-xl border bg-surface/85 px-3.5 text-sm text-fg shadow-sm placeholder:text-[rgb(var(--color-placeholder))]',
     'transition duration-fast ease-soft focus:bg-surface dark:bg-surface2/40 dark:shadow-none',
     'focus-visible:ring-offset-0',
     error

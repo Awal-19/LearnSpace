@@ -19,7 +19,7 @@ export const CHART_TEXT = 'rgb(var(--color-text))';
 export const DEFAULT_SUBJECT_COLOR = '#2563EB';
 
 export const META_THEME_COLORS = {
-  light: '#0F1B3D',
+  light: '#EEF4FC',
   dark: '#0B1220',
 } as const;
 

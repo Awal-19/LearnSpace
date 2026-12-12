@@ -40,7 +40,7 @@ export function RequireAdmin() {
 
   if (status === 'loading') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-app p-6">
+      <div className="flex min-h-screen items-center justify-center p-6">
         <Spinner />
       </div>
     );
@@ -99,7 +99,7 @@ export function RequireAdmin() {
     };
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-app rybw-canvas p-6">
+      <div className="flex min-h-screen items-center justify-center rybw-canvas p-6">
         <GlassCard className="w-full max-w-md p-6">
           <div className="flex justify-center">
             <BrandLogo variant="mark" size="lg" decorative />
@@ -159,7 +159,7 @@ export function RequireAdmin() {
       return <Navigate to="/verify-email" replace />;
     }
     return (
-      <div className="flex min-h-screen items-center justify-center bg-app rybw-canvas p-6">
+      <div className="flex min-h-screen items-center justify-center rybw-canvas p-6">
         <GlassCard className="max-w-md p-6 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger">
             <ShieldAlert className="h-6 w-6" aria-hidden="true" />
@@ -186,7 +186,7 @@ export function RequireAdmin() {
 
   if (unlockQuery.isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-app p-6">
+      <div className="flex min-h-screen items-center justify-center p-6">
         <Spinner />
       </div>
     );
@@ -210,7 +210,7 @@ export function RequireAdmin() {
     };
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-app rybw-canvas p-6">
+      <div className="flex min-h-screen items-center justify-center rybw-canvas p-6">
         <GlassCard className="w-full max-w-md p-6">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-highlightYellow text-onYellow shadow-sm">
             <Lock className="h-6 w-6" aria-hidden="true" />

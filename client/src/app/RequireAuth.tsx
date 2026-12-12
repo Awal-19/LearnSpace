@@ -6,7 +6,7 @@ import { useAuth } from './AuthContext';
 function FullPageLoading() {
   return (
     <div
-      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-app rybw-canvas p-6"
+      className="flex min-h-screen flex-col items-center justify-center gap-4 rybw-canvas p-6"
       role="status"
       aria-label="Loading"
     >

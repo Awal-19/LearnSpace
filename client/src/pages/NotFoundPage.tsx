@@ -3,7 +3,7 @@ import { EmptyState } from '../design';
 
 export function NotFoundPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-app rybw-canvas p-6">
+    <div className="flex min-h-screen items-center justify-center rybw-canvas p-6">
       <EmptyState
         brand
         title="Page not found"
