@@ -1,6 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { API_BASE_URL, ApiError, getAccessToken } from '../../lib/apiClient';
-import type { AiAction, MessageAttachment, RagSource, ResponseStyle } from './chatApi';
+import type {
+  AiAction,
+  MessageAttachment,
+  PublicChatQuiz,
+  RagSource,
+  ResponseStyle,
+} from './chatApi';
 
 export interface StreamHandlers {
   onMeta?: (data: {
@@ -13,6 +19,8 @@ export interface StreamHandlers {
   onDelta?: (text: string) => void;
   onReplace?: (text: string) => void;
   onReasoning?: (text: string) => void;
+  onQuizStatus?: (status: { message: string; progress?: number; total?: number }) => void;
+  onQuiz?: (quiz: PublicChatQuiz) => void;
   onDone?: (data: {
     messageId: string;
     usage: { inputTokens: number; outputTokens: number };
@@ -161,6 +169,12 @@ export function useChatStream() {
               handlers.onReplace?.((parsed as { text: string }).text);
             } else if (evt.event === 'reasoning') {
               handlers.onReasoning?.((parsed as { text: string }).text);
+            } else if (evt.event === 'quiz_status') {
+              handlers.onQuizStatus?.(
+                parsed as { message: string; progress?: number; total?: number },
+              );
+            } else if (evt.event === 'quiz') {
+              handlers.onQuiz?.(parsed as PublicChatQuiz);
             } else if (evt.event === 'done') {
               handlers.onDone?.(
                 parsed as {

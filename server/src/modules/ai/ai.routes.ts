@@ -186,6 +186,14 @@ export function aiRouter({ ai, transcribe, env, isEmailVerified }: AiRouterDeps)
           ensureStreamHeaders();
           writeSse(res, 'reasoning', { text });
         },
+        onQuizStatus(status) {
+          ensureStreamHeaders();
+          writeSse(res, 'quiz_status', status);
+        },
+        onQuiz(quiz) {
+          ensureStreamHeaders();
+          writeSse(res, 'quiz', quiz);
+        },
         onDone(done) {
           ensureStreamHeaders();
           writeSse(res, 'done', done);
@@ -236,6 +244,96 @@ export function aiRouter({ ai, transcribe, env, isEmailVerified }: AiRouterDeps)
         hints,
       });
       res.json(result);
+    }),
+  );
+
+  // Interactive in-chat quizzes: draft save, server-side marking, self-mark, Save to Study, flashcards
+  const quizDraftSchema = z.object({ draftAnswers: z.record(z.unknown()) }).strict();
+  const quizSubmitSchema = z
+    .object({
+      answers: z.record(z.unknown()),
+      durationSeconds: z.number().int().min(0).max(86_400).optional(),
+    })
+    .strict();
+  const quizSelfMarkSchema = z
+    .object({
+      attemptId: z.string().uuid(),
+      questionId: z.string().uuid(),
+      isCorrect: z.boolean(),
+    })
+    .strict();
+  const saveToStudySchema = z
+    .object({ courseId: z.string().uuid().nullable().optional() })
+    .strict();
+
+  router.patch(
+    '/ai/quizzes/:quizId/draft',
+    auth,
+    verified,
+    validateBody(quizDraftSchema),
+    asyncHandler(async (req, res) => {
+      const quizId = parseUuidParam(req.params.quizId);
+      res.json(await ai.saveQuizDraft(req.user!.id, quizId, req.body.draftAnswers));
+    }),
+  );
+
+  router.post(
+    '/ai/quizzes/:quizId/submit',
+    auth,
+    verified,
+    aiRateLimiter,
+    validateBody(quizSubmitSchema),
+    asyncHandler(async (req, res) => {
+      const quizId = parseUuidParam(req.params.quizId);
+      res.json(await ai.submitQuiz(req.user!.id, quizId, req.body));
+    }),
+  );
+
+  router.post(
+    '/ai/quizzes/:quizId/self-mark',
+    auth,
+    verified,
+    validateBody(quizSelfMarkSchema),
+    asyncHandler(async (req, res) => {
+      const quizId = parseUuidParam(req.params.quizId);
+      res.json(
+        await ai.selfMarkQuiz(
+          req.user!.id,
+          quizId,
+          req.body.attemptId,
+          req.body.questionId,
+          req.body.isCorrect,
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    '/ai/quizzes/:quizId/save-to-study',
+    auth,
+    verified,
+    validateBody(saveToStudySchema),
+    asyncHandler(async (req, res) => {
+      const quizId = parseUuidParam(req.params.quizId);
+      res.json(await ai.saveQuizToStudy(req.user!.id, quizId, req.body.courseId));
+    }),
+  );
+
+  router.post(
+    '/ai/quizzes/:quizId/flashcards-from-mistakes',
+    auth,
+    verified,
+    asyncHandler(async (req, res) => {
+      const quizId = parseUuidParam(req.params.quizId);
+      res.status(201).json(await ai.flashcardsFromMistakes(req.user!.id, quizId));
+    }),
+  );
+
+  router.get(
+    '/ai/weak-topics',
+    auth,
+    asyncHandler(async (req, res) => {
+      res.json(await ai.getWeakTopics(req.user!.id));
     }),
   );
 

@@ -24,6 +24,7 @@ import {
   type MessageAttachment,
 } from './chatApi';
 import { formatBytes } from './imagePrep';
+import { ChatQuizCard } from './ChatQuizCard';
 import { MarkdownContent } from './MarkdownContent';
 import {
   createTrackedBlobUrl,
@@ -313,11 +314,13 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-600 dark:bg-primary-400 [animation-delay:150ms]" />
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-600 dark:bg-primary-400 [animation-delay:300ms]" />
             </span>
-            <span>Thinking…</span>
+            <span>{msg.quizStatus?.message ?? 'Thinking…'}</span>
           </div>
-        ) : msg.status === 'error' ? null : (
+        ) : msg.status === 'error' ? null : msg.quiz ? null : (
           <p className="text-sm italic text-muted">No response generated.</p>
         )}
+
+        {msg.quiz ? <ChatQuizCard quiz={msg.quiz} onSendFollowUp={onSendFollowUp} /> : null}
 
         {msg.status === 'partial' && !generating ? (
           <div className="flex flex-wrap items-center gap-2 text-xs text-highlightYellowText dark:text-highlightYellowText">

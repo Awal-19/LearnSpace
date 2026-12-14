@@ -1004,7 +1004,7 @@ ${source.sourceText}`;
             : {};
 
       const quizzes = await prisma.quiz.findMany({
-        where: { userId, ...courseFilter },
+        where: { userId, savedToStudy: true, ...courseFilter },
         orderBy: { createdAt: 'desc' },
         include: {
           _count: { select: { questions: true } },
@@ -1096,11 +1096,18 @@ ${source.sourceText}`;
         title: quiz.title,
         topic: quiz.topic,
         courseId: (quiz as { courseId?: string | null }).courseId ?? null,
-        questions: quiz.questions.map((q) => ({
-          id: q.id,
-          prompt: q.prompt,
-          options: q.options as string[],
-        })),
+        questions: quiz.questions.map((q) => {
+          const opts = Array.isArray(q.options)
+            ? q.options.map((o) =>
+                typeof o === 'string' ? o : String((o as { text?: string }).text ?? ''),
+              )
+            : [];
+          return {
+            id: q.id,
+            prompt: q.prompt,
+            options: opts,
+          };
+        }),
       };
     },
 
@@ -1117,11 +1124,18 @@ ${source.sourceText}`;
         title: quiz.title,
         topic: quiz.topic,
         courseId: (quiz as { courseId?: string | null }).courseId ?? null,
-        questions: quiz.questions.map((q) => ({
-          id: q.id,
-          prompt: q.prompt,
-          options: q.options as string[],
-        })),
+        questions: quiz.questions.map((q) => {
+          const opts = Array.isArray(q.options)
+            ? q.options.map((o) =>
+                typeof o === 'string' ? o : String((o as { text?: string }).text ?? ''),
+              )
+            : [];
+          return {
+            id: q.id,
+            prompt: q.prompt,
+            options: opts,
+          };
+        }),
       };
     },
 
@@ -1185,12 +1199,13 @@ ${source.sourceText}`;
       let score = 0;
       const results = quiz.questions.map((q, idx) => {
         const chosenIndex = input.answers[idx] ?? null;
-        const correct = chosenIndex === q.correctIndex;
+        const targetIndex = q.correctIndex ?? 0;
+        const correct = chosenIndex === targetIndex;
         if (correct) score += 1;
         return {
           questionId: q.id,
           chosenIndex,
-          correctIndex: q.correctIndex,
+          correctIndex: targetIndex,
           correct,
           explanation: q.explanation,
         };

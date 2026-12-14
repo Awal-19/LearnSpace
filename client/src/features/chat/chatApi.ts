@@ -27,6 +27,70 @@ export interface RagSource {
   section: number;
 }
 
+export type QuizQuestionType =
+  'single_choice' | 'true_false' | 'fill_blank' | 'multi_select' | 'short_answer' | 'theory';
+
+export interface QuizOption {
+  id: string;
+  text: string;
+}
+
+export interface PublicQuizQuestion {
+  id: string;
+  position: number;
+  type: QuizQuestionType;
+  stem: string;
+  options: QuizOption[];
+  topic: string | null;
+  difficulty: string | null;
+  sourceRef: string | null;
+}
+
+export interface PublicQuizAttemptResult {
+  attemptId: string;
+  score: number;
+  total: number;
+  percentage: number;
+  durationSeconds: number | null;
+  summary: string;
+  takenAt: string;
+  weakTopics: Array<{
+    topic: string;
+    mistakes: number;
+    total: number;
+    lessonId?: string | null;
+    deckId?: string | null;
+  }>;
+  results: Array<{
+    questionId: string;
+    type: QuizQuestionType;
+    stem: string;
+    options: QuizOption[];
+    topic: string | null;
+    sourceRef: string | null;
+    correct: boolean;
+    studentAnswer: unknown;
+    correctAnswer: unknown;
+    explanation: string;
+    aiFeedback?: string | null;
+  }>;
+}
+
+export interface PublicChatQuiz {
+  id: string;
+  title: string;
+  topic: string | null;
+  quizType: string;
+  difficulty: string;
+  sourceLabel: string | null;
+  courseId: string | null;
+  savedToStudy: boolean;
+  questionCount: number;
+  questions: PublicQuizQuestion[];
+  draftAnswers: Record<string, unknown> | null;
+  latestAttempt: PublicQuizAttemptResult | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -38,6 +102,8 @@ export interface ChatMessage {
   createdAt: string;
   sources?: RagSource[];
   attachments?: MessageAttachment[];
+  quizStatus?: { message: string; progress?: number; total?: number } | null;
+  quiz?: PublicChatQuiz | null;
   errorMessage?: string;
 }
 
@@ -240,4 +306,52 @@ export async function fetchAttachmentBlob(url: string): Promise<Blob> {
     throw new Error('Could not load attachment');
   }
   return res.blob();
+}
+
+export function saveChatQuizDraft(quizId: string, draftAnswers: Record<string, unknown>) {
+  return request<{ ok: true }>(`/ai/quizzes/${quizId}/draft`, {
+    method: 'PATCH',
+    body: { draftAnswers },
+  });
+}
+
+export function submitChatQuiz(
+  quizId: string,
+  body: { answers: Record<string, unknown>; durationSeconds?: number },
+) {
+  return request<PublicQuizAttemptResult>(`/ai/quizzes/${quizId}/submit`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export function selfMarkChatQuiz(
+  quizId: string,
+  body: { attemptId: string; questionId: string; isCorrect: boolean },
+) {
+  return request<PublicQuizAttemptResult>(`/ai/quizzes/${quizId}/self-mark`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export function saveChatQuizToStudy(quizId: string, courseId?: string | null) {
+  return request<{ id: string; savedToStudy: boolean; courseId: string | null }>(
+    `/ai/quizzes/${quizId}/save-to-study`,
+    {
+      method: 'POST',
+      body: courseId !== undefined ? { courseId } : {},
+    },
+  );
+}
+
+export function createFlashcardsFromMistakes(quizId: string) {
+  return request<{ deckId: string; title: string; cardCount: number }>(
+    `/ai/quizzes/${quizId}/flashcards-from-mistakes`,
+    { method: 'POST' },
+  );
+}
+
+export function getWeakTopics() {
+  return request<Array<{ topic: string; mistakes: number; total: number }>>('/ai/weak-topics');
 }

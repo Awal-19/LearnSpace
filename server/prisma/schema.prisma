@@ -518,6 +518,7 @@ model User {
   gradeRecords   GradeRecord[]
   quizzes        Quiz[]
   quizAttempts   QuizAttempt[]
+  attemptAnswers AttemptAnswer[]
   studyDocuments           StudyDocument[]
   documentChunks           DocumentChunk[]
   attachments              MessageAttachment[]
@@ -685,6 +686,7 @@ model Conversation {
   course      Course?             @relation(fields: [courseId], references: [id], onDelete: SetNull)
   messages    Message[]
   attachments MessageAttachment[]
+  quizzes     Quiz[]
 
   @@index([userId, updatedAt(sort: Desc)])
   @@index([userId, courseId])
@@ -708,6 +710,7 @@ model Message {
   conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   attachments  MessageAttachment[]
+  quiz         Quiz?
 
   @@index([conversationId, createdAt])
   @@map("messages")
@@ -1077,56 +1080,100 @@ model ReviewLog {
 }
 
 model Quiz {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String   @db.Uuid
-  noteId    String?  @db.Uuid
-  courseId  String?  @db.Uuid
-  title     String   @db.VarChar(150)
-  topic     String?
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @db.Uuid
+  noteId         String?  @db.Uuid
+  courseId       String?  @db.Uuid
+  messageId      String?  @unique @db.Uuid
+  conversationId String?  @db.Uuid
+  title          String   @db.VarChar(150)
+  topic          String?
+  quizType       String   @default("objective") @db.VarChar(32)
+  difficulty     String   @default("medium") @db.VarChar(24)
+  sourceLabel    String?  @db.VarChar(255)
+  savedToStudy   Boolean  @default(true)
+  draftAnswers   Json?
+  generationMeta Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
   user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   note                  Note?                  @relation(fields: [noteId], references: [id], onDelete: SetNull)
   course                Course?                @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  message               Message?               @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  conversation          Conversation?          @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   questions             QuizQuestion[]
   attempts              QuizAttempt[]
+  attemptAnswers        AttemptAnswer[]
   generatedQuestionSets GeneratedQuestionSet[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, courseId])
+  @@index([conversationId])
   @@map("quizzes")
 }
 
 model QuizQuestion {
-  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  quizId       String @db.Uuid
-  position     Int
-  prompt       String
-  options      Json
-  correctIndex Int    @db.SmallInt
-  explanation  String
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quizId        String  @db.Uuid
+  position      Int
+  type          String  @default("single_choice") @db.VarChar(32)
+  prompt        String
+  options       Json
+  correctIndex  Int?    @db.SmallInt
+  correctAnswer Json?
+  explanation   String
+  topic         String? @db.VarChar(160)
+  difficulty    String? @db.VarChar(24)
+  sourceRef     String? @db.VarChar(160)
 
-  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  quiz           Quiz            @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  attemptAnswers AttemptAnswer[]
 
   @@index([quizId, position])
   @@map("quiz_questions")
 }
 
 model QuizAttempt {
-  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  quizId  String   @db.Uuid
-  userId  String   @db.Uuid
-  answers Json
-  score   Int      @db.SmallInt
-  total   Int      @db.SmallInt
-  takenAt DateTime @default(now()) @db.Timestamptz(3)
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quizId          String   @db.Uuid
+  userId          String   @db.Uuid
+  answers         Json
+  score           Int      @db.SmallInt
+  total           Int      @db.SmallInt
+  durationSeconds Int?
+  summary         String?
+  weakTopics      Json?
+  takenAt         DateTime @default(now()) @db.Timestamptz(3)
 
-  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz           Quiz            @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attemptAnswers AttemptAnswer[]
 
   @@index([quizId, takenAt])
   @@index([userId, takenAt])
   @@map("quiz_attempts")
+}
+
+model AttemptAnswer {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attemptId     String   @db.Uuid
+  quizId        String   @db.Uuid
+  questionId    String   @db.Uuid
+  userId        String   @db.Uuid
+  topic         String?  @db.VarChar(160)
+  isCorrect     Boolean
+  studentAnswer Json?
+  aiFeedback    String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  attempt  QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  quiz     Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, topic])
+  @@index([attemptId])
+  @@map("attempt_answers")
 }
 
 // ---------------------------------------------------------------- PDF lecture notes (RAG)

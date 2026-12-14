@@ -34,6 +34,22 @@ import { detectStructuredCountRequest, generateStructuredCountResponse } from '.
 import { logShsModerationFlag, screenShsChatContent } from '../shs/shs.safety';
 import { isMathProblem, verifyMathAnswer } from './mathVerify';
 import { acquireAiConcurrency, enforceAiQuota } from './aiQuota';
+import {
+  createFlashcardsFromMistakes,
+  enforceQuizDailyQuota,
+  getWeakTopicsForUser,
+  hydrateQuizForMessage,
+  saveChatQuizDraft,
+  saveQuizToStudy,
+  selfMarkAttemptQuestion,
+  submitChatQuiz,
+} from './chatQuiz.service';
+import {
+  generateStructuredQuizWithRetries,
+  parseQuizIntent,
+  type PublicChatQuiz,
+  type PublicQuizAttemptResult,
+} from './quizGenerator';
 import { wrapUntrustedContext } from '../../lib/fileSafety';
 import type {
   CreateConversationInput,
@@ -61,6 +77,7 @@ export interface PublicMessage {
   status: 'complete' | 'partial' | 'error';
   action: AiAction | null;
   attachments?: PublicAttachment[];
+  quiz?: PublicChatQuiz | null;
   createdAt: Date;
 }
 
@@ -83,6 +100,8 @@ export interface StreamSink {
   onDelta: (text: string) => void;
   onReplace?: (text: string) => void;
   onReasoning?: (text: string) => void;
+  onQuizStatus?: (data: { message: string; progress?: number; total?: number }) => void;
+  onQuiz?: (quiz: PublicChatQuiz) => void;
   onDone: (data: {
     messageId: string;
     usage: TokenUsage;
@@ -102,7 +121,10 @@ function toPublicConversation(c: Conversation): PublicConversation {
   };
 }
 
-function toPublicMessage(m: Message & { attachments?: MessageAttachment[] }): PublicMessage {
+function toPublicMessage(
+  m: Message & { attachments?: MessageAttachment[] },
+  quiz?: PublicChatQuiz | null,
+): PublicMessage {
   return {
     id: m.id,
     role: m.role,
@@ -112,6 +134,7 @@ function toPublicMessage(m: Message & { attachments?: MessageAttachment[] }): Pu
     ...(m.attachments && m.attachments.length > 0
       ? { attachments: m.attachments.map(toPublicAttachment) }
       : {}),
+    ...(quiz ? { quiz } : {}),
     createdAt: m.createdAt,
   };
 }
@@ -188,6 +211,33 @@ export interface AiService {
     signal: AbortSignal,
     sink: StreamSink,
   ): Promise<void>;
+  saveQuizDraft(
+    userId: string,
+    quizId: string,
+    draftAnswers: Record<string, unknown>,
+  ): Promise<{ ok: true }>;
+  submitQuiz(
+    userId: string,
+    quizId: string,
+    input: { answers: Record<string, unknown>; durationSeconds?: number },
+  ): Promise<PublicQuizAttemptResult>;
+  selfMarkQuiz(
+    userId: string,
+    quizId: string,
+    attemptId: string,
+    questionId: string,
+    isCorrect: boolean,
+  ): Promise<PublicQuizAttemptResult>;
+  saveQuizToStudy(
+    userId: string,
+    quizId: string,
+    courseId?: string | null,
+  ): Promise<{ id: string; savedToStudy: boolean; courseId: string | null }>;
+  flashcardsFromMistakes(
+    userId: string,
+    quizId: string,
+  ): Promise<{ deckId: string; title: string; cardCount: number }>;
+  getWeakTopics(userId: string): Promise<Array<{ topic: string; mistakes: number; total: number }>>;
 }
 
 export function createAiService({
@@ -275,9 +325,26 @@ export function createAiService({
       const hasMore = rows.length > query.limit;
       const sliced = (hasMore ? rows.slice(0, query.limit) : rows).reverse();
 
+      const msgIds = sliced.map((m) => m.id);
+      const linkedQuizIds = prisma.quiz?.findMany
+        ? await prisma.quiz
+            .findMany({
+              where: { messageId: { in: msgIds }, userId },
+              select: { id: true, messageId: true },
+            })
+            .catch(() => [])
+        : [];
+      const quizByMsgId = new Map<string, PublicChatQuiz>();
+      for (const qRow of linkedQuizIds) {
+        if (qRow.messageId) {
+          const hydrated = await hydrateQuizForMessage(prisma, userId, qRow.id).catch(() => null);
+          if (hydrated) quizByMsgId.set(qRow.messageId, hydrated);
+        }
+      }
+
       return {
         conversation: toPublicConversation(conv),
-        messages: sliced.map(toPublicMessage),
+        messages: sliced.map((m) => toPublicMessage(m, quizByMsgId.get(m.id) ?? null)),
         hasMore,
       };
     },
@@ -553,6 +620,180 @@ export function createAiService({
       );
       const combinedText = textParts.join('\n\n');
 
+      // Interactive in-chat quiz generation when requested
+      const hasPriorQuiz = prisma.quiz?.count
+        ? (await prisma.quiz.count({ where: { conversationId: conv.id, userId } }).catch(() => 0)) >
+          0
+        : false;
+      const quizIntent = parseQuizIntent(input.content, input.action, hasPriorQuiz);
+
+      if (quizIntent && prisma.quiz?.create) {
+        await enforceQuizDailyQuota(prisma, userId);
+
+        const priorTopics = hasPriorQuiz
+          ? await prisma.quiz
+              .findFirst({
+                where: { conversationId: conv.id, userId },
+                orderBy: { createdAt: 'desc' },
+                select: { topic: true, sourceLabel: true },
+              })
+              .catch(() => null)
+          : null;
+
+        const effectiveUserPrompt =
+          quizIntent.isFollowUpEdit && priorTopics?.topic
+            ? `${input.content.trim()} (Previous quiz topic: ${priorTopics.topic})`
+            : input.content.trim() || `Quiz me on recent conversation topic`;
+
+        sink.onQuizStatus?.({
+          message: 'Preparing your questions...',
+          progress: 0,
+          total: quizIntent.count,
+        });
+
+        const releaseConcurrency = acquireAiConcurrency(userId);
+        try {
+          const contextForQuiz = [
+            ragContext,
+            courseResourcesContext,
+            ...docSections,
+            priorLlmMessages
+              .slice(-4)
+              .map(
+                (m) => `${m.role}: ${typeof m.content === 'string' ? m.content.slice(0, 600) : ''}`,
+              )
+              .join('\n'),
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+
+          const gen = await generateStructuredQuizWithRetries({
+            llm,
+            userPrompt: effectiveUserPrompt,
+            contextMaterial: contextForQuiz,
+            learnerType: isShs ? 'shs' : 'university',
+            intent: quizIntent,
+            signal,
+            onProgress(doneCount, totalCount) {
+              sink.onQuizStatus?.({
+                message: `Preparing your questions... (${doneCount}/${totalCount})`,
+                progress: doneCount,
+                total: totalCount,
+              });
+            },
+          });
+
+          const leadText = gen.quiz.materialWarning
+            ? `${gen.quiz.leadIn}\n\nNote: ${gen.quiz.materialWarning}`
+            : gen.quiz.leadIn;
+          sink.onDelta(leadText);
+
+          const sourceLabel =
+            linkedAttachments[0]?.originalName ??
+            retrievedChunks[0]?.filename ??
+            priorTopics?.sourceLabel ??
+            null;
+
+          const createdQuiz = await prisma.quiz.create({
+            data: {
+              userId,
+              courseId: convCourseId,
+              messageId: assistantMessage.id,
+              conversationId: conv.id,
+              title: gen.quiz.title.slice(0, 150),
+              topic: quizIntent.topicHint.slice(0, 150),
+              quizType: gen.quiz.quizType,
+              difficulty: gen.quiz.difficulty,
+              sourceLabel,
+              savedToStudy: false,
+              generationMeta: {
+                model: gen.model,
+                inputTokens: gen.inputTokens,
+                outputTokens: gen.outputTokens,
+                retried: gen.retried,
+              },
+              questions: {
+                create: gen.quiz.questions.map((q, idx) => ({
+                  position: idx,
+                  type: q.type,
+                  prompt: q.stem,
+                  options: q.options as unknown as object,
+                  correctIndex: q.correctIndex,
+                  correctAnswer: q.correctAnswer as unknown as object,
+                  explanation: q.explanation,
+                  topic: q.topic,
+                  difficulty: q.difficulty,
+                  sourceRef: q.sourceRef,
+                })),
+              },
+            },
+            include: { questions: { orderBy: { position: 'asc' } } },
+          });
+
+          const publicQuiz = await hydrateQuizForMessage(prisma, userId, createdQuiz.id);
+          if (publicQuiz) {
+            sink.onQuiz?.(publicQuiz);
+          }
+
+          await prisma.$transaction([
+            prisma.message.update({
+              where: { id: assistantMessage.id },
+              data: {
+                content: leadText,
+                status: 'complete',
+                inputTokens: gen.inputTokens,
+                outputTokens: gen.outputTokens,
+                model: gen.model,
+              },
+            }),
+            prisma.aiUsageDaily.upsert({
+              where: { userId_day: { userId, day: dayDate } },
+              create: {
+                userId,
+                day: dayDate,
+                inputTokens: gen.inputTokens,
+                outputTokens: gen.outputTokens,
+              },
+              update: {
+                inputTokens: { increment: gen.inputTokens },
+                outputTokens: { increment: gen.outputTokens },
+              },
+            }),
+            prisma.conversation.update({
+              where: { id: conv.id },
+              data: {
+                ...(conv.title === 'New chat'
+                  ? { title: suggestConversationTitle(gen.quiz.title, input.action) }
+                  : {}),
+                updatedAt: new Date(),
+              },
+            }),
+          ]);
+
+          void recordUsageEvent(prisma, {
+            userId,
+            feature: 'quiz',
+            model: gen.model,
+            tokensIn: gen.inputTokens,
+            tokensOut: gen.outputTokens,
+            durationMs: 0,
+            status: 'success',
+          });
+
+          sink.onDone({
+            messageId: assistantMessage.id,
+            usage: { inputTokens: gen.inputTokens, outputTokens: gen.outputTokens },
+            promptVersion: activePromptVersion,
+            ...(conv.title === 'New chat'
+              ? { title: suggestConversationTitle(gen.quiz.title, input.action) }
+              : {}),
+          });
+          return;
+        } finally {
+          releaseConcurrency();
+        }
+      }
+
       const imageAttachments = linkedAttachments.filter((a) => a.kind === 'image');
       let userLlmContent: string | LLMContentPart[] = combinedText;
 
@@ -801,6 +1042,30 @@ export function createAiService({
       } finally {
         releaseSlot();
       }
+    },
+
+    saveQuizDraft(userId, quizId, draftAnswers) {
+      return saveChatQuizDraft(prisma, userId, quizId, draftAnswers);
+    },
+
+    submitQuiz(userId, quizId, input) {
+      return submitChatQuiz(prisma, llm, userId, quizId, input);
+    },
+
+    selfMarkQuiz(userId, quizId, attemptId, questionId, isCorrect) {
+      return selfMarkAttemptQuestion(prisma, userId, quizId, attemptId, questionId, isCorrect);
+    },
+
+    saveQuizToStudy(userId, quizId, courseId) {
+      return saveQuizToStudy(prisma, userId, quizId, courseId);
+    },
+
+    flashcardsFromMistakes(userId, quizId) {
+      return createFlashcardsFromMistakes(prisma, userId, quizId);
+    },
+
+    getWeakTopics(userId) {
+      return getWeakTopicsForUser(prisma, userId);
     },
   };
 }

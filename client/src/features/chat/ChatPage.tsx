@@ -862,6 +862,25 @@ function ChatPageView({
               return next;
             });
           },
+          onQuizStatus: (quizStatus) => {
+            setMessages((prev) => {
+              const next = prev.map((m) =>
+                m.id === currentAssistantId ? { ...m, quizStatus } : m,
+              );
+              messagesRef.current = next;
+              return next;
+            });
+          },
+          onQuiz: (quiz) => {
+            setMessages((prev) => {
+              const next = prev.map((m) =>
+                m.id === currentAssistantId ? { ...m, quiz, quizStatus: null } : m,
+              );
+              messagesRef.current = next;
+              syncConversationCaches(targetId, next, { updatedAt: new Date().toISOString() });
+              return next;
+            });
+          },
           onDone: ({ title }) => {
             setMessages((prev) => {
               const next = prev.map((m) =>
