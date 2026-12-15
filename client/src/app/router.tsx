@@ -7,6 +7,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SignupPage } from '../features/auth/SignupPage';
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage';
+import { WelcomePage } from '../features/auth/WelcomePage';
 import { MorePage } from '../pages/MorePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { BasePathProvider } from './basePath';
@@ -362,6 +363,7 @@ export const routes: RouteObject[] = [
       {
         element: <AuthLayout />,
         children: [
+          { path: '/welcome', element: <WelcomePage /> },
           { path: '/login', element: <LoginPage /> },
           { path: '/signup', element: <SignupPage /> },
           { path: '/forgot-password', element: <ForgotPasswordPage /> },

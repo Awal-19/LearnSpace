@@ -5,7 +5,13 @@ interface ProvidersResponse {
   google: boolean;
 }
 
-export function GoogleButton({ label = 'Continue with Google' }: { label?: string }) {
+export function GoogleButton({
+  label = 'Continue with Google',
+  dividerPosition = 'bottom',
+}: {
+  label?: string;
+  dividerPosition?: 'bottom' | 'top' | 'none';
+}) {
   const { data } = useQuery({
     queryKey: ['auth-providers'],
     queryFn: () => request<ProvidersResponse>('/auth/providers', { auth: false }),
@@ -15,11 +21,21 @@ export function GoogleButton({ label = 'Continue with Google' }: { label?: strin
 
   if (!data?.google) return null;
 
+  const divider = (
+    <div className="relative flex items-center text-[11px] font-semibold uppercase tracking-wider text-muted">
+      <div className="flex-1 border-t border-line" />
+      <span className="px-3">OR</span>
+      <div className="flex-1 border-t border-line" />
+    </div>
+  );
+
   return (
     <div className="space-y-4">
+      {dividerPosition === 'top' ? divider : null}
+
       <a
         href={`${API_BASE_URL}/auth/google`}
-        className="inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-white/95 bg-white/90 px-4 text-sm font-medium text-fg shadow-[0_2px_10px_rgba(15,23,42,0.05)] transition duration-fast ease-soft hover:bg-white hover:shadow-sm active:scale-[0.985] dark:border-white/10 dark:bg-white/[0.08] dark:hover:bg-white/[0.12]"
+        className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full border border-[rgb(var(--color-input-border))] bg-surface px-5 text-sm font-semibold text-fg shadow-sm transition duration-fast ease-soft hover:-translate-y-0.5 hover:bg-surface2 hover:shadow-md active:translate-y-0 active:scale-[0.985] dark:border-onPrimary/25 dark:bg-onPrimary/[0.08] dark:text-onPrimary dark:hover:bg-onPrimary/[0.15]"
       >
         <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -42,11 +58,7 @@ export function GoogleButton({ label = 'Continue with Google' }: { label?: strin
         {label}
       </a>
 
-      <div className="relative flex items-center text-[11px] font-medium uppercase tracking-wider text-muted/80">
-        <div className="flex-1 border-t border-line/70" />
-        <span className="px-3">OR</span>
-        <div className="flex-1 border-t border-line/70" />
-      </div>
+      {dividerPosition === 'bottom' ? divider : null}
     </div>
   );
 }

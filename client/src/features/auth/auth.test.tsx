@@ -11,6 +11,7 @@ import { PrivacyPolicyPage } from '../legal/PrivacyPolicyPage';
 import { TermsPage } from '../legal/TermsPage';
 import { LoginPage } from './LoginPage';
 import { SignupPage } from './SignupPage';
+import { WelcomePage } from './WelcomePage';
 
 beforeAll(() => {
   if (typeof HTMLDialogElement !== 'undefined') {
@@ -64,6 +65,54 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setAccessToken(null);
   setRefreshHandler(null);
+});
+
+describe('WelcomePage', () => {
+  it('renders Create an Account, Login here, and connects Google sign-up when enabled', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ google: true }), { status: 200 })),
+    );
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ToastProvider>
+          <AuthContext.Provider
+            value={{
+              status: 'unauthenticated',
+              user: null,
+              setSession: vi.fn(),
+              updateUser: vi.fn(),
+              clearSession: vi.fn(),
+              logout: vi.fn(async () => undefined),
+              markEmailVerified: vi.fn(),
+            }}
+          >
+            <MemoryRouter initialEntries={['/']}>
+              <Routes>
+                <Route path="/" element={<WelcomePage />} />
+                <Route path="/signup" element={<SignupPage />} />
+                <Route path="/login" element={<LoginPage />} />
+              </Routes>
+            </MemoryRouter>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Welcome to LearnSpace!' })).toBeInTheDocument();
+    const createLink = screen.getByRole('link', { name: /Create an Account/i });
+    expect(createLink).toHaveAttribute('href', '/signup');
+
+    const googleLink = await screen.findByRole('link', { name: 'Sign up with Google' });
+    expect(googleLink.getAttribute('href')).toContain('/auth/google');
+
+    const loginLink = screen.getByRole('link', { name: 'Login here' });
+    expect(loginLink).toHaveAttribute('href', '/login');
+
+    await userEvent.click(createLink);
+    expect(await screen.findByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
+  });
 });
 
 describe('LoginPage (T-UI-01, T-UI-02, T-UI-03, T-UI-06)', () => {
@@ -271,7 +320,7 @@ describe('SignupPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Terms and Conditions' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Effective Date: November 18, 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/Effective Date: November 22, 2026/i)).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 2, name: '6. AI Assistant and AI-Generated Content' }),
     ).toBeInTheDocument();

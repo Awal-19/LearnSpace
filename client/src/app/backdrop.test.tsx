@@ -56,6 +56,8 @@ describe('AppBackdrop & fallback resilience', () => {
   });
 
   it('resolves backdrop area from route and learnerType, never theme', () => {
+    expect(resolveBackdropArea('/', null, false)).toBe('auth');
+    expect(resolveBackdropArea('/welcome', null, false)).toBe('auth');
     expect(resolveBackdropArea('/login', 'university')).toBe('auth');
     expect(resolveBackdropArea('/signup', 'shs')).toBe('auth');
     expect(resolveBackdropArea('/admin', 'university')).toBe('admin');

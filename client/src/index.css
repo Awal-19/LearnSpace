@@ -173,6 +173,16 @@
     contain: paint;
   }
 
+  /* Preserve sharp architectural clarity of the UCC Sam Jonah Library photo on Welcome & Auth pages */
+  .app-backdrop-root[data-backdrop-area='auth'] .app-backdrop-img {
+    filter: none;
+    transform: none;
+  }
+
+  .app-backdrop-root[data-backdrop-area='auth'] .app-backdrop-tint {
+    background: var(--auth-backdrop-tint);
+  }
+
   /*
    * App & Auth canvases are transparent so the single fixed `<AppBackdrop />`
    * photograph stays clearly visible in BOTH light and dark mode.
@@ -240,6 +250,24 @@
     box-shadow:
       var(--shadow-lg),
       inset 0 1px 1px rgb(var(--glass-inset));
+  }
+
+  .auth-hero-panel {
+    border: 1px solid rgb(var(--glass-border));
+    background: var(--auth-hero-panel-bg);
+    backdrop-filter: blur(14px) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(14px) saturate(var(--backdrop-saturate));
+    box-shadow:
+      var(--shadow-md),
+      inset 0 1px 0 rgb(var(--glass-inset));
+  }
+
+  .auth-footer-glass {
+    border: 1px solid rgb(var(--glass-border));
+    background: var(--auth-footer-bg);
+    backdrop-filter: blur(14px) saturate(var(--backdrop-saturate));
+    -webkit-backdrop-filter: blur(14px) saturate(var(--backdrop-saturate));
+    box-shadow: var(--shadow-sm);
   }
 
   /*
@@ -391,6 +419,8 @@
 @supports not (backdrop-filter: blur(1px)) {
   .auth-feature-card,
   .auth-form-glass,
+  .auth-hero-panel,
+  .auth-footer-glass,
   .app-hero-glass,
   .app-hero-warm,
   .admin-hero-band,
@@ -406,6 +436,8 @@
 @media (prefers-reduced-transparency: reduce) {
   .auth-feature-card,
   .auth-form-glass,
+  .auth-hero-panel,
+  .auth-footer-glass,
   .app-hero-glass,
   .app-hero-warm,
   .admin-hero-band,

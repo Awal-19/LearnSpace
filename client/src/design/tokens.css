@@ -121,6 +121,17 @@
       rgb(var(--backdrop-tint-mid)) 52%,
       rgb(var(--backdrop-tint-bottom)) 100%
     );
+  /* Subtle translucent scrim for the UCC Sam Jonah Library welcome/auth photo (Light mode) */
+  --auth-backdrop-tint:
+    radial-gradient(52% 48% at 88% 12%, rgb(var(--color-yellow-400) / 0.14), transparent 70%),
+    linear-gradient(
+      110deg,
+      rgb(241 246 255 / 0.68) 0%,
+      rgb(244 248 255 / 0.44) 48%,
+      rgb(235 244 255 / 0.34) 100%
+    );
+  --auth-hero-panel-bg: rgb(255 255 255 / 0.78);
+  --auth-footer-bg: rgb(255 255 255 / 0.82);
 
   /* Ambient RYWB glows, gradients & frosted-glass surfaces (Light mode: 52–62% white glass) */
   --glow-yellow: 255 200 61 / 0.24;
@@ -266,6 +277,17 @@
       rgb(var(--backdrop-tint-mid)) 52%,
       rgb(var(--backdrop-tint-bottom)) 100%
     );
+  /* Atmospheric translucent navy scrim for the UCC Sam Jonah Library welcome/auth photo (Dark mode) */
+  --auth-backdrop-tint:
+    radial-gradient(46% 44% at 88% 10%, rgb(var(--color-yellow-400) / 0.16), transparent 68%),
+    linear-gradient(
+      115deg,
+      rgb(11 18 32 / 0.76) 0%,
+      rgb(15 27 61 / 0.62) 52%,
+      rgb(11 18 32 / 0.56) 100%
+    );
+  --auth-hero-panel-bg: rgb(15 27 61 / 0.68);
+  --auth-footer-bg: rgb(11 18 32 / 0.78);
 
   --glow-yellow: 255 200 61 / 0.18;
   --glow-coral: 230 57 70 / 0.16;

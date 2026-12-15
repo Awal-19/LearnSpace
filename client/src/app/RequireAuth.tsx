@@ -1,7 +1,9 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { BrandLogo, Spinner } from '../design';
 import { setPendingVerifyEmail } from '../features/auth/pendingVerify';
+import { WelcomePage } from '../features/auth/WelcomePage';
 import { useAuth } from './AuthContext';
+import { AuthLayout } from './layouts/AuthLayout';
 
 function FullPageLoading() {
   return (
@@ -28,6 +30,15 @@ export function RequireAuth() {
 
   if (status === 'loading') return <FullPageLoading />;
   if (status === 'unauthenticated') {
+    // New & logged-out visitors at `/` see the dedicated Welcome landing page instead of being
+    // bounced to `/login`. Protected deep-links (`/notes`, `/courses`, etc.) still redirect to `/login?next=...`.
+    if (location.pathname === '/') {
+      return (
+        <AuthLayout>
+          <WelcomePage />
+        </AuthLayout>
+      );
+    }
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?next=${next}`} replace />;
   }

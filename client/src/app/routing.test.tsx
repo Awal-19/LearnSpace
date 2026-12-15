@@ -39,6 +39,27 @@ function renderAt(path: string, auth: Pick<AuthContextValue, 'status' | 'user'>)
 }
 
 describe('route protection (T-AUTH-15)', () => {
+  it('shows the Welcome landing page at / for unauthenticated visitors without login inputs', () => {
+    const router = renderAt('/', { status: 'unauthenticated', user: null });
+    expect(router.state.location.pathname).toBe('/');
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Welcome to LearnSpace!/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Create an Account/i })).toHaveAttribute(
+      'href',
+      '/signup',
+    );
+    expect(screen.getByRole('link', { name: /Login here/i })).toHaveAttribute('href', '/login');
+    expect(screen.getByText('Your Smart Learning Companion')).toBeInTheDocument();
+    expect(screen.getByText('Access Learning Materials')).toBeInTheDocument();
+    expect(screen.getByText('Track Your Progress')).toBeInTheDocument();
+    expect(screen.getByText('Achieve Your Goals')).toBeInTheDocument();
+    expect(screen.getByText('Secure • Reliable • Always Free')).toBeInTheDocument();
+    expect(screen.getByText('LearnSpace – Built for ambitious students.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+  });
+
   it('redirects unauthenticated users to /login and remembers where they were going', () => {
     const router = renderAt('/notes?x=1', { status: 'unauthenticated', user: null });
     expect(router.state.location.pathname).toBe('/login');

@@ -63,18 +63,17 @@ export const BACKDROP_CONFIG: Record<BackdropArea, BackdropConfig> = {
   },
   auth: {
     id: 'auth',
-    alt: '',
-    fallbackSrc: '/brand/bg-university-1280.webp',
-    avifSrcSet:
-      '/brand/bg-university-768.avif 768w, /brand/bg-university-1280.avif 1280w, /brand/bg-university-1920.avif 1920w',
-    webpSrcSet:
-      '/brand/bg-university-768.webp 768w, /brand/bg-university-1280.webp 1280w, /brand/bg-university-1920.webp 1920w',
+    alt: 'University of Cape Coast Sam Jonah Library',
+    fallbackSrc: '/brand/sam-jonah-library.jpg',
+    avifSrcSet: '/brand/sam-jonah-library-768.avif 768w, /brand/sam-jonah-library-1280.avif 1024w',
+    webpSrcSet: '/brand/sam-jonah-library-768.webp 768w, /brand/sam-jonah-library-1280.webp 1024w',
     sizes: '100vw',
-    objectPosition: 'center center',
+    objectPosition: 'center 22%',
   },
 };
 
 const AUTH_PATHS = new Set([
+  '/welcome',
   '/login',
   '/signup',
   '/forgot-password',
@@ -91,9 +90,11 @@ const AUTH_PATHS = new Set([
 export function resolveBackdropArea(
   pathname: string,
   learnerType?: 'university' | 'shs' | null,
+  isAuthenticated = true,
 ): BackdropArea {
   if (pathname.startsWith('/admin')) return 'admin';
   if (AUTH_PATHS.has(pathname)) return 'auth';
+  if (pathname === '/' && !isAuthenticated) return 'auth';
   if (learnerType === 'shs') return 'shs';
   return 'university';
 }

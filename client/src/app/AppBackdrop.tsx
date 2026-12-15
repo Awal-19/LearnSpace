@@ -11,8 +11,8 @@ import { BACKDROP_CONFIG, resolveBackdropArea } from './backdropConfig';
  */
 export function AppBackdrop() {
   const { pathname } = useLocation();
-  const { user } = useAuth();
-  const area = resolveBackdropArea(pathname, user?.learnerType);
+  const { status, user } = useAuth();
+  const area = resolveBackdropArea(pathname, user?.learnerType, status === 'authenticated');
   const config = BACKDROP_CONFIG[area];
 
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
