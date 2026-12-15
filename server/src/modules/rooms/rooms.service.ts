@@ -2243,6 +2243,9 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         urlCheck: providerHealth.urlCheck,
         authCheck: providerHealth.authCheck,
         roundTripCheck: providerHealth.roundTripCheck,
+        ...(providerHealth.livekitDiagnostics
+          ? { livekitDiagnostics: providerHealth.livekitDiagnostics }
+          : {}),
         recentRoomErrors: recentRoomErrors.map((e) => ({
           ...e,
           createdAt: e.createdAt.toISOString(),

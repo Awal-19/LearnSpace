@@ -2,7 +2,7 @@ import http from 'node:http';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
-import { loadEnv } from '../../config/env';
+import { loadEnv, sanitizeLiveKitEnvValue } from '../../config/env';
 import { createLogger } from '../../lib/logger';
 import { signAccessToken } from '../../lib/tokens';
 import { invalidateAppSettingsCache } from '../admin/admin.logging';
@@ -1013,7 +1013,27 @@ describe('Live study rooms service & access control', () => {
       expect(badHealth.authCheck.status).toBe('fail');
       expect(badHealth.authCheck.category).toBe('auth_failed');
       expect(badHealth.authCheck.detail).toContain('authentication failed');
+      expect(badHealth.authCheck.hint?.toLowerCase()).toContain(
+        'the key and secret must come from the same livekit project as the url',
+      );
       expect(badHealth.authCheck.detail).not.toContain('wrong-secret-never-logged');
+      expect(JSON.stringify(badHealth)).not.toContain('wrong-secret-never-logged');
+      expect(JSON.stringify(badHealth)).not.toContain('APIbadkey');
+      expect(badHealth.livekitDiagnostics).toMatchObject({
+        keyLength: 'APIbadkey'.length,
+        keyPrefix: 'APIb',
+        secretLength: 'wrong-secret-never-logged-1234567890'.length,
+        secretLooksMasked: false,
+        urlStartsWithWss: false,
+        urlEndsWithLivekitCloud: false,
+        projectHost: `127.0.0.1:${badPort}`,
+        rawDiffers: {
+          LIVEKIT_URL: false,
+          LIVEKIT_API_KEY: false,
+          LIVEKIT_API_SECRET: false,
+          any: false,
+        },
+      });
 
       const badSvc = createRoomsService({
         prisma: prisma as never,
@@ -1064,5 +1084,108 @@ describe('Live study rooms service & access control', () => {
     } finally {
       await new Promise<void>((resolve) => okSrv.close(() => resolve()));
     }
+  });
+
+  it('trims whitespace, line breaks, and quotes on LiveKit env vars and exposes safe copy-paste diagnostics without leaking secrets', async () => {
+    const dirtyUrl = '  "wss://learnspace-demo.livekit.cloud\r\n"  ';
+    const dirtyKey = "\n'APIX12345678901'\n";
+    const dirtySecret = ' "super-secret-value-never-reveal-123456\n" ';
+
+    expect(sanitizeLiveKitEnvValue(dirtyUrl)).toEqual({
+      value: 'wss://learnspace-demo.livekit.cloud',
+      rawDiffers: true,
+    });
+
+    const dirtyEnv = loadEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+      JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+      RTC_PROVIDER: 'livekit',
+      LIVEKIT_URL: dirtyUrl,
+      LIVEKIT_API_KEY: dirtyKey,
+      LIVEKIT_API_SECRET: dirtySecret,
+    });
+
+    expect(dirtyEnv.LIVEKIT_URL).toBe('wss://learnspace-demo.livekit.cloud');
+    expect(dirtyEnv.LIVEKIT_API_KEY).toBe('APIX12345678901');
+    expect(dirtyEnv.LIVEKIT_API_SECRET).toBe('super-secret-value-never-reveal-123456');
+    expect(dirtyEnv.LIVEKIT_ENV_RAW_DIFFERS).toEqual({
+      LIVEKIT_URL: true,
+      LIVEKIT_API_KEY: true,
+      LIVEKIT_API_SECRET: true,
+    });
+
+    // Check masked-secret detection (e.g. accidental copy of •••• bullets from LiveKit UI)
+    const maskedEnv = loadEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+      JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+      RTC_PROVIDER: 'livekit',
+      LIVEKIT_URL: ' "wss://learnspace-mt6hg75a.livekit.cloud" ',
+      LIVEKIT_API_KEY: 'APIX6e6t27EJxsC',
+      LIVEKIT_API_SECRET: '••••••••••••••••••••••••••••••••',
+    });
+    const maskedAdapter = createLiveKitAdapter(maskedEnv, createLogger(maskedEnv));
+    // Trigger missing/invalid bypass? No — use a local mock 401 server so checkHealth doesn't hit live internet
+    const srv401 = http.createServer((_req, res) => {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ code: 'unauthenticated', msg: 'invalid token' }));
+    });
+    await new Promise<void>((resolve) => srv401.listen(0, '127.0.0.1', resolve));
+    const port401 = (srv401.address() as { port: number }).port;
+    try {
+      const localMaskedEnv = loadEnv({
+        NODE_ENV: 'test',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+        JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+        RTC_PROVIDER: 'livekit',
+        LIVEKIT_URL: ` "ws://127.0.0.1:${port401}\n" `,
+        LIVEKIT_API_KEY: 'APIX6e6t27EJxsC',
+        LIVEKIT_API_SECRET: '••••••••••••••••••••••••••••••••',
+      });
+      const localMaskedAdapter = createLiveKitAdapter(localMaskedEnv, createLogger(localMaskedEnv));
+      const report = await localMaskedAdapter.checkHealth({ runRoundTrip: false });
+      expect(report.livekitDiagnostics?.keyPrefix).toBe('APIX');
+      expect(report.livekitDiagnostics?.keyLength).toBe(15);
+      expect(report.livekitDiagnostics?.secretLength).toBe(32);
+      expect(report.livekitDiagnostics?.secretLooksMasked).toBe(true);
+      expect(report.livekitDiagnostics?.rawDiffers.LIVEKIT_URL).toBe(true);
+      expect(report.livekitDiagnostics?.rawDiffers.any).toBe(true);
+      expect(report.authCheck.hint).toContain('masked bullet/asterisk');
+      expect(JSON.stringify(report)).not.toContain('APIX6e6t27EJxsC');
+      expect(JSON.stringify(report)).not.toContain('••••••••••••••••');
+    } finally {
+      await new Promise<void>((resolve) => srv401.close(() => resolve()));
+    }
+
+    // Confirm wss:// + .livekit.cloud booleans directly on cloud-format URL (without live network call by omitting secret)
+    const cloudUrlOnlyEnv = loadEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+      JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+      RTC_PROVIDER: 'livekit',
+      LIVEKIT_URL: '  "wss://learnspace-mt6hg75a.livekit.cloud"  ',
+      LIVEKIT_API_KEY: 'APIX6e6t27EJxsC',
+    });
+    const cloudReport = await createLiveKitAdapter(
+      cloudUrlOnlyEnv,
+      createLogger(cloudUrlOnlyEnv),
+    ).checkHealth({ runRoundTrip: false });
+    expect(cloudReport.livekitDiagnostics).toEqual({
+      keyLength: 15,
+      keyPrefix: 'APIX',
+      secretLength: 0,
+      secretLooksMasked: false,
+      urlStartsWithWss: true,
+      urlEndsWithLivekitCloud: true,
+      projectHost: 'learnspace-mt6hg75a.livekit.cloud',
+      rawDiffers: {
+        LIVEKIT_URL: true,
+        LIVEKIT_API_KEY: false,
+        LIVEKIT_API_SECRET: false,
+        any: true,
+      },
+    });
+    expect(maskedAdapter.isConfigured()).toBe(true);
   });
 });

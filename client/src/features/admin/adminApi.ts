@@ -1180,8 +1180,25 @@ export function adminUnsuspendUserFromRooms(userId: string, reason?: string) {
 export interface AdminLiveRoomsHealthCheck {
   status: 'ok' | 'warn' | 'fail' | 'skipped';
   detail: string;
+  hint?: string;
   latencyMs?: number;
   category?: string;
+}
+
+export interface AdminLiveKitDiagnostics {
+  keyLength: number;
+  keyPrefix: string | null;
+  secretLength: number;
+  secretLooksMasked: boolean;
+  urlStartsWithWss: boolean;
+  urlEndsWithLivekitCloud: boolean;
+  projectHost: string | null;
+  rawDiffers: {
+    LIVEKIT_URL: boolean;
+    LIVEKIT_API_KEY: boolean;
+    LIVEKIT_API_SECRET: boolean;
+    any: boolean;
+  };
 }
 
 export interface AdminLiveRoomsHealthResponse {
@@ -1199,10 +1216,11 @@ export interface AdminLiveRoomsHealthResponse {
       featureShsVideoRooms: boolean;
     };
   };
-  envVars: Array<{ name: string; present: boolean; required: boolean }>;
+  envVars: Array<{ name: string; present: boolean; required: boolean; rawDiffers?: boolean }>;
   urlCheck: AdminLiveRoomsHealthCheck & { valid: boolean; normalizedHost: string | null };
   authCheck: AdminLiveRoomsHealthCheck;
   roundTripCheck: AdminLiveRoomsHealthCheck;
+  livekitDiagnostics?: AdminLiveKitDiagnostics;
   recentRoomErrors: Array<{
     id: string;
     route: string;

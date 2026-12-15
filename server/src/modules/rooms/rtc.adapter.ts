@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Logger } from 'pino';
-import type { Env } from '../../config/env';
+import { sanitizeLiveKitEnvValue, type Env } from '../../config/env';
 
 export interface CreateRtcRoomInput {
   roomName: string;
@@ -65,18 +65,36 @@ export type RtcErrorCategory =
 export interface RtcHealthCheckItem {
   status: 'ok' | 'warn' | 'fail' | 'skipped';
   detail: string;
+  hint?: string;
   latencyMs?: number;
   category?: RtcErrorCategory;
+}
+
+export interface LiveKitHealthDiagnostics {
+  keyLength: number;
+  keyPrefix: string | null;
+  secretLength: number;
+  secretLooksMasked: boolean;
+  urlStartsWithWss: boolean;
+  urlEndsWithLivekitCloud: boolean;
+  projectHost: string | null;
+  rawDiffers: {
+    LIVEKIT_URL: boolean;
+    LIVEKIT_API_KEY: boolean;
+    LIVEKIT_API_SECRET: boolean;
+    any: boolean;
+  };
 }
 
 export interface RtcProviderHealthReport {
   provider: 'livekit' | 'daily' | 'mock' | 'none';
   overall: 'healthy' | 'degraded' | 'unhealthy';
   checkedAt: string;
-  envVars: Array<{ name: string; present: boolean; required: boolean }>;
+  envVars: Array<{ name: string; present: boolean; required: boolean; rawDiffers?: boolean }>;
   urlCheck: RtcHealthCheckItem & { valid: boolean; normalizedHost: string | null };
   authCheck: RtcHealthCheckItem;
   roundTripCheck: RtcHealthCheckItem;
+  livekitDiagnostics?: LiveKitHealthDiagnostics;
 }
 
 /**
@@ -141,10 +159,7 @@ export interface ParsedLiveKitUrl {
  * LiveKit Cloud dashboard URL (`https://cloud.livekit.io/...`).
  */
 export function parseLiveKitUrl(raw: string | undefined, isProd = false): ParsedLiveKitUrl {
-  const cleaned = (raw ?? '')
-    .trim()
-    .replace(/^['"]|['"]$/g, '')
-    .trim();
+  const cleaned = sanitizeLiveKitEnvValue(raw).value ?? '';
   if (!cleaned) {
     return {
       valid: false,
@@ -231,6 +246,7 @@ export function classifyLiveKitError(
 ): {
   category: RtcErrorCategory;
   reason: string;
+  hint?: string;
   httpStatus?: number;
   providerCode?: string;
 } {
@@ -258,9 +274,13 @@ export function classifyLiveKitError(
     combined.includes('unauthorized') ||
     combined.includes('could not validate')
   ) {
+    const projectHint = hostLabel
+      ? `The key and secret must come from the same LiveKit project as the URL (${hostLabel}).`
+      : 'The key and secret must come from the same LiveKit project as the URL.';
     return {
       category: 'auth_failed',
-      reason: `LiveKit authentication failed (${status ? `HTTP ${status}` : (providerCode ?? '401')}): ${rawMsg}. Verify LIVEKIT_API_KEY and LIVEKIT_API_SECRET match your LiveKit project.`,
+      reason: `LiveKit authentication failed (${status ? `HTTP ${status}` : (providerCode ?? '401')}): ${rawMsg}. ${projectHint}`,
+      hint: `${projectHint} Also check that LIVEKIT_API_KEY and LIVEKIT_API_SECRET are not swapped and that LIVEKIT_API_SECRET is the actual secret (not masked bullets ••••).`,
       httpStatus: status ?? 401,
       providerCode: providerCode ?? 'unauthenticated',
     };
@@ -342,10 +362,38 @@ export function classifyLiveKitError(
  * Logs exact secret-free diagnostics (with requestId) whenever a LiveKit call fails.
  */
 export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapter {
-  const rawUrl = env.LIVEKIT_URL?.trim() ?? '';
-  const apiKey = env.LIVEKIT_API_KEY?.trim() ?? '';
-  const apiSecret = env.LIVEKIT_API_SECRET?.trim() ?? '';
+  const cleanedUrlRes = sanitizeLiveKitEnvValue(env.LIVEKIT_URL);
+  const cleanedKeyRes = sanitizeLiveKitEnvValue(env.LIVEKIT_API_KEY);
+  const cleanedSecretRes = sanitizeLiveKitEnvValue(env.LIVEKIT_API_SECRET);
+
+  const rawUrl = cleanedUrlRes.value ?? '';
+  const apiKey = cleanedKeyRes.value ?? '';
+  const apiSecret = cleanedSecretRes.value ?? '';
   const parsedUrl = parseLiveKitUrl(rawUrl, env.NODE_ENV === 'production');
+
+  const rawDiffers = {
+    LIVEKIT_URL: Boolean(env.LIVEKIT_ENV_RAW_DIFFERS?.LIVEKIT_URL || cleanedUrlRes.rawDiffers),
+    LIVEKIT_API_KEY: Boolean(
+      env.LIVEKIT_ENV_RAW_DIFFERS?.LIVEKIT_API_KEY || cleanedKeyRes.rawDiffers,
+    ),
+    LIVEKIT_API_SECRET: Boolean(
+      env.LIVEKIT_ENV_RAW_DIFFERS?.LIVEKIT_API_SECRET || cleanedSecretRes.rawDiffers,
+    ),
+  };
+
+  const livekitDiagnostics: LiveKitHealthDiagnostics = {
+    keyLength: apiKey.length,
+    keyPrefix: apiKey.length > 0 ? apiKey.slice(0, 4) : null,
+    secretLength: apiSecret.length,
+    secretLooksMasked: /[•*·●▪]/.test(apiSecret),
+    urlStartsWithWss: rawUrl.toLowerCase().startsWith('wss://'),
+    urlEndsWithLivekitCloud: rawUrl.toLowerCase().endsWith('.livekit.cloud'),
+    projectHost: parsedUrl.hostLabel,
+    rawDiffers: {
+      ...rawDiffers,
+      any: rawDiffers.LIVEKIT_URL || rawDiffers.LIVEKIT_API_KEY || rawDiffers.LIVEKIT_API_SECRET,
+    },
+  };
 
   async function loadSdk() {
     return import('livekit-server-sdk');
@@ -584,9 +632,24 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
       const checkedAt = new Date().toISOString();
       const envVars = [
         { name: 'RTC_PROVIDER', present: Boolean(env.RTC_PROVIDER), required: true },
-        { name: 'LIVEKIT_URL', present: Boolean(rawUrl), required: true },
-        { name: 'LIVEKIT_API_KEY', present: Boolean(apiKey), required: true },
-        { name: 'LIVEKIT_API_SECRET', present: Boolean(apiSecret), required: true },
+        {
+          name: 'LIVEKIT_URL',
+          present: Boolean(rawUrl),
+          required: true,
+          rawDiffers: rawDiffers.LIVEKIT_URL,
+        },
+        {
+          name: 'LIVEKIT_API_KEY',
+          present: Boolean(apiKey),
+          required: true,
+          rawDiffers: rawDiffers.LIVEKIT_API_KEY,
+        },
+        {
+          name: 'LIVEKIT_API_SECRET',
+          present: Boolean(apiSecret),
+          required: true,
+          rawDiffers: rawDiffers.LIVEKIT_API_SECRET,
+        },
       ];
 
       const urlCheck: RtcProviderHealthReport['urlCheck'] = {
@@ -620,6 +683,7 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
             status: 'skipped',
             detail: 'Skipped until environment variables and LIVEKIT_URL are valid.',
           },
+          livekitDiagnostics,
         };
       }
 
@@ -637,11 +701,15 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
         };
       } catch (err) {
         const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+        const maskedNote = livekitDiagnostics.secretLooksMasked
+          ? ' Detected masked bullet/asterisk characters in LIVEKIT_API_SECRET — generate a new key in LiveKit Cloud and copy the secret immediately when created.'
+          : '';
         authCheck = {
           status: 'fail',
           latencyMs: Date.now() - authStart,
           category: diag.category,
           detail: diag.reason,
+          ...(diag.hint || maskedNote ? { hint: `${diag.hint ?? ''}${maskedNote}`.trim() } : {}),
         };
       }
 
@@ -685,6 +753,7 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
             latencyMs: Date.now() - rtStart,
             category: diag.category,
             detail: diag.reason,
+            ...(diag.hint ? { hint: diag.hint } : {}),
           };
         }
       }
@@ -693,7 +762,7 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
         urlCheck.status === 'fail' ||
         authCheck.status === 'fail' ||
         roundTripCheck.status === 'fail';
-      const anyWarn = urlCheck.status === 'warn';
+      const anyWarn = urlCheck.status === 'warn' || livekitDiagnostics.rawDiffers.any;
 
       return {
         provider: 'livekit',
@@ -703,6 +772,7 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
         urlCheck,
         authCheck,
         roundTripCheck,
+        livekitDiagnostics,
       };
     },
   };

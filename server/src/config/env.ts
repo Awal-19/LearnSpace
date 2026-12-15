@@ -12,18 +12,47 @@ export const RECOMMENDED_PROD_ENV_VARS = [
   'TRUST_PROXY',
 ] as const;
 
-/** Treat an empty string (e.g. `KEY=` in .env) as "not set", stripping accidental surrounding quotes. */
-function cleanOptionalEnv(value: unknown): unknown {
-  if (typeof value !== 'string') return value;
-  let trimmed = value.trim();
-  if (
-    trimmed.length >= 2 &&
-    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-      (trimmed.startsWith("'") && trimmed.endsWith("'")))
-  ) {
-    trimmed = trimmed.slice(1, -1).trim();
+/**
+ * Sanitizes a LiveKit environment variable by trimming surrounding whitespace/line breaks,
+ * stripping surrounding quotes, and removing accidental embedded line breaks from copy-paste.
+ * Returns the cleaned string (or undefined if empty) plus whether the raw value differed.
+ */
+export function sanitizeLiveKitEnvValue(raw: unknown): {
+  value: string | undefined;
+  rawDiffers: boolean;
+} {
+  if (typeof raw !== 'string') {
+    return { value: undefined, rawDiffers: false };
   }
-  return trimmed === '' ? undefined : trimmed;
+  const stripEdgeNoise = (s: string) =>
+    s.replace(/^[\s\u00A0\u200B-\u200D\uFEFF]+|[\s\u00A0\u200B-\u200D\uFEFF]+$/g, '');
+
+  let cleaned = stripEdgeNoise(raw);
+  // Strip accidental surrounding quotes (straight, curly, or backticks), repeating if nested
+  while (
+    cleaned.length >= 2 &&
+    ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
+      (cleaned.startsWith('`') && cleaned.endsWith('`')) ||
+      (cleaned.startsWith('\u201C') && cleaned.endsWith('\u201D')) ||
+      (cleaned.startsWith('\u2018') && cleaned.endsWith('\u2019')))
+  ) {
+    cleaned = stripEdgeNoise(cleaned.slice(1, -1));
+  }
+  // Remove any accidental embedded line breaks introduced by copy-paste wrapping
+  cleaned = cleaned.replace(/[\r\n]+/g, '');
+  cleaned = stripEdgeNoise(cleaned);
+
+  const rawDiffers = raw.length > 0 && cleaned !== raw;
+  return {
+    value: cleaned === '' ? undefined : cleaned,
+    rawDiffers,
+  };
+}
+
+/** Treat an empty string (e.g. `KEY=` in .env) as "not set", stripping accidental surrounding quotes and line breaks. */
+function cleanOptionalEnv(value: unknown): unknown {
+  return sanitizeLiveKitEnvValue(value).value;
 }
 
 const optionalString = z.preprocess(cleanOptionalEnv, z.string().optional());
@@ -141,6 +170,11 @@ const schema = z.object({
 export type Env = Omit<z.infer<typeof schema>, 'TRUST_PROXY'> & {
   TRUST_PROXY: number;
   CORS_ORIGINS: string[];
+  LIVEKIT_ENV_RAW_DIFFERS: {
+    LIVEKIT_URL: boolean;
+    LIVEKIT_API_KEY: boolean;
+    LIVEKIT_API_SECRET: boolean;
+  };
 };
 
 export class EnvError extends Error {
@@ -250,10 +284,17 @@ export function loadEnv(
     .map((origin) => origin.trim().replace(/\/$/, ''))
     .filter(Boolean);
 
+  const livekitRawDiffers = {
+    LIVEKIT_URL: sanitizeLiveKitEnvValue(source.LIVEKIT_URL).rawDiffers,
+    LIVEKIT_API_KEY: sanitizeLiveKitEnvValue(source.LIVEKIT_API_KEY).rawDiffers,
+    LIVEKIT_API_SECRET: sanitizeLiveKitEnvValue(source.LIVEKIT_API_SECRET).rawDiffers,
+  };
+
   return {
     ...env,
     TRUST_PROXY: trustProxy,
     DATABASE_URL: normalizedDbUrl,
     CORS_ORIGINS: origins,
+    LIVEKIT_ENV_RAW_DIFFERS: livekitRawDiffers,
   };
 }

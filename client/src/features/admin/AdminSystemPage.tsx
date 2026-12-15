@@ -1,5 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, CheckCircle2, Headphones, RefreshCw, ShieldAlert, XCircle } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Headphones,
+  RefreshCw,
+  ShieldAlert,
+  XCircle,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, GlassCard, Skeleton, useToast } from '../../design';
 import { ApiError } from '../../lib/apiClient';
@@ -184,22 +192,137 @@ export function AdminSystemPage() {
                 {roomHealth.envVars.map((v) => (
                   <div
                     key={v.name}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2 text-xs"
+                    className="flex flex-col gap-1 rounded-lg border border-line/70 bg-surface px-3 py-2 text-xs"
                   >
-                    <span className="font-mono font-semibold text-fg">{v.name}</span>
-                    {v.present ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-success">
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Yes
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-fg">{v.name}</span>
+                      {v.present ? (
+                        <span className="inline-flex items-center gap-1 font-bold text-success">
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Yes
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 font-bold text-danger">
+                          <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Missing
+                        </span>
+                      )}
+                    </div>
+                    {v.rawDiffers ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-warning">
+                        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        Whitespace/quotes trimmed
                       </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 font-bold text-danger">
-                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Missing
-                      </span>
-                    )}
+                    ) : null}
                   </div>
                 ))}
               </div>
             </div>
+
+            {/* Safe LiveKit Configuration Diagnostics (no secrets revealed) */}
+            {roomHealth.livekitDiagnostics ? (
+              <div className="rounded-xl border border-line/80 bg-surface2/40 p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold uppercase tracking-wide text-muted">
+                    LiveKit Credential &amp; URL Diagnostics (Safe Metadata Only)
+                  </p>
+                  {roomHealth.livekitDiagnostics.rawDiffers.any ? (
+                    <Badge tone="warning">Copy-paste whitespace/quotes detected</Badge>
+                  ) : (
+                    <Badge tone="success">Raw values clean</Badge>
+                  )}
+                </div>
+
+                <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="rounded-lg border border-line/70 bg-surface px-3 py-2">
+                    <p className="text-[11px] font-semibold text-muted">
+                      API Key (prefix &amp; length)
+                    </p>
+                    <p className="mt-0.5 font-mono font-bold text-fg">
+                      {roomHealth.livekitDiagnostics.keyPrefix
+                        ? `${roomHealth.livekitDiagnostics.keyPrefix}…`
+                        : 'Missing'}{' '}
+                      <span className="font-sans font-semibold text-muted">
+                        ({roomHealth.livekitDiagnostics.keyLength} chars)
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-line/70 bg-surface px-3 py-2">
+                    <p className="text-[11px] font-semibold text-muted">API Secret (length only)</p>
+                    <p className="mt-0.5 font-bold text-fg">
+                      {roomHealth.livekitDiagnostics.secretLength} chars
+                      {roomHealth.livekitDiagnostics.secretLooksMasked ? (
+                        <span className="ml-1.5 text-danger">· Contains masked • / * chars!</span>
+                      ) : null}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-line/70 bg-surface px-3 py-2">
+                    <p className="text-[11px] font-semibold text-muted">Project Host (from URL)</p>
+                    <p className="mt-0.5 break-all font-mono font-bold text-fg">
+                      {roomHealth.livekitDiagnostics.projectHost ?? 'Unparsed'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2">
+                    <span className="font-semibold text-muted">URL starts with wss://</span>
+                    <Badge
+                      tone={roomHealth.livekitDiagnostics.urlStartsWithWss ? 'success' : 'danger'}
+                    >
+                      {roomHealth.livekitDiagnostics.urlStartsWithWss ? 'Yes' : 'No'}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2">
+                    <span className="font-semibold text-muted">URL ends with .livekit.cloud</span>
+                    <Badge
+                      tone={
+                        roomHealth.livekitDiagnostics.urlEndsWithLivekitCloud
+                          ? 'success'
+                          : 'warning'
+                      }
+                    >
+                      {roomHealth.livekitDiagnostics.urlEndsWithLivekitCloud ? 'Yes' : 'No'}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2">
+                    <span className="font-semibold text-muted">Trimmed differs from raw</span>
+                    <Badge
+                      tone={roomHealth.livekitDiagnostics.rawDiffers.any ? 'warning' : 'success'}
+                    >
+                      {roomHealth.livekitDiagnostics.rawDiffers.any
+                        ? 'Yes (check copy-paste)'
+                        : 'No'}
+                    </Badge>
+                  </div>
+                </div>
+
+                {roomHealth.livekitDiagnostics.rawDiffers.any ? (
+                  <p className="mt-2.5 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 font-medium text-fg">
+                    Copy-paste hint: extra spaces, line breaks, or surrounding quotes were stripped
+                    from{' '}
+                    <span className="font-mono font-bold">
+                      {(['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'] as const)
+                        .filter((k) => roomHealth.livekitDiagnostics?.rawDiffers[k])
+                        .join(', ')}
+                    </span>
+                    . Re-save clean values in Railway variables to prevent mismatches.
+                  </p>
+                ) : null}
+
+                {roomHealth.livekitDiagnostics.secretLooksMasked ? (
+                  <p className="mt-2.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 font-semibold text-danger">
+                    LIVEKIT_API_SECRET contains bullet (•) or asterisk (*) characters. LiveKit Cloud
+                    only reveals the secret once at creation — create a new key in LiveKit Cloud
+                    (Settings → Keys) for project{' '}
+                    <span className="font-mono">
+                      {roomHealth.livekitDiagnostics.projectHost ?? 'your project'}
+                    </span>{' '}
+                    and copy the secret immediately.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             {/* Individual Check Cards */}
             <div className="grid gap-3 md:grid-cols-2">
@@ -214,23 +337,27 @@ export function AdminSystemPage() {
                     title: 'LiveKit URL Format (wss://…)',
                     status: roomHealth.urlCheck.status,
                     detail: roomHealth.urlCheck.detail,
+                    hint: roomHealth.urlCheck.hint,
                   },
                   {
                     title: 'LiveKit Key & Secret Auth Test',
                     status: roomHealth.authCheck.status,
                     detail: roomHealth.authCheck.detail,
+                    hint: roomHealth.authCheck.hint,
                     latencyMs: roomHealth.authCheck.latencyMs,
                   },
                   {
                     title: 'Test Room Create & Delete',
                     status: roomHealth.roundTripCheck.status,
                     detail: roomHealth.roundTripCheck.detail,
+                    hint: roomHealth.roundTripCheck.hint,
                     latencyMs: roomHealth.roundTripCheck.latencyMs,
                   },
                 ] as Array<{
                   title: string;
                   status: 'ok' | 'warn' | 'fail' | 'skipped';
                   detail: string;
+                  hint?: string;
                   latencyMs?: number;
                 }>
               ).map((item) => (
@@ -248,6 +375,11 @@ export function AdminSystemPage() {
                     </div>
                   </div>
                   <p className="mt-1.5 font-medium text-muted">{item.detail}</p>
+                  {item.hint ? (
+                    <p className="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-1.5 font-semibold text-fg">
+                      Hint: {item.hint}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>
