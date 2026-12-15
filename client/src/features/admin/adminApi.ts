@@ -1064,3 +1064,108 @@ export function resolveAdminShsLessonReport(
 ) {
   return adminRequest(`/shs/lesson-reports/${reportId}`, { method: 'PATCH', body: { status } });
 }
+
+export interface AdminLiveRoomsOverview {
+  provider: string;
+  providerConfigured: boolean;
+  recordingDisabledByDesign: boolean;
+  settings: {
+    featureUniVoiceRooms: boolean;
+    featureUniVideoRooms: boolean;
+    featureShsVoiceRooms: boolean;
+    featureShsVideoRooms: boolean;
+    roomMaxAudioParticipants: number;
+    roomMaxVideoParticipants: number;
+    roomDailyUserMinutes: number;
+    roomMonthlyMinutesCap: number;
+    roomLogRetentionDays: number;
+  };
+  usage: {
+    month: string;
+    audioMinutes: number;
+    videoMinutes: number;
+    totalMinutes: number;
+    monthlyCap: number;
+    percentUsed: number;
+    alert80Sent: boolean;
+    estimatedCostUsd: number;
+  };
+  activeRooms: Array<{
+    id: string;
+    groupId: string;
+    groupName: string;
+    learnerScope: 'university' | 'shs';
+    mode: 'audio' | 'video';
+    isLocked: boolean;
+    activeCount: number;
+    peakParticipants: number;
+    totalParticipantMinutes: number;
+    startedAt: string;
+    createdBy: { id: string; name: string; email: string };
+    participants: Array<{
+      userId: string;
+      name: string;
+      email: string;
+      joinedAt: string;
+      usedVideo: boolean;
+    }>;
+  }>;
+  reports: Array<{
+    id: string;
+    roomId: string;
+    status: string;
+    priority: string;
+    learnerScope: 'university' | 'shs';
+    reason: string;
+    reviewNote: string | null;
+    createdAt: string;
+    reporter: { id: string; name: string; email: string } | null;
+    targetUser: {
+      id: string;
+      name: string;
+      email: string;
+      roomsSuspendedUntil: string | null;
+    } | null;
+  }>;
+  suspendedUsers: Array<{
+    id: string;
+    name: string;
+    email: string;
+    learnerType: 'university' | 'shs';
+    roomsSuspendedUntil: string | null;
+    roomsSuspendedReason: string | null;
+  }>;
+}
+
+export function fetchAdminLiveRoomsOverview() {
+  return adminRequest<AdminLiveRoomsOverview>('/live-rooms');
+}
+
+export function updateAdminLiveRoomsSettings(body: Partial<AdminLiveRoomsOverview['settings']>) {
+  return adminRequest('/live-rooms/settings', { method: 'PATCH', body });
+}
+
+export function adminEndLiveRoom(roomId: string, reason: string) {
+  return adminRequest<{ ok: boolean }>(`/live-rooms/${roomId}/end`, {
+    method: 'POST',
+    body: { reason },
+  });
+}
+
+export function adminSuspendUserFromRooms(body: {
+  userId: string;
+  durationHours: number;
+  reason: string;
+}) {
+  return adminRequest<{ ok: boolean; suspendedUntil: string }>('/live-rooms/suspend-user', {
+    method: 'POST',
+    body,
+  });
+}
+
+export function adminUnsuspendUserFromRooms(userId: string, reason?: string) {
+  return adminRequest<{ ok: boolean }>('/live-rooms/unsuspend-user', {
+    method: 'POST',
+    body: { userId, reason },
+  });
+}

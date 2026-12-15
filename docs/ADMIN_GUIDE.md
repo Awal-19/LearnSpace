@@ -97,3 +97,15 @@ This guide explains how to access and use each page of the LearnSpace Admin Cons
 - **Curated Sources:** Attach trusted YouTube channels or playlists to a university course name (normalised across universities) or an SHS subject. Review student-suggested channels (`pending`), approve, block, or trigger an immediate `Sync`.
 - **Reports & Global Hide:** Review student reports in the **Reports** tab with one-click **Dismiss**, **Hide for everyone**, or **Block channel** actions. Every action writes to `audit_logs`.
 - **Blocklist & Coverage:** Block specific YouTube channel IDs or outbound domains in **Blocklist**, and inspect **Coverage & Popular** to see which SHS subjects or popular university courses still need curated channels.
+
+## Live Study Rooms Console (`/admin/live-rooms`)
+
+Administrators with `can_moderate_content` can monitor and control live voice and video study rooms from **Admin → Live Rooms**. Every administrative action is recorded in the **Audit Log**.
+
+- **Environment Setup (Railway → `learnspace-api` → Variables):**
+  - Recommended (**LiveKit Cloud** or self-hosted LiveKit): set `RTC_PROVIDER=livekit`, `LIVEKIT_URL=wss://<project>.livekit.cloud`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`.
+  - Alternative (**Daily.co**): set `RTC_PROVIDER=daily`, `DAILY_API_KEY`, and `DAILY_DOMAIN=<subdomain>.daily.co`.
+  - Local dev / automated tests without provider keys: `RTC_PROVIDER=mock`.
+- **Feature Switches:** Toggle **University Voice**, **University Video & Screen Share**, **SHS Voice**, and **SHS Video** independently. SHS switches default to **Disabled**.
+- **Usage, Cost & Auto-Pause Cap:** View monthly audio vs video participant-minutes, estimated USD cost, and progress toward `roomMonthlyMinutesCap` (default `25,000` mins/month). At **80%**, all active admins receive an automatic in-app alert; at **100%**, new rooms pause automatically until the next month or until an admin raises the cap.
+- **Moderation Actions:** Inspect active rooms and participants, click **End room** (disconnects everyone immediately), review in-room **Room Safety Reports** (including group, timestamp, and active participant snapshot), and **Suspend from rooms** (disconnects and blocks a user from live rooms for a set duration).

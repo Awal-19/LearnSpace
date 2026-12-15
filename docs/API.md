@@ -512,3 +512,30 @@ All student endpoints require authentication (`Authorization: Bearer <token>`), 
 - `GET /api/v1/videos/:videoId` also returns `upNext`, `moreForCourse`, and `communityQuestions` (for the course/subject community) in the same single response.
 - `POST /api/v1/videos/:videoId/embed-error` — Logs player error codes (`2`, `5`, `100`, `101`, `150`, `153`) and automatically flags non-embeddable/unavailable videos (`100`, `101`, `150`, `153`) into the admin report queue (marking `embeddable = false` for `101`/`150`).
 - **Suggested Students Privacy:** `GET /api/v1/community/dashboard` and `GET /api/v1/community/discover` return `suggestedStudents` / `students` only for university accounts that have opted into `showInClassmates = true` (off by default), formatted as `FirstName L.` with no emails. `POST /api/v1/community/follow/:userId` enforces same-`learnerType` and opt-in checks.
+
+## Live Voice & Video Study Rooms Endpoints
+
+All room endpoints require authentication (`Authorization: Bearer <token>`), a verified email, active account status, current membership in the target study group, no room suspension/ban/moderator block, and matching `learnerType` (`university` vs `shs`). **Zero recording, transcript, private 1:1 call, or external guest endpoints exist by design.**
+
+### Student (`/api/v1/*`)
+
+- `GET /api/v1/community/groups/:groupId/room` — Returns room availability, active room metadata & participants, feature switches for this group's scope, community rules & privacy notice, and whether the user has accepted room rules.
+- `POST /api/v1/community/groups/:groupId/room/join` — Starts or joins the group's study room (`{ mode?: "audio" | "video", acceptRules?: boolean }`) and returns a short-lived RTC token (`RTC_TOKEN_TTL_SECONDS`, default 7 min) plus unguessable room ID (`lr_<36-hex>`). Always returns `recordingEnabled: false`.
+- `POST /api/v1/community/rooms/:roomId/token` — Refreshes a short-lived room token after re-checking membership, bans, switches, and quotas.
+- `POST /api/v1/community/rooms/:roomId/heartbeat` — Updates presence, `handRaised`, and participant-minute usage (`usedVideo`) every 30s.
+- `POST /api/v1/community/rooms/:roomId/leave` — Closes the user's attendance log entry and ends the room automatically if empty.
+- `POST /api/v1/community/rooms/:roomId/mute` — Group owner/moderator mutes a participant (`{ userId, muted }`).
+- `POST /api/v1/community/rooms/:roomId/remove` — Group owner/moderator removes and optionally bans a participant (`{ userId, reason?, ban }`); banned users cannot rejoin.
+- `POST /api/v1/community/rooms/:roomId/lock` — Group owner/moderator locks or unlocks the room (`{ locked }`).
+- `POST /api/v1/community/rooms/:roomId/end` — Group owner/moderator ends the room for everyone (`{ reason? }`).
+- `POST /api/v1/community/rooms/:roomId/report` — Files an in-room safety report (`{ targetUserId, reason, note?, alsoBlock? }`) into `community_reports` (`targetType = 'room'`) with group, timestamp, and active participant list.
+- `GET /api/v1/community/groups/:groupId/sessions` & `POST /api/v1/community/groups/:groupId/sessions` — List or schedule a group study session (`title`, `startsAt`, `durationMinutes`, `reminderMinutes`, `courseId?`, `description?`).
+- `DELETE /api/v1/community/room-sessions/:sessionId` — Cancel a scheduled session (creator or group moderator).
+- `GET /api/v1/community/room-sessions/upcoming` — Returns upcoming scheduled sessions across all groups the student belongs to (rendered in Planner with 1-click join links).
+
+### Admin (`/api/admin/live-rooms/*`, `can_moderate_content`, all actions audit-logged)
+
+- `GET /api/admin/live-rooms` — Active rooms, participant lists, monthly audio/video minutes & estimated USD cost, 80% cap alert status, open room reports, suspended room users, and feature switches.
+- `PATCH /api/admin/live-rooms/settings` — Updates University & SHS voice/video switches (`featureUniVoiceRooms`, `featureUniVideoRooms`, `featureShsVoiceRooms`, `featureShsVideoRooms`), participant caps, daily user cap, monthly cap, and log retention window.
+- `POST /api/admin/live-rooms/:roomId/end` — Immediately ends an active room (`{ reason }`) and logs to `audit_logs`.
+- `POST /api/admin/live-rooms/suspend-user` & `POST /api/admin/live-rooms/unsuspend-user` — Suspends or restores a user's live room access (`{ userId, durationHours, reason }`), disconnects them from active rooms, and logs to `audit_logs`.

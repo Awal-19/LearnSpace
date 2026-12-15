@@ -59,6 +59,8 @@ import { usersRouter } from './modules/users/users.routes';
 import type { UsersService } from './modules/users/users.service';
 import { videosRouter } from './modules/videos/videos.routes';
 import type { VideosService } from './modules/videos/videos.service';
+import { roomsRouter } from './modules/rooms/rooms.routes';
+import type { RoomsService } from './modules/rooms/rooms.service';
 
 export interface AppDeps extends HealthDeps {
   auth?: AuthService;
@@ -94,7 +96,13 @@ export interface AppDeps extends HealthDeps {
   };
   documents?: { service: DocumentsService; isEmailVerified: (userId: string) => Promise<boolean> };
   videos?: { service: VideosService; isEmailVerified: (userId: string) => Promise<boolean> };
-  admin?: { service: AdminService; prisma: PrismaClient; videos?: VideosService };
+  rooms?: { service: RoomsService; isEmailVerified: (userId: string) => Promise<boolean> };
+  admin?: {
+    service: AdminService;
+    prisma: PrismaClient;
+    videos?: VideosService;
+    rooms?: RoomsService;
+  };
   dashboardPrisma?: PrismaClient;
   isEmailVerified?: (userId: string) => Promise<boolean>;
 }
@@ -163,7 +171,10 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
     }),
   );
   app.use((_req, res, next) => {
-    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(self), microphone=(self), display-capture=(self), geolocation=()',
+    );
     next();
   });
   app.use(
@@ -421,6 +432,16 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
       }),
     );
   }
+  if (deps.rooms) {
+    app.use(
+      API_PREFIX,
+      roomsRouter({
+        rooms: deps.rooms.service,
+        env,
+        isEmailVerified: deps.rooms.isEmailVerified,
+      }),
+    );
+  }
   if (deps.dashboardPrisma) {
     app.use(API_PREFIX, dashboardRouter(deps.dashboardPrisma, env));
     app.use(API_PREFIX, analyticsRouter(deps.dashboardPrisma, env));
@@ -434,6 +455,7 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
         prisma: deps.admin.prisma,
         env,
         videos: deps.admin.videos ?? deps.videos?.service,
+        rooms: deps.admin.rooms ?? deps.rooms?.service,
       }),
     );
   }

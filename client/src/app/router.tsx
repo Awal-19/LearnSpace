@@ -80,6 +80,11 @@ const WatchVideoPage = lazyWithRetry(() =>
 const AdminVideosPage = lazy(() =>
   import('../features/admin/AdminVideosPage').then((m) => ({ default: m.AdminVideosPage })),
 );
+const AdminLiveRoomsPage = lazy(() =>
+  import('../features/admin/AdminLiveRoomsPage').then((m) => ({
+    default: m.AdminLiveRoomsPage,
+  })),
+);
 const RequireAdmin = lazy(() =>
   import('../features/admin/RequireAdmin').then((m) => ({ default: m.RequireAdmin })),
 );
@@ -384,6 +389,7 @@ export const routes: RouteObject[] = [
               { path: 'content', element: withSuspense(<AdminContentPage />) },
               { path: 'learning', element: withSuspense(<AdminLearningPage />) },
               { path: 'videos', element: withSuspense(<AdminVideosPage />) },
+              { path: 'live-rooms', element: withSuspense(<AdminLiveRoomsPage />) },
               { path: 'shs', element: withSuspense(<AdminShsPage />) },
               { path: 'announcements', element: withSuspense(<AdminAnnouncementsPage />) },
               { path: 'feedback', element: withSuspense(<AdminFeedbackPage />) },

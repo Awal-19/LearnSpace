@@ -50,6 +50,14 @@ import {
 } from './admin.schemas';
 import type { AdminService } from './admin.service';
 import type { VideosService } from '../videos/videos.service';
+import type { RoomsService } from '../rooms/rooms.service';
+import {
+  adminEndRoomSchema,
+  adminSuspendRoomUserSchema,
+  adminUnsuspendRoomUserSchema,
+  adminUpdateRoomSettingsSchema,
+  roomIdParamSchema,
+} from '../rooms/rooms.schemas';
 import {
   adminAddBlocklistSchema,
   adminCreateSourceSchema,
@@ -65,9 +73,10 @@ export interface AdminRouterDeps {
   prisma: PrismaClient;
   env: Env;
   videos?: VideosService;
+  rooms?: RoomsService;
 }
 
-export function adminRouter({ admin, prisma, env, videos }: AdminRouterDeps): Router {
+export function adminRouter({ admin, prisma, env, videos, rooms }: AdminRouterDeps): Router {
   const router = Router();
   const auth = requireAuth(env.JWT_SECRET);
   const adminOnly = requireAdmin(prisma);
@@ -1468,6 +1477,82 @@ export function adminRouter({ admin, prisma, env, videos }: AdminRouterDeps): Ro
       validate({ body: adminUpdateVideoSettingsSchema }),
       asyncHandler(async (req, res) => {
         res.json(await videos.updateVideoSettings(req.user!.id, req.body, req.ip));
+      }),
+    );
+  }
+
+  if (rooms) {
+    const modRooms = requirePermission('can_moderate_content');
+
+    router.get(
+      '/live-rooms',
+      modRooms,
+      asyncHandler(async (_req, res) => {
+        res.json(await rooms.getAdminOverview());
+      }),
+    );
+
+    router.patch(
+      '/live-rooms/settings',
+      modRooms,
+      validate({ body: adminUpdateRoomSettingsSchema }),
+      asyncHandler(async (req, res) => {
+        res.json(
+          await rooms.adminUpdateSettings(req.user!.id, req.body, {
+            ip: req.ip,
+            userAgent: req.get('user-agent') ?? null,
+          }),
+        );
+      }),
+    );
+
+    router.post(
+      '/live-rooms/:roomId/end',
+      modRooms,
+      validate({ params: roomIdParamSchema, body: adminEndRoomSchema }),
+      asyncHandler(async (req, res) => {
+        const { roomId } = req.params as { roomId: string };
+        const { reason } = req.body as { reason: string };
+        res.json(
+          await rooms.adminEndRoom(req.user!.id, roomId, reason, {
+            ip: req.ip,
+            userAgent: req.get('user-agent') ?? null,
+          }),
+        );
+      }),
+    );
+
+    router.post(
+      '/live-rooms/suspend-user',
+      modRooms,
+      validate({ body: adminSuspendRoomUserSchema }),
+      asyncHandler(async (req, res) => {
+        const { userId, durationHours, reason } = req.body as {
+          userId: string;
+          durationHours: number;
+          reason: string;
+        };
+        res.json(
+          await rooms.adminSuspendUserFromRooms(req.user!.id, userId, durationHours, reason, {
+            ip: req.ip,
+            userAgent: req.get('user-agent') ?? null,
+          }),
+        );
+      }),
+    );
+
+    router.post(
+      '/live-rooms/unsuspend-user',
+      modRooms,
+      validate({ body: adminUnsuspendRoomUserSchema }),
+      asyncHandler(async (req, res) => {
+        const { userId, reason } = req.body as { userId: string; reason?: string };
+        res.json(
+          await rooms.adminUnsuspendUserFromRooms(req.user!.id, userId, reason, {
+            ip: req.ip,
+            userAgent: req.get('user-agent') ?? null,
+          }),
+        );
       }),
     );
   }

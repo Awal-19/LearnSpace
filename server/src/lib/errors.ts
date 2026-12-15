@@ -22,6 +22,8 @@ export type ErrorCode =
   | 'AI_BAD_OUTPUT'
   | 'AI_UNAVAILABLE'
   | 'STORAGE_UNAVAILABLE'
+  | 'ROOMS_UNAVAILABLE'
+  | 'ROOM_LIMIT_EXCEEDED'
   | 'INTERNAL';
 
 /** Single source of truth for code -> HTTP status. Mirrors docs/API.md. */
@@ -49,6 +51,8 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   AI_BAD_OUTPUT: 502,
   AI_UNAVAILABLE: 503,
   STORAGE_UNAVAILABLE: 503,
+  ROOMS_UNAVAILABLE: 503,
+  ROOM_LIMIT_EXCEEDED: 429,
   INTERNAL: 500,
 };
 
@@ -77,6 +81,8 @@ const DEFAULT_MESSAGE: Record<ErrorCode, string> = {
   AI_BAD_OUTPUT: 'The AI returned an unusable answer. Please try again',
   AI_UNAVAILABLE: 'The AI service is not available right now',
   STORAGE_UNAVAILABLE: 'File storage is not available right now',
+  ROOMS_UNAVAILABLE: 'Rooms are temporarily unavailable',
+  ROOM_LIMIT_EXCEEDED: 'Study room usage limit reached',
   INTERNAL: 'Something went wrong',
 };
 

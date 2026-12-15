@@ -123,3 +123,16 @@ LearnSpace is a calm, all-in-one academic workspace for university students.
 - **Focus Layout:** Opening a video collapses the Community sidebar into a slim icon rail and hides the right social rail so the 16:9 player, **My notes**, and **Up next** have full room. Use **Theatre mode** (or press `t`) to expand the player across the full width.
 - **Notes & Timestamps:** Open the **My notes** tab (or press `n`), tap **Add timestamp** to capture the current playback time, and click any saved timestamp pill to jump back to that exact second. Drafts auto-save locally while you type.
 - **Classmate Privacy:** **Suggested Students** is off by default (`Let classmates find me` in Settings), displays first name and last initial only, and is never shown on SHS accounts.
+
+## Live Voice & Video Study Rooms
+
+Study group members can talk and study together directly inside any enabled study group space:
+
+1. **Start or join a voice room:** Open your study group and click **Voice room** (or **Join voice room**). On your first join, review and accept the community rules. You always join with your **microphone muted** and **camera off** by default.
+2. **No recording by design:** Every room displays **"This room is not recorded"**. LearnSpace never records audio/video or stores transcripts.
+3. **Controls & Study Together:** Use **Unmute / Mute**, **Raise hand**, and **Study together (25m)** (shared focus timer) right inside the room while group chat stays open beside you.
+4. **Keep browsing with the Mini-Bar:** Navigate to Notes, Study, Documents, or Planner while staying connected — the floating mini-bar shows who is speaking with one-tap **Mute** and **Leave** controls.
+5. **Optional Video, Screen Share & Low-Bandwidth Mode (University groups):** Turn on **Camera** (capped at 360p with adaptive quality and a mobile-data confirmation warning) or **Share screen** to walk classmates through slides or notes. Switch between **Grid** and **Speaker** views, or toggle **Data saver** for strict audio-only mode. If your connection drops, video automatically pauses to keep voice clear.
+6. **Scheduled Study Sessions:** Schedule upcoming group sessions with a date, time, course, and reminder. Upcoming sessions appear in your **Study Planner** and send reminder notifications with a one-tap **Join room** link.
+7. **Safety & Moderation:** Use the **Flag** button next to any participant to **Report** (sends room context to moderators) or **Block**. Group owners and moderators can mute, remove/ban disruptive members, lock the room, or end it for everyone.
+8. **Future Enhancement Note:** Real-time live captions (speech-to-text) are planned as a later optional add-on once low-cost streaming STT fits the monthly study-room budget.

@@ -152,3 +152,16 @@ Jobs on every PR: `lint` + `typecheck` → `test` (Postgres service) → `build`
 ## 7. Exit criteria per phase
 
 All new tests pass, coverage targets not regressed, lint clean, docs updated, manual smoke items for that phase ticked.
+
+## 8. Live Study Rooms — Manual Multi-Device Test Checklist
+
+Run with **3–5 participants** across **iPhone Safari**, **Android Chrome**, and **Desktop Chrome** (including poor network simulation via Chrome DevTools _Slow 3G_ / mobile data):
+
+- [ ] **First join & defaults:** First-time user sees Community Rules & privacy notice ("This room is not recorded"), joins with **mic muted** and **camera off**, and sees speaking indicator when another member speaks.
+- [ ] **iPhone Safari:** Unmuting prompts for mic permission; denying permission shows iPhone Safari `aA → Website Settings` instructions; audio plays cleanly after unlock; mobile bottom sheet shows 44px+ Mute & Leave buttons above bottom nav without clipping.
+- [ ] **Android Chrome:** Switching apps / locking screen keeps audio alive or reconnects cleanly; tapping Camera on cellular data displays the **mobile data 360p warning** before enabling video.
+- [ ] **Desktop Chrome (3–5 people):** Group chat stays usable alongside the room; **Raise hand** and **Study together (25m)** focus timer sync across all participants; navigating to **Notes** keeps audio active via the floating **Mini-Bar**.
+- [ ] **University video & screen share:** Grid ↔ Speaker view switches cleanly; screen sharing works for university groups; **Data saver** toggle drops video tracks immediately; simulating **Slow 3G / Poor connection** triggers automatic audio-only fallback and **Reconnecting…** recovery banner.
+- [ ] **Moderation & safety:** Group owner/mod mutes a member, locks the room (blocks new joiners), and removes/bans a member (banned member receives 403 and cannot rejoin). In-room **Report** appears in `/admin/live-rooms` with group, time, and participant context.
+- [ ] **Admin controls & SHS isolation:** `/admin/live-rooms` shows live room, participant count, minutes/cost, and **End room** disconnects all participants immediately (logged in Audit Log). SHS accounts see voice rooms disabled by default and can never join a university group's room.
+- [ ] **Scheduled sessions:** Creating a group session sends notifications and displays the session in **Planner** with a working **Join room** link.

@@ -79,6 +79,7 @@ enum UsageFeature {
   course_resource_search
   community_ai
   shs_ai
+  live_room
 }
 
 enum LearnerType {
@@ -184,6 +185,7 @@ enum CommunityReportTargetType {
   message
   resource
   user
+  room
 }
 
 enum CommunityReportStatus {
@@ -291,7 +293,18 @@ enum NotificationType {
   task_reminder
   class_reminder
   exam_reminder
+  study_session_reminder
   system
+}
+
+enum StudyRoomStatus {
+  active
+  ended
+}
+
+enum StudyRoomMode {
+  audio
+  video
 }
 
 enum ExamType {
@@ -492,6 +505,10 @@ model User {
   ageGroup                AgeGroup              @default(adult_18_plus)
   dateOfBirth             DateTime?             @db.Date
   guardianConsentStatus   GuardianConsentStatus @default(not_required)
+  roomsSuspendedUntil     DateTime?             @db.Timestamptz(3)
+  roomsSuspendedReason    String?               @db.VarChar(500)
+  roomRulesAcceptedAt     DateTime?             @db.Timestamptz(3)
+  isApprovedTeacherMod    Boolean               @default(false)
   createdAt               DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
 
@@ -575,6 +592,13 @@ model User {
   videoNotes               VideoNote[]
   videoReportsFiled        VideoReport[]       @relation("VideoReportReporter")
   videoReportsResolved     VideoReport[]       @relation("VideoReportResolver")
+  studyRoomsCreated        StudyRoom[]         @relation("StudyRoomCreator")
+  studyRoomsEnded          StudyRoom[]         @relation("StudyRoomEnder")
+  studyRoomLogs            StudyRoomParticipantLog[]
+  studyRoomBans            StudyRoomBan[]      @relation("StudyRoomBanTarget")
+  studyRoomBansIssued      StudyRoomBan[]      @relation("StudyRoomBanIssuer")
+  studyRoomSessionsCreated StudyRoomSession[]
+  studyRoomUsageDaily      StudyRoomUsageDaily[]
 
   @@index([role])
   @@index([status])
@@ -962,6 +986,8 @@ model Notification {
   taskId           String?          @db.Uuid
   timetableEntryId String?          @db.Uuid
   examId           String?          @db.Uuid
+  studySessionId   String?          @db.Uuid
+  actionUrl        String?          @db.VarChar(255)
   occurrenceKey    String?          @db.VarChar(160)
   dueAtSnapshot    DateTime?        @db.Timestamptz(3)
   readAt           DateTime?        @db.Timestamptz(3)
@@ -1434,6 +1460,16 @@ model AppSettings {
   shsDailyTokenLimit            Int      @default(50000)
   shsBannedWordsJson            Json     @default("[]")
   shsSyllabusSource             String   @default("NaCCA / GES Senior High School Curriculum Framework (nacca.gov.gh)") @db.VarChar(300)
+  featureUniVoiceRooms          Boolean  @default(true)
+  featureUniVideoRooms          Boolean  @default(true)
+  featureShsVoiceRooms          Boolean  @default(false)
+  featureShsVideoRooms          Boolean  @default(false)
+  roomMaxAudioParticipants      Int      @default(20)
+  roomMaxVideoParticipants      Int      @default(8)
+  roomDailyUserMinutes          Int      @default(120)
+  roomMonthlyMinutesCap         Int      @default(25000)
+  roomLogRetentionDays          Int      @default(30)
+  roomMonthlyAlertSentMonth     String?  @db.VarChar(7)
   updatedById                   String?  @db.Uuid
   updatedAt                DateTime @updatedAt @db.Timestamptz(3)
 
@@ -2025,6 +2061,7 @@ model StudyGroup {
   pinnedMessageId  String?              @db.Uuid
   activeFocusTitle String?              @db.VarChar(120)
   activeFocusEndsAt DateTime?           @db.Timestamptz(3)
+  shsTeacherModId  String?              @db.Uuid
   createdAt        DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime             @updatedAt @db.Timestamptz(3)
 
@@ -2033,6 +2070,10 @@ model StudyGroup {
   messages        StudyGroupMessage[]
   tasks           StudyGroupTask[]
   sharedResources SharedResource[]
+  rooms           StudyRoom[]
+  roomLogs        StudyRoomParticipantLog[]
+  roomBans        StudyRoomBan[]
+  roomSessions    StudyRoomSession[]
 
   @@index([communityId, visibility, createdAt(sort: Desc)])
   @@map("study_groups")
@@ -2589,4 +2630,115 @@ model VideoReport {
   @@index([status, createdAt(sort: Desc)])
   @@index([videoId])
   @@map("video_reports")
+}
+
+// ---------------------------------------------------------------- Live voice & video study rooms
+
+model StudyRoom {
+  id                      String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId                 String          @db.Uuid
+  providerRoomName        String          @unique @db.VarChar(96)
+  learnerScope            LearnerType     @default(university)
+  provider                String          @default("livekit") @db.VarChar(32)
+  status                  StudyRoomStatus @default(active)
+  mode                    StudyRoomMode   @default(audio)
+  isLocked                Boolean         @default(false)
+  recordingEnabled        Boolean         @default(false)
+  createdById             String          @db.Uuid
+  endedById               String?         @db.Uuid
+  endReason               String?         @db.VarChar(240)
+  activeCount             Int             @default(0)
+  peakParticipants        Int             @default(0)
+  totalParticipantMinutes Int             @default(0)
+  startedAt               DateTime        @default(now()) @db.Timestamptz(3)
+  endedAt                 DateTime?       @db.Timestamptz(3)
+
+  group     StudyGroup                @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdBy User                      @relation("StudyRoomCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  endedBy   User?                     @relation("StudyRoomEnder", fields: [endedById], references: [id], onDelete: SetNull)
+  logs      StudyRoomParticipantLog[]
+
+  @@index([groupId, status, startedAt(sort: Desc)])
+  @@index([status, learnerScope])
+  @@map("study_rooms")
+}
+
+model StudyRoomParticipantLog {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roomId          String    @db.Uuid
+  groupId         String    @db.Uuid
+  userId          String    @db.Uuid
+  joinedAt        DateTime  @default(now()) @db.Timestamptz(3)
+  leftAt          DateTime? @db.Timestamptz(3)
+  lastHeartbeatAt DateTime  @default(now()) @db.Timestamptz(3)
+  usedVideo       Boolean   @default(false)
+  handRaised      Boolean   @default(false)
+  mutedByMod      Boolean   @default(false)
+  durationMinutes Int       @default(0)
+  expiresAt       DateTime  @db.Timestamptz(3)
+
+  room  StudyRoom  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  group StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, leftAt])
+  @@index([groupId, joinedAt(sort: Desc)])
+  @@index([userId, joinedAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("study_room_participant_logs")
+}
+
+model StudyRoomBan {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId    String   @db.Uuid
+  userId     String   @db.Uuid
+  bannedById String   @db.Uuid
+  reason     String?  @db.VarChar(400)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User       @relation("StudyRoomBanTarget", fields: [userId], references: [id], onDelete: Cascade)
+  bannedBy User       @relation("StudyRoomBanIssuer", fields: [bannedById], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@map("study_room_bans")
+}
+
+model StudyRoomSession {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId         String    @db.Uuid
+  creatorId       String    @db.Uuid
+  courseId        String?   @db.Uuid
+  title           String    @db.VarChar(160)
+  courseLabel     String?   @db.VarChar(120)
+  description     String?   @db.VarChar(600)
+  startsAt        DateTime  @db.Timestamptz(3)
+  durationMinutes Int       @default(60)
+  reminderMinutes Int       @default(15)
+  reminderSentAt  DateTime? @db.Timestamptz(3)
+  cancelledAt     DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  group   StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  creator User       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, startsAt])
+  @@index([startsAt, cancelledAt, reminderSentAt])
+  @@map("study_room_sessions")
+}
+
+model StudyRoomUsageDaily {
+  userId       String   @db.Uuid
+  day          DateTime @db.Date
+  audioMinutes Int      @default(0)
+  videoMinutes Int      @default(0)
+  roomsCreated Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("study_room_usage_daily")
 }

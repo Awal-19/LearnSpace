@@ -1,18 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { request } from '../../lib/apiClient';
 
 interface NotificationItem {
   id: string;
+  type?: string;
   title: string;
   body: string;
+  actionUrl?: string | null;
   readAt: string | null;
   createdAt: string;
 }
 
 export function NotificationBell() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   const notifQuery = useQuery({
@@ -78,7 +82,13 @@ export function NotificationBell() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => void markRead(item.id)}
+                  onClick={async () => {
+                    await markRead(item.id);
+                    if (item.actionUrl && item.actionUrl.startsWith('/')) {
+                      setOpen(false);
+                      navigate(item.actionUrl);
+                    }
+                  }}
                   className={`w-full px-4 py-3 text-left text-xs transition-colors hover:bg-surface2 ${
                     item.readAt ? 'opacity-70' : 'bg-primary-50/40 dark:bg-primary-950/20'
                   }`}

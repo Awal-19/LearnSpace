@@ -14,7 +14,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
 import { Badge, Button, Card, ErrorState, Input, Skeleton, useToast } from '../../design';
 import { ApiError } from '../../lib/apiClient';
@@ -38,13 +39,21 @@ import {
   type GroupMessageItem,
 } from './communityApi';
 import { ReportModal } from './ReportAndBlockModal';
+import { ScheduledSessionsCard } from '../rooms/ScheduledSessionsCard';
+import { StudyRoomPanel } from '../rooms/StudyRoomPanel';
+import { useStudyRoom } from '../rooms/StudyRoomContext';
+import type { RoomParticipantSummary } from '../rooms/roomsApi';
 
 export function StudyGroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
+  const [searchParams] = useSearchParams();
+  const { user } = useAuth();
   const path = useAppPath();
   const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
+  const { syncServerParticipants, handleForcedRemoval, joinRoom } = useStudyRoom();
+  const autoJoinRequested = searchParams.get('joinRoom') === '1';
 
   const [messages, setMessages] = useState<GroupMessageItem[]>([]);
   const [composer, setComposer] = useState('');
@@ -116,6 +125,34 @@ export function StudyGroupPage() {
             event === 'focus_started'
           ) {
             void qc.invalidateQueries({ queryKey: ['community', 'group', groupId] });
+          } else if (event === 'room_updated') {
+            const payload = data as {
+              roomId?: string;
+              isLocked?: boolean;
+              participants?: RoomParticipantSummary[];
+            };
+            if (payload.roomId && payload.participants) {
+              syncServerParticipants(payload.roomId, payload.participants, payload.isLocked);
+            }
+            void qc.invalidateQueries({ queryKey: ['community', 'group-room', groupId] });
+          } else if (event === 'room_participant_removed') {
+            const payload = data as {
+              roomId?: string;
+              targetUserId?: string;
+              participants?: RoomParticipantSummary[];
+            };
+            if (payload.targetUserId && payload.targetUserId === user?.id) {
+              void handleForcedRemoval('You were removed from the study room by a moderator.');
+            } else if (payload.roomId && payload.participants) {
+              syncServerParticipants(payload.roomId, payload.participants);
+            }
+            void qc.invalidateQueries({ queryKey: ['community', 'group-room', groupId] });
+          } else if (event === 'room_ended') {
+            const payload = data as { reason?: string };
+            void handleForcedRemoval(payload.reason ?? 'The study room was ended by a moderator.');
+            void qc.invalidateQueries({ queryKey: ['community', 'group-room', groupId] });
+          } else if (event === 'room_session_scheduled') {
+            void qc.invalidateQueries({ queryKey: ['community', 'group-sessions', groupId] });
           }
         },
         onError: () => {
@@ -303,6 +340,20 @@ export function StudyGroupPage() {
         ) : null}
       </Card>
 
+      {/* Live Voice & Video Study Room (chat stays open right beside/below it) */}
+      <StudyRoomPanel
+        groupId={group.id}
+        groupName={group.name}
+        groupPath={path(`/community/groups/${group.id}`)}
+        focusTitle={group.activeFocusTitle}
+        focusRemainingSec={focusRemainingSec}
+        autoOpenJoin={autoJoinRequested}
+        onStartFocus={async () => {
+          await startGroupFocus(group.id, 'Study Together (25m)', 25);
+          void detailQuery.refetch();
+        }}
+      />
+
       {/* Main Split: Real-time Chat + Shared Tasks */}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Chat Column */}
@@ -483,8 +534,21 @@ export function StudyGroupPage() {
           </form>
         </Card>
 
-        {/* Shared Space Sidebar: Tasks & Members */}
+        {/* Shared Space Sidebar: Scheduled Sessions, Tasks & Members */}
         <div className="space-y-4">
+          <ScheduledSessionsCard
+            groupId={group.id}
+            defaultCourseLabel={group.communityName}
+            canModerate={isMod}
+            currentUserId={user?.id}
+            onJoinNow={() => {
+              void joinRoom({
+                groupId: group.id,
+                groupPath: path(`/community/groups/${group.id}`),
+                mode: 'audio',
+              }).catch(() => undefined);
+            }}
+          />
           <Card className="space-y-3 p-4">
             <h2 className="font-display text-sm font-semibold text-fg">Shared Study Tasks</h2>
             <form

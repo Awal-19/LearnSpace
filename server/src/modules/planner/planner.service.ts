@@ -25,12 +25,14 @@ export interface PublicTask {
 
 export interface PublicNotification {
   id: string;
-  type: 'task_reminder' | 'class_reminder' | 'exam_reminder' | 'system';
+  type: 'task_reminder' | 'class_reminder' | 'exam_reminder' | 'study_session_reminder' | 'system';
   title: string;
   body: string;
   taskId: string | null;
   timetableEntryId: string | null;
   examId: string | null;
+  studySessionId: string | null;
+  actionUrl: string | null;
   readAt: Date | null;
   createdAt: Date;
 }
@@ -59,6 +61,8 @@ function toPublicNotification(n: Notification): PublicNotification {
     taskId: n.taskId,
     timetableEntryId: n.timetableEntryId ?? null,
     examId: n.examId ?? null,
+    studySessionId: n.studySessionId ?? null,
+    actionUrl: n.actionUrl ?? null,
     readAt: n.readAt,
     createdAt: n.createdAt,
   };

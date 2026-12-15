@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, CheckCircle2, Circle, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Circle, Headphones, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -15,6 +16,7 @@ import { ApiError, request } from '../../lib/apiClient';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
 import { listCourses } from '../courses/coursesApi';
+import { listUpcomingRoomSessions } from '../rooms/roomsApi';
 
 type TaskView = 'today' | 'upcoming' | 'overdue' | 'done' | 'all';
 
@@ -41,6 +43,7 @@ const VIEWS: Array<{ id: TaskView; label: string }> = [
 export function PlannerPage() {
   const toast = useToast();
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const [view, setView] = useState<TaskView>('all');
   const [courseFilter, setCourseFilter] = useState('');
@@ -57,6 +60,12 @@ export function PlannerPage() {
   });
   const courses = useMemo(() => coursesQuery.data ?? [], [coursesQuery.data]);
   const courseById = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
+
+  const upcomingSessionsQuery = useQuery({
+    queryKey: ['upcoming-room-sessions'],
+    queryFn: () => listUpcomingRoomSessions().catch(() => ({ items: [] })),
+  });
+  const upcomingSessions = upcomingSessionsQuery.data?.items ?? [];
 
   const tasksQuery = useQuery({
     queryKey: ['tasks', view, courseFilter],
@@ -157,6 +166,54 @@ export function PlannerPage() {
           </p>
         </div>
       </div>
+
+      {upcomingSessions.length > 0 ? (
+        <Card className="space-y-3 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Headphones
+                className="h-4 w-4 text-primary-600 dark:text-primary-400"
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-sm font-bold text-fg">Upcoming Group Study Rooms</h2>
+            </div>
+            <Badge tone="neutral">{upcomingSessions.length} scheduled</Badge>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {upcomingSessions.map((s) => (
+              <div
+                key={s.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface2/60 p-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-fg">{s.title}</p>
+                  <p className="truncate font-medium text-muted">
+                    {s.groupName} ·{' '}
+                    {new Date(s.startsAt).toLocaleString([], {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </p>
+                  {s.courseLabel ? (
+                    <Badge tone="neutral" className="mt-1">
+                      {s.courseLabel}
+                    </Badge>
+                  ) : null}
+                </div>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  pill
+                  onClick={() => navigate(s.joinPath)}
+                  className="min-h-[40px] shrink-0"
+                >
+                  Join room
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="p-5 sm:p-6">
         <form

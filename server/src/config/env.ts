@@ -111,6 +111,18 @@ const schema = z.object({
   HCAPTCHA_SECRET_KEY: optionalString,
   MALWARE_SCANNER_URL: optionalString,
   SENTRY_DSN: optionalString,
+
+  // Real-time study rooms (LiveKit Cloud / self-hosted LiveKit, or Daily / mock for tests)
+  RTC_PROVIDER: z.enum(['livekit', 'daily', 'mock', 'none']).default('livekit'),
+  LIVEKIT_URL: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().url('LIVEKIT_URL must be a valid ws://, wss://, or https:// URL').optional(),
+  ),
+  LIVEKIT_API_KEY: optionalString,
+  LIVEKIT_API_SECRET: optionalString,
+  DAILY_API_KEY: optionalString,
+  DAILY_DOMAIN: optionalString,
+  RTC_TOKEN_TTL_SECONDS: z.coerce.number().int().min(120).max(600).default(420),
 });
 
 export type Env = Omit<z.infer<typeof schema>, 'TRUST_PROXY'> & {

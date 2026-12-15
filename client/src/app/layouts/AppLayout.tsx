@@ -7,6 +7,7 @@ import { fetchActiveAnnouncements, submitStudentFeedback } from '../../features/
 import { ApiError, request } from '../../lib/apiClient';
 import { isEmailJsConfigured, sendEmail } from '../../services/email';
 import { useAuth } from '../AuthContext';
+import { RoomMiniBar } from '../../features/rooms/RoomMiniBar';
 import { BottomNav } from './BottomNav';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -361,6 +362,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
         </main>
       </div>
       {!isChatRoute ? <FeedbackWidget /> : null}
+      <RoomMiniBar />
       <BottomNav />
     </div>
   );

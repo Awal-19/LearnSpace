@@ -45,6 +45,8 @@ import { createTimetableService } from './modules/timetable/timetable.service';
 import { createUsersService } from './modules/users/users.service';
 import { createYoutubeClient } from './lib/youtube';
 import { createVideosService } from './modules/videos/videos.service';
+import { createRtcAdapter } from './modules/rooms/rtc.adapter';
+import { createRoomsService } from './modules/rooms/rooms.service';
 
 const execFileAsync = promisify(execFile);
 
@@ -332,6 +334,14 @@ function main(): void {
     logger,
     dailyUnitCap: env.YOUTUBE_DAILY_UNIT_CAP,
   });
+  const rtcAdapter = createRtcAdapter(env, logger);
+  const rooms = createRoomsService({
+    prisma,
+    rtc: rtcAdapter,
+    realtime: communityRealtime,
+    env,
+    logger,
+  });
 
   const shouldRunStartupMigrations =
     (env.NODE_ENV === 'production' || process.env.RUN_STARTUP_MIGRATIONS === 'true') &&
@@ -374,7 +384,8 @@ function main(): void {
       attachments: { service: attachments, isEmailVerified },
       documents: { service: documents, isEmailVerified },
       videos: { service: videos, isEmailVerified },
-      admin: { service: admin, prisma, videos },
+      rooms: { service: rooms, isEmailVerified },
+      admin: { service: admin, prisma, videos, rooms },
       dashboardPrisma: prisma,
     },
     logger,
@@ -395,6 +406,12 @@ function main(): void {
         }),
         exams.processDueExamReminders().catch((err) => {
           logger.warn({ err }, 'Exam reminder sweep failed');
+        }),
+        rooms.processDueSessionReminders().catch((err) => {
+          logger.warn({ err }, 'Study room session reminder sweep failed');
+        }),
+        rooms.purgeExpiredLogs().catch((err) => {
+          logger.warn({ err }, 'Study room expired log cleanup failed');
         }),
       ]);
     }, 60_000);
