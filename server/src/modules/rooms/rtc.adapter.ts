@@ -7,6 +7,7 @@ export interface CreateRtcRoomInput {
   maxParticipants: number;
   emptyTimeoutSeconds?: number;
   metadata?: Record<string, unknown>;
+  requestId?: string;
 }
 
 export interface RtcRoomInfo {
@@ -27,6 +28,7 @@ export interface IssueRtcTokenInput {
   isModerator: boolean;
   ttlSeconds: number;
   metadata?: Record<string, unknown>;
+  requestId?: string;
 }
 
 export interface RtcIssuedToken {
@@ -50,6 +52,33 @@ export interface RtcParticipant {
 
 export type RtcTrackModerationSource = 'audio' | 'camera' | 'screen_share';
 
+export type RtcErrorCategory =
+  | 'missing_env'
+  | 'invalid_url'
+  | 'auth_failed'
+  | 'token_or_clock_error'
+  | 'network_error'
+  | 'provider_error'
+  | 'sdk_error'
+  | 'disabled';
+
+export interface RtcHealthCheckItem {
+  status: 'ok' | 'warn' | 'fail' | 'skipped';
+  detail: string;
+  latencyMs?: number;
+  category?: RtcErrorCategory;
+}
+
+export interface RtcProviderHealthReport {
+  provider: 'livekit' | 'daily' | 'mock' | 'none';
+  overall: 'healthy' | 'degraded' | 'unhealthy';
+  checkedAt: string;
+  envVars: Array<{ name: string; present: boolean; required: boolean }>;
+  urlCheck: RtcHealthCheckItem & { valid: boolean; normalizedHost: string | null };
+  authCheck: RtcHealthCheckItem;
+  roundTripCheck: RtcHealthCheckItem;
+}
+
 /**
  * Provider-agnostic RTC adapter interface.
  * LearnSpace never implements raw WebRTC signalling and never exposes recording/egress APIs.
@@ -70,47 +99,296 @@ export interface RtcProviderAdapter {
     source: RtcTrackModerationSource,
     muted: boolean,
   ): Promise<void>;
+  checkHealth(options?: { runRoundTrip?: boolean }): Promise<RtcProviderHealthReport>;
 }
 
 export class RtcUnavailableError extends Error {
-  constructor(message = 'Live study rooms are temporarily unavailable.') {
-    super(message);
+  readonly category: RtcErrorCategory;
+  readonly reason: string;
+  readonly httpStatus?: number;
+  readonly providerCode?: string;
+
+  constructor(
+    reason = 'Live study rooms are temporarily unavailable.',
+    options: {
+      category?: RtcErrorCategory;
+      httpStatus?: number;
+      providerCode?: string;
+    } = {},
+  ) {
+    super('Rooms are temporarily unavailable');
     this.name = 'RtcUnavailableError';
+    this.category = options.category ?? 'provider_error';
+    this.reason = reason;
+    this.httpStatus = options.httpStatus;
+    this.providerCode = options.providerCode;
   }
+}
+
+export interface ParsedLiveKitUrl {
+  valid: boolean;
+  warning: string | null;
+  error: string | null;
+  wsUrl: string;
+  httpHost: string;
+  hostLabel: string | null;
+}
+
+/**
+ * Validates and normalizes LIVEKIT_URL.
+ * Accepts `wss://<project>.livekit.cloud` (preferred), warns if `https://` was used (auto-normalizes
+ * WebSocket URL to `wss://` for browsers), and catches common mistakes like pasting the
+ * LiveKit Cloud dashboard URL (`https://cloud.livekit.io/...`).
+ */
+export function parseLiveKitUrl(raw: string | undefined, isProd = false): ParsedLiveKitUrl {
+  const cleaned = (raw ?? '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .trim();
+  if (!cleaned) {
+    return {
+      valid: false,
+      warning: null,
+      error: 'LIVEKIT_URL is missing. Set it to wss://<your-project>.livekit.cloud.',
+      wsUrl: '',
+      httpHost: '',
+      hostLabel: null,
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    return {
+      valid: false,
+      warning: null,
+      error:
+        'LIVEKIT_URL is not a valid URL. Expected format: wss://<your-project>.livekit.cloud (no spaces or extra text).',
+      wsUrl: '',
+      httpHost: '',
+      hostLabel: null,
+    };
+  }
+
+  const proto = parsed.protocol.toLowerCase();
+  if (!['wss:', 'ws:', 'https:', 'http:'].includes(proto)) {
+    return {
+      valid: false,
+      warning: null,
+      error: `LIVEKIT_URL uses unsupported protocol "${parsed.protocol}". Must start with wss://.`,
+      wsUrl: '',
+      httpHost: '',
+      hostLabel: parsed.host || null,
+    };
+  }
+
+  const hostLower = parsed.hostname.toLowerCase();
+  if (hostLower === 'cloud.livekit.io' || hostLower.endsWith('.cloud.livekit.io')) {
+    return {
+      valid: false,
+      warning: null,
+      error:
+        'LIVEKIT_URL points to the LiveKit web dashboard (cloud.livekit.io), not your project WebSocket URL. Copy the Project URL ending in .livekit.cloud (wss://<project>.livekit.cloud).',
+      wsUrl: '',
+      httpHost: '',
+      hostLabel: parsed.host,
+    };
+  }
+
+  const isSecure = proto === 'wss:' || proto === 'https:';
+  const wsProto = isSecure ? 'wss:' : 'ws:';
+  const httpProto = isSecure ? 'https:' : 'http:';
+  const basePath = parsed.pathname.replace(/\/+$/, '');
+  const wsUrl = `${wsProto}//${parsed.host}${basePath}`;
+  const httpHost = `${httpProto}//${parsed.host}${basePath}`;
+
+  let warning: string | null = null;
+  if (proto === 'https:' || proto === 'http:') {
+    warning = `LIVEKIT_URL starts with ${proto}//; auto-normalized to ${wsProto}// for WebRTC clients. Update LIVEKIT_URL to start with wss://.`;
+  } else if (proto === 'ws:' && isProd && hostLower !== 'localhost' && hostLower !== '127.0.0.1') {
+    warning = 'LIVEKIT_URL uses insecure ws:// in production; switch to wss://.';
+  } else if (basePath && basePath !== '') {
+    warning = `LIVEKIT_URL includes a path ("${basePath}"). Standard LiveKit URLs have no path (wss://<project>.livekit.cloud).`;
+  }
+
+  return {
+    valid: true,
+    warning,
+    error: null,
+    wsUrl,
+    httpHost,
+    hostLabel: parsed.host,
+  };
+}
+
+/**
+ * Classifies LiveKit SDK / Twirp / fetch / JWT errors into clear, secret-free diagnostic reasons.
+ */
+export function classifyLiveKitError(
+  err: unknown,
+  hostLabel?: string | null,
+): {
+  category: RtcErrorCategory;
+  reason: string;
+  httpStatus?: number;
+  providerCode?: string;
+} {
+  const e = err as {
+    name?: string;
+    message?: string;
+    status?: number;
+    code?: string;
+    cause?: { code?: string; message?: string; errno?: number };
+  };
+  const status = typeof e?.status === 'number' ? e.status : undefined;
+  const providerCode = typeof e?.code === 'string' ? e.code : undefined;
+  const causeCode = typeof e?.cause?.code === 'string' ? e.cause.code : undefined;
+  const rawMsg = String(e?.message ?? err ?? 'Unknown LiveKit error');
+  const causeMsg = e?.cause?.message ? String(e.cause.message) : '';
+  const combined = `${rawMsg} ${causeMsg} ${providerCode ?? ''} ${causeCode ?? ''}`.toLowerCase();
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    providerCode === 'unauthenticated' ||
+    providerCode === 'permission_denied' ||
+    combined.includes('invalid api key') ||
+    combined.includes('signature') ||
+    combined.includes('unauthorized') ||
+    combined.includes('could not validate')
+  ) {
+    return {
+      category: 'auth_failed',
+      reason: `LiveKit authentication failed (${status ? `HTTP ${status}` : (providerCode ?? '401')}): ${rawMsg}. Verify LIVEKIT_API_KEY and LIVEKIT_API_SECRET match your LiveKit project.`,
+      httpStatus: status ?? 401,
+      providerCode: providerCode ?? 'unauthenticated',
+    };
+  }
+
+  if (
+    combined.includes('exp') ||
+    combined.includes('nbf') ||
+    combined.includes('jwt') ||
+    combined.includes('token is expired') ||
+    combined.includes('not valid yet')
+  ) {
+    return {
+      category: 'token_or_clock_error',
+      reason: `LiveKit token/clock error: ${rawMsg}. Check server system clock and secret format.`,
+      httpStatus: status,
+      providerCode,
+    };
+  }
+
+  if (
+    causeCode === 'ENOTFOUND' ||
+    causeCode === 'EAI_AGAIN' ||
+    combined.includes('enotfound') ||
+    combined.includes('getaddrinfo')
+  ) {
+    return {
+      category: 'invalid_url',
+      reason: `DNS lookup failed for LiveKit host "${hostLabel ?? 'unknown'}" (${causeCode ?? 'ENOTFOUND'}). Check LIVEKIT_URL in Railway.`,
+      providerCode: causeCode ?? 'ENOTFOUND',
+    };
+  }
+
+  if (
+    causeCode === 'ECONNREFUSED' ||
+    causeCode === 'ETIMEDOUT' ||
+    causeCode === 'UND_ERR_CONNECT_TIMEOUT' ||
+    e?.name === 'TimeoutError' ||
+    e?.name === 'AbortError' ||
+    combined.includes('fetch failed') ||
+    combined.includes('network') ||
+    combined.includes('econnreset')
+  ) {
+    return {
+      category: 'network_error',
+      reason: `Could not reach LiveKit server "${hostLabel ?? 'unknown'}" (${causeCode ?? e?.name ?? 'network_error'}): ${causeMsg || rawMsg}`,
+      providerCode: causeCode ?? e?.name,
+    };
+  }
+
+  if (status === 404 || providerCode === 'not_found' || combined.includes('404')) {
+    return {
+      category: 'invalid_url',
+      reason: `LiveKit API returned HTTP 404 for "${hostLabel ?? 'unknown'}". Verify LIVEKIT_URL is your LiveKit server URL (wss://<project>.livekit.cloud), not a web page URL.`,
+      httpStatus: 404,
+      providerCode: providerCode ?? 'not_found',
+    };
+  }
+
+  if (combined.includes('cannot find module') || combined.includes('err_require_esm')) {
+    return {
+      category: 'sdk_error',
+      reason: `LiveKit server SDK failed to load: ${rawMsg}`,
+      providerCode: providerCode ?? 'sdk_load_error',
+    };
+  }
+
+  return {
+    category: 'provider_error',
+    reason: `LiveKit call failed${status ? ` (HTTP ${status})` : ''}: ${rawMsg.slice(0, 260)}`,
+    httpStatus: status,
+    providerCode,
+  };
 }
 
 /**
  * LiveKit Cloud / self-hosted LiveKit adapter.
- * Uses `livekit-server-sdk` lazily imported so builds & mock tests stay lightweight.
  * Recording/Egress is intentionally never configured or callable.
+ * Logs exact secret-free diagnostics (with requestId) whenever a LiveKit call fails.
  */
 export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapter {
-  const wsUrl = env.LIVEKIT_URL?.trim() ?? '';
+  const rawUrl = env.LIVEKIT_URL?.trim() ?? '';
   const apiKey = env.LIVEKIT_API_KEY?.trim() ?? '';
   const apiSecret = env.LIVEKIT_API_SECRET?.trim() ?? '';
-
-  function toHttpHost(rawUrl: string): string {
-    return rawUrl.replace(/^wss:\/\//i, 'https://').replace(/^ws:\/\//i, 'http://');
-  }
+  const parsedUrl = parseLiveKitUrl(rawUrl, env.NODE_ENV === 'production');
 
   async function loadSdk() {
     return import('livekit-server-sdk');
+  }
+
+  function missingVars(): string[] {
+    const missing: string[] = [];
+    if (!rawUrl) missing.push('LIVEKIT_URL');
+    if (!apiKey) missing.push('LIVEKIT_API_KEY');
+    if (!apiSecret) missing.push('LIVEKIT_API_SECRET');
+    return missing;
+  }
+
+  function assertReady(requestId?: string): { wsUrl: string; httpHost: string } {
+    const missing = missingVars();
+    if (missing.length > 0) {
+      const reason = `Missing required LiveKit environment variable(s): ${missing.join(', ')}`;
+      logger.error({ requestId, provider: 'livekit', category: 'missing_env', missing }, reason);
+      throw new RtcUnavailableError(reason, { category: 'missing_env' });
+    }
+    if (!parsedUrl.valid) {
+      const reason = parsedUrl.error ?? 'LIVEKIT_URL is invalid';
+      logger.error(
+        { requestId, provider: 'livekit', category: 'invalid_url', host: parsedUrl.hostLabel },
+        reason,
+      );
+      throw new RtcUnavailableError(reason, { category: 'invalid_url' });
+    }
+    return { wsUrl: parsedUrl.wsUrl, httpHost: parsedUrl.httpHost };
   }
 
   return {
     providerName: 'livekit',
 
     isConfigured() {
-      return Boolean(wsUrl && apiKey && apiSecret);
+      return Boolean(parsedUrl.valid && apiKey && apiSecret);
     },
 
     async createRoom(input) {
-      if (!this.isConfigured()) {
-        throw new RtcUnavailableError();
-      }
+      const { wsUrl, httpHost } = assertReady(input.requestId);
       try {
         const { RoomServiceClient } = await loadSdk();
-        const client = new RoomServiceClient(toHttpHost(wsUrl), apiKey, apiSecret);
+        const client = new RoomServiceClient(httpHost, apiKey, apiSecret);
         await client.createRoom({
           name: input.roomName,
           maxParticipants: input.maxParticipants,
@@ -127,15 +405,28 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
           recordingDisabled: true,
         };
       } catch (err) {
-        logger.error({ err, roomName: input.roomName }, 'LiveKit createRoom failed');
-        throw new RtcUnavailableError();
+        if (err instanceof RtcUnavailableError) throw err;
+        const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+        logger.error(
+          {
+            requestId: input.requestId,
+            provider: 'livekit',
+            operation: 'createRoom',
+            roomName: input.roomName,
+            host: parsedUrl.hostLabel,
+            category: diag.category,
+            httpStatus: diag.httpStatus,
+            providerCode: diag.providerCode,
+            reason: diag.reason,
+          },
+          'LiveKit createRoom failed',
+        );
+        throw new RtcUnavailableError(diag.reason, diag);
       }
     },
 
     async issueToken(input) {
-      if (!this.isConfigured()) {
-        throw new RtcUnavailableError();
-      }
+      const { wsUrl } = assertReady(input.requestId);
       const ttlSeconds = Math.max(120, Math.min(600, Math.round(input.ttlSeconds)));
       try {
         const { AccessToken, TrackSource } = await loadSdk();
@@ -186,8 +477,21 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
           ttlSeconds,
         };
       } catch (err) {
-        logger.error({ err, roomName: input.roomName }, 'LiveKit issueToken failed');
-        throw new RtcUnavailableError();
+        if (err instanceof RtcUnavailableError) throw err;
+        const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+        logger.error(
+          {
+            requestId: input.requestId,
+            provider: 'livekit',
+            operation: 'issueToken',
+            roomName: input.roomName,
+            host: parsedUrl.hostLabel,
+            category: diag.category,
+            reason: diag.reason,
+          },
+          'LiveKit issueToken failed',
+        );
+        throw new RtcUnavailableError(diag.reason, diag);
       }
     },
 
@@ -195,10 +499,14 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
       if (!this.isConfigured()) return;
       try {
         const { RoomServiceClient } = await loadSdk();
-        const client = new RoomServiceClient(toHttpHost(wsUrl), apiKey, apiSecret);
+        const client = new RoomServiceClient(parsedUrl.httpHost, apiKey, apiSecret);
         await client.deleteRoom(roomName);
       } catch (err) {
-        logger.warn({ err, roomName }, 'LiveKit endRoom failed (room may already be closed)');
+        const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+        logger.warn(
+          { roomName, category: diag.category, reason: diag.reason },
+          'LiveKit endRoom failed (room may already be closed)',
+        );
       }
     },
 
@@ -206,7 +514,7 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
       if (!this.isConfigured()) return [];
       try {
         const { RoomServiceClient } = await loadSdk();
-        const client = new RoomServiceClient(toHttpHost(wsUrl), apiKey, apiSecret);
+        const client = new RoomServiceClient(parsedUrl.httpHost, apiKey, apiSecret);
         const rows = await client.listParticipants(roomName);
         return rows.map((p) => ({
           identity: p.identity,
@@ -214,7 +522,11 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
           joinedAt: Number(p.joinedAt ?? 0) * 1000,
         }));
       } catch (err) {
-        logger.warn({ err, roomName }, 'LiveKit listParticipants failed');
+        const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+        logger.warn(
+          { roomName, category: diag.category, reason: diag.reason },
+          'LiveKit listParticipants failed',
+        );
         return [];
       }
     },
@@ -223,10 +535,14 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
       if (!this.isConfigured()) return;
       try {
         const { RoomServiceClient } = await loadSdk();
-        const client = new RoomServiceClient(toHttpHost(wsUrl), apiKey, apiSecret);
+        const client = new RoomServiceClient(parsedUrl.httpHost, apiKey, apiSecret);
         await client.removeParticipant(roomName, identity);
       } catch (err) {
-        logger.warn({ err, roomName, identity }, 'LiveKit removeParticipant failed');
+        const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+        logger.warn(
+          { roomName, identity, category: diag.category, reason: diag.reason },
+          'LiveKit removeParticipant failed',
+        );
       }
     },
 
@@ -240,7 +556,7 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
       if (!this.isConfigured()) return;
       try {
         const { RoomServiceClient, TrackSource, TrackType } = await loadSdk();
-        const client = new RoomServiceClient(toHttpHost(wsUrl), apiKey, apiSecret);
+        const client = new RoomServiceClient(parsedUrl.httpHost, apiKey, apiSecret);
         const participant = await client.getParticipant(roomName, identity);
         for (const track of participant.tracks ?? []) {
           if (!track.sid) continue;
@@ -256,8 +572,138 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
           }
         }
       } catch (err) {
-        logger.warn({ err, roomName, identity, source }, 'LiveKit muteParticipantTrack failed');
+        const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+        logger.warn(
+          { roomName, identity, source, category: diag.category, reason: diag.reason },
+          'LiveKit muteParticipantTrack failed',
+        );
       }
+    },
+
+    async checkHealth({ runRoundTrip = true } = {}) {
+      const checkedAt = new Date().toISOString();
+      const envVars = [
+        { name: 'RTC_PROVIDER', present: Boolean(env.RTC_PROVIDER), required: true },
+        { name: 'LIVEKIT_URL', present: Boolean(rawUrl), required: true },
+        { name: 'LIVEKIT_API_KEY', present: Boolean(apiKey), required: true },
+        { name: 'LIVEKIT_API_SECRET', present: Boolean(apiSecret), required: true },
+      ];
+
+      const urlCheck: RtcProviderHealthReport['urlCheck'] = {
+        status: !parsedUrl.valid ? 'fail' : parsedUrl.warning ? 'warn' : 'ok',
+        valid: parsedUrl.valid,
+        normalizedHost: parsedUrl.hostLabel,
+        detail:
+          parsedUrl.error ??
+          parsedUrl.warning ??
+          `Valid LiveKit WebSocket URL (${parsedUrl.wsUrl})`,
+        ...(!parsedUrl.valid ? { category: 'invalid_url' as const } : {}),
+      };
+
+      const missing = missingVars();
+      if (missing.length > 0 || !parsedUrl.valid) {
+        return {
+          provider: 'livekit',
+          overall: 'unhealthy',
+          checkedAt,
+          envVars,
+          urlCheck,
+          authCheck: {
+            status: 'skipped',
+            category: missing.length > 0 ? 'missing_env' : 'invalid_url',
+            detail:
+              missing.length > 0
+                ? `Skipped because ${missing.join(', ')} is missing.`
+                : 'Skipped because LIVEKIT_URL is invalid.',
+          },
+          roundTripCheck: {
+            status: 'skipped',
+            detail: 'Skipped until environment variables and LIVEKIT_URL are valid.',
+          },
+        };
+      }
+
+      // 1. Authenticated listRooms() check (proves key + secret + network reachability)
+      let authCheck: RtcHealthCheckItem;
+      const authStart = Date.now();
+      try {
+        const { RoomServiceClient } = await loadSdk();
+        const client = new RoomServiceClient(parsedUrl.httpHost, apiKey, apiSecret);
+        const existingRooms = await client.listRooms();
+        authCheck = {
+          status: 'ok',
+          latencyMs: Date.now() - authStart,
+          detail: `Authenticated with LiveKit (${existingRooms.length} active provider room${existingRooms.length === 1 ? '' : 's'})`,
+        };
+      } catch (err) {
+        const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+        authCheck = {
+          status: 'fail',
+          latencyMs: Date.now() - authStart,
+          category: diag.category,
+          detail: diag.reason,
+        };
+      }
+
+      // 2. Create & delete ephemeral test room round-trip
+      let roundTripCheck: RtcHealthCheckItem;
+      if (!runRoundTrip || authCheck.status !== 'ok') {
+        roundTripCheck = {
+          status: 'skipped',
+          detail:
+            authCheck.status !== 'ok'
+              ? 'Skipped because LiveKit authentication check failed.'
+              : 'Not run yet — click "Run checks" to test creating and deleting a room.',
+        };
+      } else {
+        const rtStart = Date.now();
+        const probeRoomName = `lr_health_${randomBytes(6).toString('hex')}`;
+        let created = false;
+        try {
+          const { RoomServiceClient } = await loadSdk();
+          const client = new RoomServiceClient(parsedUrl.httpHost, apiKey, apiSecret);
+          await client.createRoom({
+            name: probeRoomName,
+            maxParticipants: 2,
+            emptyTimeout: 30,
+            metadata: JSON.stringify({ healthcheck: true, recordingDisabled: true }),
+          });
+          created = true;
+          await client.deleteRoom(probeRoomName);
+          roundTripCheck = {
+            status: 'ok',
+            latencyMs: Date.now() - rtStart,
+            detail: `Created and deleted test room cleanly in ${Date.now() - rtStart}ms.`,
+          };
+        } catch (err) {
+          const diag = classifyLiveKitError(err, parsedUrl.hostLabel);
+          if (created) {
+            await this.endRoom(probeRoomName).catch(() => undefined);
+          }
+          roundTripCheck = {
+            status: 'fail',
+            latencyMs: Date.now() - rtStart,
+            category: diag.category,
+            detail: diag.reason,
+          };
+        }
+      }
+
+      const anyFail =
+        urlCheck.status === 'fail' ||
+        authCheck.status === 'fail' ||
+        roundTripCheck.status === 'fail';
+      const anyWarn = urlCheck.status === 'warn';
+
+      return {
+        provider: 'livekit',
+        overall: anyFail ? 'unhealthy' : anyWarn ? 'degraded' : 'healthy',
+        checkedAt,
+        envVars,
+        urlCheck,
+        authCheck,
+        roundTripCheck,
+      };
     },
   };
 }
@@ -284,7 +730,11 @@ export function createDailyAdapter(env: Env, logger: Logger): RtcProviderAdapter
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new Error(`Daily API ${res.status}: ${text.slice(0, 200)}`);
+      const err = new Error(`Daily API ${res.status}: ${text.slice(0, 200)}`) as Error & {
+        status?: number;
+      };
+      err.status = res.status;
+      throw err;
     }
     return (await res.json()) as T;
   }
@@ -297,7 +747,11 @@ export function createDailyAdapter(env: Env, logger: Logger): RtcProviderAdapter
     },
 
     async createRoom(input) {
-      if (!this.isConfigured()) throw new RtcUnavailableError();
+      if (!this.isConfigured()) {
+        throw new RtcUnavailableError('Missing DAILY_API_KEY or DAILY_DOMAIN', {
+          category: 'missing_env',
+        });
+      }
       try {
         await dailyRequest('/rooms', {
           method: 'POST',
@@ -322,13 +776,24 @@ export function createDailyAdapter(env: Env, logger: Logger): RtcProviderAdapter
           recordingDisabled: true,
         };
       } catch (err) {
-        logger.error({ err, roomName: input.roomName }, 'Daily createRoom failed');
-        throw new RtcUnavailableError();
+        const status = (err as { status?: number })?.status;
+        const category: RtcErrorCategory =
+          status === 401 || status === 403 ? 'auth_failed' : 'provider_error';
+        const reason = err instanceof Error ? err.message : 'Daily createRoom failed';
+        logger.error(
+          { requestId: input.requestId, roomName: input.roomName, category, reason },
+          'Daily createRoom failed',
+        );
+        throw new RtcUnavailableError(reason, { category, httpStatus: status });
       }
     },
 
     async issueToken(input) {
-      if (!this.isConfigured()) throw new RtcUnavailableError();
+      if (!this.isConfigured()) {
+        throw new RtcUnavailableError('Missing DAILY_API_KEY or DAILY_DOMAIN', {
+          category: 'missing_env',
+        });
+      }
       const ttlSeconds = Math.max(120, Math.min(600, Math.round(input.ttlSeconds)));
       const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
       try {
@@ -357,8 +822,15 @@ export function createDailyAdapter(env: Env, logger: Logger): RtcProviderAdapter
           ttlSeconds,
         };
       } catch (err) {
-        logger.error({ err, roomName: input.roomName }, 'Daily issueToken failed');
-        throw new RtcUnavailableError();
+        const status = (err as { status?: number })?.status;
+        const category: RtcErrorCategory =
+          status === 401 || status === 403 ? 'auth_failed' : 'provider_error';
+        const reason = err instanceof Error ? err.message : 'Daily issueToken failed';
+        logger.error(
+          { requestId: input.requestId, roomName: input.roomName, category, reason },
+          'Daily issueToken failed',
+        );
+        throw new RtcUnavailableError(reason, { category, httpStatus: status });
       }
     },
 
@@ -398,12 +870,91 @@ export function createDailyAdapter(env: Env, logger: Logger): RtcProviderAdapter
         logger.warn({ err, roomName, identity }, 'Daily removeParticipant failed');
       }
     },
+
+    async checkHealth({ runRoundTrip = true } = {}) {
+      const checkedAt = new Date().toISOString();
+      const envVars = [
+        { name: 'RTC_PROVIDER', present: true, required: true },
+        { name: 'DAILY_API_KEY', present: Boolean(apiKey), required: true },
+        { name: 'DAILY_DOMAIN', present: Boolean(domain), required: true },
+      ];
+      const urlValid = Boolean(domain && domain.includes('.'));
+      const urlCheck = {
+        status: urlValid ? ('ok' as const) : ('fail' as const),
+        valid: urlValid,
+        normalizedHost: domain || null,
+        detail: urlValid
+          ? `Daily domain configured (${domain})`
+          : 'DAILY_DOMAIN is missing or invalid.',
+      };
+      if (!this.isConfigured() || !urlValid) {
+        return {
+          provider: 'daily',
+          overall: 'unhealthy',
+          checkedAt,
+          envVars,
+          urlCheck,
+          authCheck: { status: 'skipped', detail: 'Missing Daily configuration.' },
+          roundTripCheck: { status: 'skipped', detail: 'Missing Daily configuration.' },
+        };
+      }
+      const start = Date.now();
+      let authCheck: RtcHealthCheckItem;
+      try {
+        await dailyRequest('/rooms?limit=1', { method: 'GET' });
+        authCheck = {
+          status: 'ok',
+          latencyMs: Date.now() - start,
+          detail: 'Authenticated with Daily API.',
+        };
+      } catch (err) {
+        const status = (err as { status?: number })?.status;
+        authCheck = {
+          status: 'fail',
+          latencyMs: Date.now() - start,
+          category: status === 401 || status === 403 ? 'auth_failed' : 'provider_error',
+          detail: err instanceof Error ? err.message : 'Daily auth check failed',
+        };
+      }
+      let roundTripCheck: RtcHealthCheckItem = {
+        status: 'skipped',
+        detail: 'Skipped.',
+      };
+      if (runRoundTrip && authCheck.status === 'ok') {
+        const rtStart = Date.now();
+        const probe = `lr_health_${randomBytes(6).toString('hex')}`;
+        try {
+          await this.createRoom({ roomName: probe, maxParticipants: 2 });
+          await this.endRoom(probe);
+          roundTripCheck = {
+            status: 'ok',
+            latencyMs: Date.now() - rtStart,
+            detail: `Created and deleted Daily test room in ${Date.now() - rtStart}ms.`,
+          };
+        } catch (err) {
+          roundTripCheck = {
+            status: 'fail',
+            latencyMs: Date.now() - rtStart,
+            detail: err instanceof RtcUnavailableError ? err.reason : 'Daily room test failed',
+          };
+        }
+      }
+      return {
+        provider: 'daily',
+        overall:
+          authCheck.status === 'fail' || roundTripCheck.status === 'fail' ? 'unhealthy' : 'healthy',
+        checkedAt,
+        envVars,
+        urlCheck,
+        authCheck,
+        roundTripCheck,
+      };
+    },
   };
 }
 
 /**
  * In-memory mock RTC adapter for automated tests & local development without provider credentials.
- * Generates signed short-lived tokens with verifiable expiration and tracks active mock rooms/participants.
  */
 export interface MockRtcAdapter extends RtcProviderAdapter {
   verifyMockToken(token: string): {
@@ -516,6 +1067,23 @@ export function createMockRtcAdapter(signingSecret = 'mock-rtc-secret'): MockRtc
       if (source === 'screen_share') p.screenSharing = !muted;
     },
 
+    async checkHealth() {
+      return {
+        provider: 'mock',
+        overall: 'healthy',
+        checkedAt: new Date().toISOString(),
+        envVars: [{ name: 'RTC_PROVIDER', present: true, required: true }],
+        urlCheck: {
+          status: 'ok',
+          valid: true,
+          normalizedHost: 'mock-rtc.learnspace.local',
+          detail: 'Mock RTC adapter active (test/dev mode).',
+        },
+        authCheck: { status: 'ok', latencyMs: 1, detail: 'Mock adapter ready.' },
+        roundTripCheck: { status: 'ok', latencyMs: 1, detail: 'Mock room create/delete ok.' },
+      };
+    },
+
     verifyMockToken(token: string) {
       const [encoded, sig] = token.split('.');
       if (!encoded || !sig) return { valid: false, expired: false, payload: null };
@@ -552,14 +1120,29 @@ export function createRtcAdapter(env: Env, logger: Logger): RtcProviderAdapter {
       providerName: 'none',
       isConfigured: () => false,
       createRoom: async () => {
-        throw new RtcUnavailableError();
+        throw new RtcUnavailableError('RTC_PROVIDER is set to "none"', { category: 'disabled' });
       },
       issueToken: async () => {
-        throw new RtcUnavailableError();
+        throw new RtcUnavailableError('RTC_PROVIDER is set to "none"', { category: 'disabled' });
       },
       endRoom: async () => undefined,
       listParticipants: async () => [],
       removeParticipant: async () => undefined,
+      checkHealth: async () => ({
+        provider: 'none',
+        overall: 'unhealthy',
+        checkedAt: new Date().toISOString(),
+        envVars: [{ name: 'RTC_PROVIDER', present: true, required: true }],
+        urlCheck: {
+          status: 'fail',
+          valid: false,
+          normalizedHost: null,
+          detail: 'RTC_PROVIDER is set to "none". Set RTC_PROVIDER=livekit.',
+          category: 'disabled',
+        },
+        authCheck: { status: 'skipped', detail: 'Provider disabled.' },
+        roundTripCheck: { status: 'skipped', detail: 'Provider disabled.' },
+      }),
     };
   }
   return createLiveKitAdapter(env, logger);

@@ -164,7 +164,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
     });
     if (!user) throw new AppError('UNAUTHENTICATED', 'User account not found');
     if (!user.emailVerified) {
-      throw new AppError('EMAIL_NOT_VERIFIED', 'Please verify your email to join live study rooms');
+      throw new AppError('EMAIL_NOT_VERIFIED', 'Your account needs to be verified');
     }
     if (user.status !== 'active') {
       throw new AppError('ACCOUNT_SUSPENDED', 'Your account is suspended');
@@ -207,10 +207,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
 
     const membership = group.members.find((m) => m.userId === userId);
     if (!membership) {
-      throw new AppError(
-        'FORBIDDEN',
-        'Only current members of this study group can access its study room',
-      );
+      throw new AppError('FORBIDDEN', 'You are not a member of this group');
     }
     if (membership.muted) {
       throw new AppError('FORBIDDEN', 'You are currently muted in this study group');
@@ -512,8 +509,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           voiceAllowed: false,
           videoAllowed: false,
           screenShareAllowed: false,
-          blockReason:
-            'Live voice and video study rooms are currently disabled for SHS spaces by LearnSpace administrators.',
+          blockReason: 'Rooms are switched off for now',
         };
       }
       if (user.ageGroup === 'under_18' && user.guardianConsentStatus !== 'given') {
@@ -570,7 +566,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         voiceAllowed: false,
         videoAllowed: false,
         screenShareAllowed: false,
-        blockReason: 'Live study rooms are currently turned off by administrators.',
+        blockReason: 'Rooms are switched off for now',
       };
     }
     const videoAllowed = Boolean(settings.featureUniVideoRooms);
@@ -680,9 +676,9 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       });
 
       let unavailableReason: string | null = policy.blockReason;
-      if (!providerReady) {
+      if (!unavailableReason && !providerReady) {
         unavailableReason = 'Rooms are temporarily unavailable';
-      } else if (monthlyCapHit) {
+      } else if (!unavailableReason && monthlyCapHit) {
         unavailableReason =
           'Monthly study room capacity has been reached. New rooms are paused until next month.';
       }
@@ -728,6 +724,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       userId: string,
       groupId: string,
       input: JoinRoomInput,
+      requestId?: string,
     ): Promise<JoinRoomResult> {
       const user = await loadUserOrThrow(userId);
       const { group, membership } = await loadGroupAndMembership(userId, groupId);
@@ -738,32 +735,9 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
 
       await assertNotBannedOrBlocked(userId, groupId, moderatorIds);
 
-      if (!rtc.isConfigured()) {
-        throw new AppError('ROOMS_UNAVAILABLE', 'Rooms are temporarily unavailable');
-      }
-
       const settings = await getAppSettings(prisma);
 
-      // First-join community rules acknowledgement
-      if (!user.roomRulesAcceptedAt) {
-        if (!input.acceptRules) {
-          throw new AppError(
-            'FORBIDDEN',
-            'Please review and accept the live study room community rules before joining.',
-            {
-              reason: 'ROOM_RULES_REQUIRED',
-              rules: ROOM_COMMUNITY_RULES,
-              privacyNote: ROOM_PRIVACY_NOTE,
-            },
-          );
-        }
-        await prisma.user.update({
-          where: { id: userId },
-          data: { roomRulesAcceptedAt: new Date() },
-        });
-      }
-
-      // Check existing active room for this group
+      // Check existing active room for this group before evaluating policy
       let room = await prisma.studyRoom.findFirst({
         where: { groupId, status: 'active' },
         orderBy: { startedAt: 'desc' },
@@ -794,10 +768,45 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
             policy.blockReason ?? 'Guardian consent required',
           );
         }
-        throw new AppError(
-          'FORBIDDEN',
-          policy.blockReason ?? 'Live rooms are not available for this space',
+        throw new AppError('FORBIDDEN', policy.blockReason ?? 'Rooms are switched off for now');
+      }
+
+      if (!rtc.isConfigured()) {
+        const health = await rtc.checkHealth({ runRoundTrip: false }).catch(() => null);
+        const missing = health?.envVars.filter((v) => v.required && !v.present).map((v) => v.name);
+        const detail =
+          missing && missing.length > 0
+            ? `[${rtc.providerName}:missing_env] Missing required variable(s): ${missing.join(', ')}`
+            : `[${rtc.providerName}:invalid_url] ${health?.urlCheck.detail ?? 'RTC provider is not configured'}`;
+        logger.error(
+          { requestId, groupId, userId, provider: rtc.providerName, detail },
+          'Study room join blocked: provider not configured',
         );
+        throw new AppError(
+          'ROOMS_UNAVAILABLE',
+          'Rooms are temporarily unavailable',
+          undefined,
+          detail,
+        );
+      }
+
+      // First-join community rules acknowledgement
+      if (!user.roomRulesAcceptedAt) {
+        if (!input.acceptRules) {
+          throw new AppError(
+            'FORBIDDEN',
+            'Please review and accept the live study room community rules before joining.',
+            {
+              reason: 'ROOM_RULES_REQUIRED',
+              rules: ROOM_COMMUNITY_RULES,
+              privacyNote: ROOM_PRIVACY_NOTE,
+            },
+          );
+        }
+        await prisma.user.update({
+          where: { id: userId },
+          data: { roomRulesAcceptedAt: new Date() },
+        });
       }
 
       // Quota checks: global monthly minutes cap + per-user daily minutes cap
@@ -868,6 +877,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
             roomName: providerRoomName,
             maxParticipants,
             emptyTimeoutSeconds: 300,
+            requestId,
             metadata: {
               groupId,
               learnerScope: group.community.learnerScope,
@@ -876,7 +886,26 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           });
         } catch (err) {
           if (err instanceof RtcUnavailableError) {
-            throw new AppError('ROOMS_UNAVAILABLE', 'Rooms are temporarily unavailable');
+            const detail = `[${rtc.providerName}:${err.category}] ${err.reason}`;
+            logger.error(
+              {
+                requestId,
+                groupId,
+                userId,
+                provider: rtc.providerName,
+                category: err.category,
+                httpStatus: err.httpStatus,
+                providerCode: err.providerCode,
+                reason: err.reason,
+              },
+              'Study room creation failed at RTC provider',
+            );
+            throw new AppError(
+              'ROOMS_UNAVAILABLE',
+              'Rooms are temporarily unavailable',
+              undefined,
+              detail,
+            );
           }
           throw err;
         }
@@ -936,6 +965,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           canSubscribe: true,
           isModerator,
           ttlSeconds: env.RTC_TOKEN_TTL_SECONDS,
+          requestId,
           metadata: {
             role: membership.role,
             avatarUrl: user.avatarUrl,
@@ -944,7 +974,25 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         });
       } catch (err) {
         if (err instanceof RtcUnavailableError) {
-          throw new AppError('ROOMS_UNAVAILABLE', 'Rooms are temporarily unavailable');
+          const detail = `[${rtc.providerName}:${err.category}] ${err.reason}`;
+          logger.error(
+            {
+              requestId,
+              groupId,
+              roomId: room.id,
+              userId,
+              provider: rtc.providerName,
+              category: err.category,
+              reason: err.reason,
+            },
+            'Study room token issuance failed at RTC provider',
+          );
+          throw new AppError(
+            'ROOMS_UNAVAILABLE',
+            'Rooms are temporarily unavailable',
+            undefined,
+            detail,
+          );
         }
         throw err;
       }
@@ -1027,7 +1075,12 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       };
     },
 
-    async refreshRoomToken(userId: string, roomId: string, input: RefreshTokenInput) {
+    async refreshRoomToken(
+      userId: string,
+      roomId: string,
+      input: RefreshTokenInput,
+      requestId?: string,
+    ) {
       const user = await loadUserOrThrow(userId);
       const room = await prisma.studyRoom.findUnique({ where: { id: roomId } });
       if (!room || room.status !== 'active') {
@@ -1040,7 +1093,12 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       await assertNotBannedOrBlocked(userId, room.groupId, moderatorIds);
 
       if (!rtc.isConfigured()) {
-        throw new AppError('ROOMS_UNAVAILABLE', 'Rooms are temporarily unavailable');
+        throw new AppError(
+          'ROOMS_UNAVAILABLE',
+          'Rooms are temporarily unavailable',
+          undefined,
+          `[${rtc.providerName}:missing_env] RTC provider not configured during token refresh`,
+        );
       }
 
       const settings = await getAppSettings(prisma);
@@ -1087,22 +1145,37 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         alreadyCameraOn,
       });
 
-      const issued = await rtc.issueToken({
-        roomName: room.providerRoomName,
-        identity: user.id,
-        name: user.name,
-        canPublishAudio: true,
-        canPublishVideo: videoQuota.canUseVideo,
-        canPublishScreen: policy.screenShareAllowed,
-        canSubscribe: true,
-        isModerator,
-        ttlSeconds: env.RTC_TOKEN_TTL_SECONDS,
-        metadata: {
-          role: membership.role,
-          avatarUrl: user.avatarUrl,
-          learnerScope: group.community.learnerScope,
-        },
-      });
+      let issued;
+      try {
+        issued = await rtc.issueToken({
+          roomName: room.providerRoomName,
+          identity: user.id,
+          name: user.name,
+          canPublishAudio: true,
+          canPublishVideo: videoQuota.canUseVideo,
+          canPublishScreen: policy.screenShareAllowed,
+          canSubscribe: true,
+          isModerator,
+          ttlSeconds: env.RTC_TOKEN_TTL_SECONDS,
+          requestId,
+          metadata: {
+            role: membership.role,
+            avatarUrl: user.avatarUrl,
+            learnerScope: group.community.learnerScope,
+          },
+        });
+      } catch (err) {
+        if (err instanceof RtcUnavailableError) {
+          const detail = `[${rtc.providerName}:${err.category}] ${err.reason}`;
+          throw new AppError(
+            'ROOMS_UNAVAILABLE',
+            'Rooms are temporarily unavailable',
+            undefined,
+            detail,
+          );
+        }
+        throw err;
+      }
 
       return {
         token: issued.token,
@@ -2112,6 +2185,69 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       });
 
       return { ok: true };
+    },
+
+    async getLiveRoomsHealth(runRoundTrip = false) {
+      const [settings, providerHealth] = await Promise.all([
+        getAppSettings(prisma),
+        rtc.checkHealth({ runRoundTrip }),
+      ]);
+
+      const recentRoomErrors = prisma.errorLog?.findMany
+        ? await prisma.errorLog
+            .findMany({
+              where: { code: 'ROOMS_UNAVAILABLE' },
+              orderBy: { createdAt: 'desc' },
+              take: 10,
+              select: {
+                id: true,
+                route: true,
+                statusCode: true,
+                code: true,
+                message: true,
+                requestId: true,
+                createdAt: true,
+              },
+            })
+            .catch(() => [])
+        : [];
+
+      const switchesEnabled = Boolean(settings.featureUniVoiceRooms);
+      const switchesCheck = {
+        status: switchesEnabled ? ('ok' as const) : ('warn' as const),
+        detail: switchesEnabled
+          ? `University voice enabled · Video ${settings.featureUniVideoRooms ? 'enabled' : 'off'} · Screen share ${settings.featureUniScreenShare ? 'enabled' : 'off'} · SHS voice ${settings.featureShsVoiceRooms ? 'enabled' : 'off'}`
+          : 'University voice rooms switch is currently turned OFF.',
+        switches: {
+          featureUniVoiceRooms: settings.featureUniVoiceRooms,
+          featureUniVideoRooms: settings.featureUniVideoRooms,
+          featureUniScreenShare: settings.featureUniScreenShare,
+          featureShsVoiceRooms: settings.featureShsVoiceRooms,
+          featureShsVideoRooms: settings.featureShsVideoRooms,
+        },
+      };
+
+      const overall: 'healthy' | 'degraded' | 'unhealthy' =
+        providerHealth.overall === 'unhealthy'
+          ? 'unhealthy'
+          : providerHealth.overall === 'degraded' || switchesCheck.status === 'warn'
+            ? 'degraded'
+            : 'healthy';
+
+      return {
+        overall,
+        checkedAt: providerHealth.checkedAt,
+        provider: providerHealth.provider,
+        switchesCheck,
+        envVars: providerHealth.envVars,
+        urlCheck: providerHealth.urlCheck,
+        authCheck: providerHealth.authCheck,
+        roundTripCheck: providerHealth.roundTripCheck,
+        recentRoomErrors: recentRoomErrors.map((e) => ({
+          ...e,
+          createdAt: e.createdAt.toISOString(),
+        })),
+      };
     },
   };
 }

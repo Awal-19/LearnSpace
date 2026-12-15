@@ -1492,6 +1492,35 @@ export function adminRouter({ admin, prisma, env, videos, rooms }: AdminRouterDe
       }),
     );
 
+    router.get(
+      '/live-rooms/health',
+      asyncHandler(async (req, res) => {
+        const runRoundTrip = req.query.roundTrip === 'true';
+        res.json(await rooms.getLiveRoomsHealth(runRoundTrip));
+      }),
+    );
+
+    router.post(
+      '/live-rooms/health/check',
+      asyncHandler(async (req, res) => {
+        const result = await rooms.getLiveRoomsHealth(true);
+        await recordAuditLog(prisma, {
+          actorId: req.user!.id,
+          action: 'admin.live_rooms.health_check',
+          targetType: 'system',
+          metadata: {
+            provider: result.provider,
+            overall: result.overall,
+            authStatus: result.authCheck.status,
+            roundTripStatus: result.roundTripCheck.status,
+          },
+          ip: req.ip,
+          userAgent: req.get('user-agent') ?? null,
+        });
+        res.json(result);
+      }),
+    );
+
     router.patch(
       '/live-rooms/settings',
       modRooms,

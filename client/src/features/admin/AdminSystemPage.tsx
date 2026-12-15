@@ -1,15 +1,40 @@
-import { useQuery } from '@tanstack/react-query';
-import { Activity } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Activity, CheckCircle2, Headphones, RefreshCw, ShieldAlert, XCircle } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Button, GlassCard, Skeleton } from '../../design';
-import { fetchAdminErrorLogs, fetchAdminLoginHistory, fetchAdminSystemHealth } from './adminApi';
+import { Badge, Button, GlassCard, Skeleton, useToast } from '../../design';
+import { ApiError } from '../../lib/apiClient';
+import {
+  fetchAdminErrorLogs,
+  fetchAdminLiveRoomsHealth,
+  fetchAdminLoginHistory,
+  fetchAdminSystemHealth,
+  runAdminLiveRoomsHealthCheck,
+  type AdminLiveRoomsHealthResponse,
+} from './adminApi';
+
+function checkTone(
+  status: 'ok' | 'warn' | 'fail' | 'skipped' | 'healthy' | 'degraded' | 'unhealthy',
+): 'success' | 'warning' | 'danger' | 'neutral' {
+  if (status === 'ok' || status === 'healthy') return 'success';
+  if (status === 'warn' || status === 'degraded') return 'warning';
+  if (status === 'fail' || status === 'unhealthy') return 'danger';
+  return 'neutral';
+}
 
 export function AdminSystemPage() {
+  const toast = useToast();
+  const qc = useQueryClient();
   const [suspiciousOnly, setSuspiciousOnly] = useState(false);
+  const [runningRoomCheck, setRunningRoomCheck] = useState(false);
+  const [liveRoomsResult, setLiveRoomsResult] = useState<AdminLiveRoomsHealthResponse | null>(null);
 
   const healthQuery = useQuery({
     queryKey: ['admin', 'health'],
     queryFn: fetchAdminSystemHealth,
+  });
+  const roomsHealthQuery = useQuery({
+    queryKey: ['admin', 'live-rooms-health'],
+    queryFn: () => fetchAdminLiveRoomsHealth(false),
   });
   const loginsQuery = useQuery({
     queryKey: ['admin', 'login-history', suspiciousOnly],
@@ -19,6 +44,40 @@ export function AdminSystemPage() {
     queryKey: ['admin', 'error-logs'],
     queryFn: fetchAdminErrorLogs,
   });
+
+  const roomHealth = liveRoomsResult ?? roomsHealthQuery.data;
+
+  const handleRunRoomChecks = async () => {
+    setRunningRoomCheck(true);
+    try {
+      const res = await runAdminLiveRoomsHealthCheck();
+      setLiveRoomsResult(res);
+      qc.setQueryData(['admin', 'live-rooms-health'], res);
+      toast.show({
+        kind: res.overall === 'healthy' ? 'success' : 'error',
+        title:
+          res.overall === 'healthy'
+            ? 'Live Rooms checks passed'
+            : 'Live Rooms check found an issue',
+        description:
+          res.overall === 'healthy'
+            ? 'Auth and test room create/delete round-trip succeeded.'
+            : res.authCheck.status === 'fail'
+              ? res.authCheck.detail
+              : res.urlCheck.status === 'fail'
+                ? res.urlCheck.detail
+                : res.roundTripCheck.detail,
+      });
+    } catch (err) {
+      toast.show({
+        kind: 'error',
+        title: 'Could not run Live Rooms checks',
+        description: err instanceof ApiError ? err.message : 'Please try again.',
+      });
+    } finally {
+      setRunningRoomCheck(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -31,7 +90,7 @@ export function AdminSystemPage() {
             System &amp; Security
           </h1>
           <p className="mt-0.5 text-sm text-muted">
-            Service health, login history, and server error logs.
+            Service health, LiveKit study rooms diagnostics, login history, and server error logs.
           </p>
         </div>
       </div>
@@ -76,6 +135,152 @@ export function AdminSystemPage() {
           </div>
         </GlassCard>
       ) : null}
+
+      {/* Admin-Only Live Rooms Health Panel */}
+      <GlassCard className="space-y-4 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-500/15 text-primary-600 dark:text-primary-400">
+              <Headphones className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-base font-bold text-fg">Live Rooms Health</h2>
+                {roomHealth ? (
+                  <Badge tone={checkTone(roomHealth.overall)}>{roomHealth.overall}</Badge>
+                ) : null}
+                {roomHealth ? <Badge tone="neutral">Provider: {roomHealth.provider}</Badge> : null}
+              </div>
+              <p className="text-xs font-medium text-muted">
+                Verifies feature switches, environment variables (presence only, never secrets),
+                LiveKit URL format, API key/secret authentication, and test room create/delete.
+              </p>
+            </div>
+          </div>
+
+          <Button
+            size="sm"
+            variant="primary"
+            pill
+            loading={runningRoomCheck}
+            onClick={() => void handleRunRoomChecks()}
+            className="min-h-[40px]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Run checks
+          </Button>
+        </div>
+
+        {roomsHealthQuery.isLoading && !roomHealth ? (
+          <Skeleton className="h-36 rounded-xl" />
+        ) : roomHealth ? (
+          <div className="space-y-4">
+            {/* Environment variable presence table (yes/no ONLY — never prints values) */}
+            <div className="rounded-xl border border-line/80 bg-surface2/40 p-3.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-muted">
+                Environment Variables (Presence Only)
+              </p>
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {roomHealth.envVars.map((v) => (
+                  <div
+                    key={v.name}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2 text-xs"
+                  >
+                    <span className="font-mono font-semibold text-fg">{v.name}</span>
+                    {v.present ? (
+                      <span className="inline-flex items-center gap-1 font-bold text-success">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Yes
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 font-bold text-danger">
+                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Missing
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Individual Check Cards */}
+            <div className="grid gap-3 md:grid-cols-2">
+              {(
+                [
+                  {
+                    title: 'Feature Switches',
+                    status: roomHealth.switchesCheck.status,
+                    detail: roomHealth.switchesCheck.detail,
+                  },
+                  {
+                    title: 'LiveKit URL Format (wss://…)',
+                    status: roomHealth.urlCheck.status,
+                    detail: roomHealth.urlCheck.detail,
+                  },
+                  {
+                    title: 'LiveKit Key & Secret Auth Test',
+                    status: roomHealth.authCheck.status,
+                    detail: roomHealth.authCheck.detail,
+                    latencyMs: roomHealth.authCheck.latencyMs,
+                  },
+                  {
+                    title: 'Test Room Create & Delete',
+                    status: roomHealth.roundTripCheck.status,
+                    detail: roomHealth.roundTripCheck.detail,
+                    latencyMs: roomHealth.roundTripCheck.latencyMs,
+                  },
+                ] as Array<{
+                  title: string;
+                  status: 'ok' | 'warn' | 'fail' | 'skipped';
+                  detail: string;
+                  latencyMs?: number;
+                }>
+              ).map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-xl border border-line/80 bg-surface2/40 p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-fg">{item.title}</span>
+                    <div className="flex items-center gap-1.5">
+                      {typeof item.latencyMs === 'number' ? (
+                        <span className="text-[11px] text-muted">{item.latencyMs}ms</span>
+                      ) : null}
+                      <Badge tone={checkTone(item.status)}>{item.status.toUpperCase()}</Badge>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 font-medium text-muted">{item.detail}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Recent Room Provider Errors (with requestId) */}
+            {roomHealth.recentRoomErrors.length > 0 ? (
+              <div className="rounded-xl border border-danger/30 bg-danger/5 p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-danger">
+                  <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                  Recent Live Room Provider Errors
+                </div>
+                <ul className="mt-2 max-h-48 divide-y divide-line overflow-y-auto text-xs">
+                  {roomHealth.recentRoomErrors.map((e) => (
+                    <li key={e.id} className="py-2">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span className="font-semibold text-fg">
+                          {e.route} {e.requestId ? `· req:${e.requestId.slice(0, 8)}` : ''}
+                        </span>
+                        <span className="text-muted">{new Date(e.createdAt).toLocaleString()}</span>
+                      </div>
+                      <p className="mt-0.5 font-medium text-danger">{e.message}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <p className="text-[11px] text-muted">
+              Last checked: {new Date(roomHealth.checkedAt).toLocaleString()}
+            </p>
+          </div>
+        ) : null}
+      </GlassCard>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <GlassCard className="p-5">

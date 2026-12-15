@@ -12,11 +12,21 @@ export const RECOMMENDED_PROD_ENV_VARS = [
   'TRUST_PROXY',
 ] as const;
 
-/** Treat an empty string (e.g. `KEY=` in .env) as "not set". */
-const optionalString = z.preprocess(
-  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-  z.string().optional(),
-);
+/** Treat an empty string (e.g. `KEY=` in .env) as "not set", stripping accidental surrounding quotes. */
+function cleanOptionalEnv(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  let trimmed = value.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed === '' ? undefined : trimmed;
+}
+
+const optionalString = z.preprocess(cleanOptionalEnv, z.string().optional());
 
 /**
  * Ensures external Railway Postgres proxy URLs (*.rlwy.net / *.railway.app) enable SSL by default
@@ -113,11 +123,14 @@ const schema = z.object({
   SENTRY_DSN: optionalString,
 
   // Real-time study rooms (LiveKit Cloud / self-hosted LiveKit, or Daily / mock for tests)
-  RTC_PROVIDER: z.enum(['livekit', 'daily', 'mock', 'none']).default('livekit'),
-  LIVEKIT_URL: z.preprocess(
-    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-    z.string().url('LIVEKIT_URL must be a valid ws://, wss://, or https:// URL').optional(),
+  RTC_PROVIDER: z.preprocess(
+    (value) => {
+      const cleaned = cleanOptionalEnv(value);
+      return typeof cleaned === 'string' ? cleaned.toLowerCase() : cleaned;
+    },
+    z.enum(['livekit', 'daily', 'mock', 'none']).default('livekit'),
   ),
+  LIVEKIT_URL: optionalString,
   LIVEKIT_API_KEY: optionalString,
   LIVEKIT_API_SECRET: optionalString,
   DAILY_API_KEY: optionalString,

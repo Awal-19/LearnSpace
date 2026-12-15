@@ -69,7 +69,12 @@ export function createErrorHandler(prisma?: PrismaClient, sentryDsn?: string): E
       );
     }
     if (status >= 500) {
-      req.log?.error({ err, requestId: req.requestId }, 'Unhandled error');
+      const internalDetail =
+        err instanceof AppError && err.internalDetail ? err.internalDetail : undefined;
+      req.log?.error(
+        { err, requestId: req.requestId, ...(internalDetail ? { internalDetail } : {}) },
+        internalDetail ? `Server error (${code}): ${internalDetail}` : 'Unhandled error',
+      );
       void reportToSentry(sentryDsn, err, {
         requestId: req.requestId,
         route: req.originalUrl || req.path,
@@ -77,13 +82,14 @@ export function createErrorHandler(prisma?: PrismaClient, sentryDsn?: string): E
         userId: req.user?.id ?? null,
       });
       if (prisma) {
-        const errMsg = err instanceof Error ? err.message : 'Internal server error';
+        const errMsg =
+          internalDetail ?? (err instanceof Error ? err.message : 'Internal server error');
         void recordErrorLog(prisma, {
           route: req.originalUrl || req.path,
           method: req.method,
           statusCode: status,
           code,
-          message: errMsg,
+          message: errMsg.slice(0, 1000),
           userId: req.user?.id ?? null,
           requestId: req.requestId,
         });

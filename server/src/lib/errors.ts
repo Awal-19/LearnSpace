@@ -94,6 +94,8 @@ export class AppError extends Error {
     public readonly code: ErrorCode,
     message?: string,
     public readonly details?: unknown,
+    /** Internal diagnostic detail for server logs & admin error_logs (never sent to client). */
+    public readonly internalDetail?: string,
   ) {
     super(message ?? DEFAULT_MESSAGE[code]);
     this.name = 'AppError';

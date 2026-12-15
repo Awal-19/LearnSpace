@@ -71,7 +71,7 @@ export function roomsRouter({ rooms, env, isEmailVerified }: RoomsRouterDeps): R
     validate({ params: groupIdParamSchema, body: joinRoomBodySchema }),
     asyncHandler(async (req, res) => {
       const { groupId } = req.params as { groupId: string };
-      const result = await rooms.joinOrStartRoom(req.user!.id, groupId, req.body);
+      const result = await rooms.joinOrStartRoom(req.user!.id, groupId, req.body, req.requestId);
       res.status(200).json(result);
     }),
   );
@@ -85,7 +85,7 @@ export function roomsRouter({ rooms, env, isEmailVerified }: RoomsRouterDeps): R
     validate({ params: roomIdParamSchema, body: refreshTokenBodySchema }),
     asyncHandler(async (req, res) => {
       const { roomId } = req.params as { roomId: string };
-      const result = await rooms.refreshRoomToken(req.user!.id, roomId, req.body);
+      const result = await rooms.refreshRoomToken(req.user!.id, roomId, req.body, req.requestId);
       res.json(result);
     }),
   );

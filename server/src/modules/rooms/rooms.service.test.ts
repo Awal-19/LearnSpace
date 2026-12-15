@@ -1,3 +1,4 @@
+import http from 'node:http';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
@@ -6,7 +7,7 @@ import { createLogger } from '../../lib/logger';
 import { signAccessToken } from '../../lib/tokens';
 import { invalidateAppSettingsCache } from '../admin/admin.logging';
 import { createCommunityRealtimeHub } from '../community/community.realtime';
-import { createMockRtcAdapter } from './rtc.adapter';
+import { createLiveKitAdapter, createMockRtcAdapter, parseLiveKitUrl } from './rtc.adapter';
 import { createRoomsService } from './rooms.service';
 
 const baseEnv = loadEnv({
@@ -948,5 +949,120 @@ describe('Live study rooms service & access control', () => {
     expect(afterCap.videoBlockedReason).toContain('Monthly video allowance reached');
     expect(mockRtc.verifyMockToken(afterCap.token).payload?.canPublishAudio).toBe(true);
     expect(mockRtc.verifyMockToken(afterCap.token).payload?.canPublishVideo).toBe(false);
+  });
+
+  it('returns specific safe messages for non-members, unverified users, and switched-off rooms', async () => {
+    await expect(
+      service.joinOrStartRoom(IDS.outsider, IDS.uniGroup, { mode: 'audio' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'You are not a member of this group' });
+
+    await expect(
+      service.joinOrStartRoom(IDS.unverified, IDS.uniGroup, { mode: 'audio' }),
+    ).rejects.toMatchObject({
+      code: 'EMAIL_NOT_VERIFIED',
+      message: 'Your account needs to be verified',
+    });
+
+    prisma._state.settings.featureUniVoiceRooms = false;
+    invalidateAppSettingsCache();
+    await expect(
+      service.joinOrStartRoom(IDS.owner, IDS.uniGroup, { mode: 'audio' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Rooms are switched off for now' });
+  });
+
+  it('reports missing variables, bad URLs, and LiveKit authentication failures accurately in Live Rooms Health', async () => {
+    // 1. Missing env vars report presence only (never values)
+    const missingEnv = loadEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+      JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+      RTC_PROVIDER: 'livekit',
+    });
+    const missingAdapter = createLiveKitAdapter(missingEnv, createLogger(missingEnv));
+    const missingHealth = await missingAdapter.checkHealth({ runRoundTrip: true });
+    expect(missingHealth.overall).toBe('unhealthy');
+    expect(missingHealth.envVars.find((v) => v.name === 'LIVEKIT_URL')?.present).toBe(false);
+    expect(missingHealth.envVars.find((v) => v.name === 'LIVEKIT_API_KEY')?.present).toBe(false);
+    expect(missingHealth.envVars.find((v) => v.name === 'LIVEKIT_API_SECRET')?.present).toBe(false);
+
+    // 2. Dashboard URL caught by URL validator
+    const badDashUrl = parseLiveKitUrl('https://cloud.livekit.io/projects/p_12345', true);
+    expect(badDashUrl.valid).toBe(false);
+    expect(badDashUrl.error).toContain('cloud.livekit.io');
+
+    // 3. Wrong secret -> LiveKit HTTP 401 reported as auth_failed in health & internalDetail (friendly message to student)
+    const unauthorizedSrv = http.createServer((_req, res) => {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ code: 'unauthenticated', msg: 'could not validate signature' }));
+    });
+    await new Promise<void>((resolve) => unauthorizedSrv.listen(0, '127.0.0.1', resolve));
+    const badPort = (unauthorizedSrv.address() as { port: number }).port;
+    try {
+      const badSecretEnv = loadEnv({
+        NODE_ENV: 'test',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+        JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+        RTC_PROVIDER: 'livekit',
+        LIVEKIT_URL: `ws://127.0.0.1:${badPort}`,
+        LIVEKIT_API_KEY: 'APIbadkey',
+        LIVEKIT_API_SECRET: 'wrong-secret-never-logged-1234567890',
+      });
+      const badAdapter = createLiveKitAdapter(badSecretEnv, createLogger(badSecretEnv));
+      const badHealth = await badAdapter.checkHealth({ runRoundTrip: true });
+      expect(badHealth.overall).toBe('unhealthy');
+      expect(badHealth.authCheck.status).toBe('fail');
+      expect(badHealth.authCheck.category).toBe('auth_failed');
+      expect(badHealth.authCheck.detail).toContain('authentication failed');
+      expect(badHealth.authCheck.detail).not.toContain('wrong-secret-never-logged');
+
+      const badSvc = createRoomsService({
+        prisma: prisma as never,
+        rtc: badAdapter,
+        realtime: createCommunityRealtimeHub(),
+        env: badSecretEnv,
+        logger: createLogger(badSecretEnv),
+      });
+      await expect(
+        badSvc.joinOrStartRoom(IDS.owner, IDS.uniGroup, { mode: 'audio' }, 'req-test-401'),
+      ).rejects.toMatchObject({
+        code: 'ROOMS_UNAVAILABLE',
+        message: 'Rooms are temporarily unavailable',
+        internalDetail: expect.stringContaining('[livekit:auth_failed]'),
+      });
+    } finally {
+      await new Promise<void>((resolve) => unauthorizedSrv.close(() => resolve()));
+    }
+
+    // 4. Healthy LiveKit Twirp server passes auth + create/delete room round-trip
+    const okSrv = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url?.includes('ListRooms')) {
+        res.end(JSON.stringify({ rooms: [] }));
+      } else if (req.url?.includes('CreateRoom')) {
+        res.end(JSON.stringify({ name: 'lr_health_ok', sid: 'RM_test' }));
+      } else {
+        res.end(JSON.stringify({}));
+      }
+    });
+    await new Promise<void>((resolve) => okSrv.listen(0, '127.0.0.1', resolve));
+    const okPort = (okSrv.address() as { port: number }).port;
+    try {
+      const okEnv = loadEnv({
+        NODE_ENV: 'test',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+        JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+        RTC_PROVIDER: 'livekit',
+        LIVEKIT_URL: `ws://127.0.0.1:${okPort}`,
+        LIVEKIT_API_KEY: 'APIvalidkey',
+        LIVEKIT_API_SECRET: 'valid-secret-never-logged-1234567890',
+      });
+      const okAdapter = createLiveKitAdapter(okEnv, createLogger(okEnv));
+      const okHealth = await okAdapter.checkHealth({ runRoundTrip: true });
+      expect(okHealth.overall).toBe('healthy');
+      expect(okHealth.authCheck.status).toBe('ok');
+      expect(okHealth.roundTripCheck.status).toBe('ok');
+    } finally {
+      await new Promise<void>((resolve) => okSrv.close(() => resolve()));
+    }
   });
 });

@@ -1176,3 +1176,52 @@ export function adminUnsuspendUserFromRooms(userId: string, reason?: string) {
     body: { userId, reason },
   });
 }
+
+export interface AdminLiveRoomsHealthCheck {
+  status: 'ok' | 'warn' | 'fail' | 'skipped';
+  detail: string;
+  latencyMs?: number;
+  category?: string;
+}
+
+export interface AdminLiveRoomsHealthResponse {
+  overall: 'healthy' | 'degraded' | 'unhealthy';
+  checkedAt: string;
+  provider: 'livekit' | 'daily' | 'mock' | 'none';
+  switchesCheck: {
+    status: 'ok' | 'warn';
+    detail: string;
+    switches: {
+      featureUniVoiceRooms: boolean;
+      featureUniVideoRooms: boolean;
+      featureUniScreenShare: boolean;
+      featureShsVoiceRooms: boolean;
+      featureShsVideoRooms: boolean;
+    };
+  };
+  envVars: Array<{ name: string; present: boolean; required: boolean }>;
+  urlCheck: AdminLiveRoomsHealthCheck & { valid: boolean; normalizedHost: string | null };
+  authCheck: AdminLiveRoomsHealthCheck;
+  roundTripCheck: AdminLiveRoomsHealthCheck;
+  recentRoomErrors: Array<{
+    id: string;
+    route: string;
+    statusCode: number;
+    code: string;
+    message: string;
+    requestId: string | null;
+    createdAt: string;
+  }>;
+}
+
+export function fetchAdminLiveRoomsHealth(roundTrip = false) {
+  return adminRequest<AdminLiveRoomsHealthResponse>(
+    `/live-rooms/health${roundTrip ? '?roundTrip=true' : ''}`,
+  );
+}
+
+export function runAdminLiveRoomsHealthCheck() {
+  return adminRequest<AdminLiveRoomsHealthResponse>('/live-rooms/health/check', {
+    method: 'POST',
+  });
+}

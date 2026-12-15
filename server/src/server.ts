@@ -419,6 +419,44 @@ function main(): void {
     documentJobs.startWorker(2_000);
     recommendationQueue.startWorker(2_000);
     void verifyShsLessonReadiness(prisma, llm, logger);
+    void rooms
+      .getLiveRoomsHealth(false)
+      .then((health) => {
+        const failedChecks: string[] = [];
+        const missingEnv = health.envVars
+          .filter((v) => v.required && !v.present)
+          .map((v) => v.name);
+        if (missingEnv.length > 0) failedChecks.push(`missing_env(${missingEnv.join(',')})`);
+        if (health.urlCheck.status === 'fail') failedChecks.push(`url(${health.urlCheck.detail})`);
+        if (health.authCheck.status === 'fail')
+          failedChecks.push(`auth(${health.authCheck.detail})`);
+        if (health.switchesCheck.status === 'warn') failedChecks.push('switches(uni_voice_off)');
+
+        if (failedChecks.length > 0) {
+          logger.warn(
+            {
+              provider: health.provider,
+              overall: health.overall,
+              failedChecks,
+              host: health.urlCheck.normalizedHost,
+            },
+            `Live study rooms startup check FAILED: ${failedChecks.join(' | ')}`,
+          );
+        } else {
+          logger.info(
+            {
+              provider: health.provider,
+              overall: health.overall,
+              host: health.urlCheck.normalizedHost,
+              authLatencyMs: health.authCheck.latencyMs,
+            },
+            'Live study rooms startup check OK',
+          );
+        }
+      })
+      .catch((err) => {
+        logger.warn({ err }, 'Live study rooms startup health check errored');
+      });
   };
 
   // Bind 0.0.0.0:$PORT immediately so /api/health passes Railway probes without waiting on migrations.
