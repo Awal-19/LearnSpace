@@ -58,28 +58,26 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-8 sm:py-8 lg:py-10">
         <div className="grid items-center gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
           {/* Left Section — Welcome Introduction & Feature Cards */}
-          <section aria-label="About LearnSpace" className="space-y-5">
-            <div className="auth-hero-panel space-y-4 rounded-[28px] p-6 sm:p-7">
+          <section aria-label="About LearnSpace" className="space-y-6">
+            <div className="space-y-4">
               {/* Eyebrow badge */}
-              <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3.5 py-1.5 text-xs font-bold tracking-wide text-primary-700 shadow-sm dark:bg-primary-900/90 dark:text-highlightYellow">
+              <div className="inline-flex items-center gap-2 rounded-full border border-onPrimary/30 bg-primary-950/55 px-4 py-1.5 text-xs font-bold tracking-wide text-onPrimary shadow-md backdrop-blur-md">
                 <span className="h-2 w-2 rounded-full bg-highlightYellow" aria-hidden="true" />
                 <span>Your Smart Learning Companion</span>
               </div>
 
               <div className="space-y-3">
                 {isWelcomeRoute ? (
-                  <h1 className="font-display text-3xl font-bold leading-[1.1] tracking-[-0.03em] text-primary-900 dark:text-fg sm:text-[42px] xl:text-[48px]">
-                    Welcome to{' '}
-                    <span className="text-yellow-600 dark:text-highlightYellow">LearnSpace!</span>
+                  <h1 className="auth-hero-text-shadow font-display text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-onPrimary sm:text-[46px] xl:text-[52px]">
+                    Welcome to <span className="text-highlightYellow">LearnSpace!</span>
                   </h1>
                 ) : (
-                  <h2 className="font-display text-3xl font-bold leading-[1.1] tracking-[-0.03em] text-primary-900 dark:text-fg sm:text-[42px] xl:text-[48px]">
-                    Welcome to{' '}
-                    <span className="text-yellow-600 dark:text-highlightYellow">LearnSpace!</span>
+                  <h2 className="auth-hero-text-shadow font-display text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-onPrimary sm:text-[46px] xl:text-[52px]">
+                    Welcome to <span className="text-highlightYellow">LearnSpace!</span>
                   </h2>
                 )}
 
-                <p className="max-w-lg text-[15px] font-medium leading-relaxed text-muted sm:text-base">
+                <p className="auth-hero-text-shadow max-w-lg text-base font-semibold leading-relaxed text-onPrimary/95 sm:text-lg">
                   Access quality learning materials, track your progress and achieve more.
                 </p>
               </div>
