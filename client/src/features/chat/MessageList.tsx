@@ -114,12 +114,12 @@ function CopyMessageButton({ text }: { text: string }) {
       onClick={handleCopy}
       aria-label={copied ? 'Copied response' : 'Copy response'}
       title={copied ? 'Copied' : 'Copy'}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
     >
       {copied ? (
-        <Check className="h-4 w-4 text-success dark:text-success" aria-hidden="true" />
+        <Check className="h-[15px] w-[15px] text-success dark:text-success" aria-hidden="true" />
       ) : (
-        <Copy className="h-4 w-4" aria-hidden="true" />
+        <Copy className="h-[15px] w-[15px]" aria-hidden="true" />
       )}
     </button>
   );
@@ -368,7 +368,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
         ) : null}
 
         {msg.content && !(generating && isLast) ? (
-          <div className="flex items-center gap-1 pt-0.5">
+          <div className="flex items-center gap-0.5 pt-0.5">
             <CopyMessageButton text={msg.content} />
             <ReadAloudButton text={msg.content} />
             {isLast ? (
@@ -377,9 +377,9 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
                 onClick={onRetryLast}
                 aria-label={showRetry ? 'Retry response' : 'Regenerate response'}
                 title={showRetry ? 'Retry' : 'Regenerate'}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
               >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <RotateCcw className="h-[15px] w-[15px]" aria-hidden="true" />
               </button>
             ) : null}
           </div>

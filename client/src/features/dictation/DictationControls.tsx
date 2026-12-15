@@ -366,18 +366,21 @@ export function ReadAloudButton({ text }: { text: string }) {
   };
 
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex items-center gap-0.5">
       <button
         type="button"
         onClick={toggleSpeak}
         aria-label={speaking ? 'Stop reading aloud' : 'Read aloud'}
         title={speaking ? 'Stop reading' : 'Read aloud'}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
+        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
       >
         {speaking ? (
-          <Pause className="h-4 w-4 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+          <Pause
+            className="h-[15px] w-[15px] text-primary-600 dark:text-primary-400"
+            aria-hidden="true"
+          />
         ) : (
-          <Volume2 className="h-4 w-4" aria-hidden="true" />
+          <Volume2 className="h-[15px] w-[15px]" aria-hidden="true" />
         )}
       </button>
       {speaking ? (

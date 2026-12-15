@@ -152,7 +152,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   const prepared = useMemo(() => bufferStreamingMath(content, isStreaming), [content, isStreaming]);
 
   return (
-    <div className="text-[15px] leading-[1.75] text-fg space-y-3.5 break-words">
+    <div className="space-y-3.5 break-words text-[15.5px] font-medium leading-[1.7] text-fg antialiased dark:text-onPrimary/95">
       <Markdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
@@ -162,28 +162,42 @@ export const MarkdownContent = memo(function MarkdownContent({
         ]}
         components={{
           h1: ({ children }) => (
-            <h1 className="mt-5 mb-2 text-xl font-semibold tracking-tight text-fg first:mt-0">
+            <h1 className="mt-5 mb-2 font-display text-[1.25rem] font-bold tracking-tight text-fg first:mt-0 dark:text-onPrimary">
               {children}
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="mt-5 mb-2 text-lg font-semibold tracking-tight text-fg first:mt-0">
+            <h2 className="mt-5 mb-2 font-display text-[1.125rem] font-bold tracking-tight text-fg first:mt-0 dark:text-onPrimary">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="mt-4 mb-1.5 text-base font-semibold text-fg first:mt-0">{children}</h3>
+            <h3 className="mt-4 mb-1.5 font-display text-[1.02rem] font-bold tracking-tight text-fg first:mt-0 dark:text-onPrimary">
+              {children}
+            </h3>
           ),
-          p: ({ children }) => <p className="font-normal leading-7 text-fg">{children}</p>,
-          strong: ({ children }) => <strong className="font-semibold text-fg">{children}</strong>,
+          p: ({ children }) => (
+            <p className="font-medium leading-[1.72] text-fg dark:text-onPrimary/95">{children}</p>
+          ),
+          strong: ({ children }) => (
+            <strong className="font-bold text-fg dark:text-onPrimary">{children}</strong>
+          ),
           em: ({ children }) => <em className="italic">{children}</em>,
           ul: ({ children }) => (
-            <ul className="my-2.5 ml-5 list-disc space-y-1.5 text-fg">{children}</ul>
+            <ul className="my-2.5 ml-5 list-disc space-y-1.5 text-fg dark:text-onPrimary/95">
+              {children}
+            </ul>
           ),
           ol: ({ children }) => (
-            <ol className="my-2.5 ml-5 list-decimal space-y-1.5 text-fg">{children}</ol>
+            <ol className="my-2.5 ml-5 list-decimal space-y-1.5 text-fg dark:text-onPrimary/95">
+              {children}
+            </ol>
           ),
-          li: ({ children }) => <li className="font-normal leading-7 pl-1">{children}</li>,
+          li: ({ children }) => (
+            <li className="pl-1 font-medium leading-[1.72] text-fg dark:text-onPrimary/95">
+              {children}
+            </li>
+          ),
           blockquote: ({ children }) => (
             <blockquote className="my-3 rounded-r-xl border-l-4 border-primary-500/70 bg-surface2/50 py-2 pl-4 pr-3 text-sm italic text-fg dark:bg-white/[0.04]">
               {children}
