@@ -26,6 +26,7 @@ import {
   useReducedMotion,
 } from '../../../design';
 import { MarkdownContent } from '../../chat/MarkdownContent';
+import { AWAL_VOICE_PRESETS, type AwalVoicePreset } from './liveVoiceApi';
 import { useAwalLiveVoice, type AwalLiveState, type LiveTranscriptItem } from './useAwalLiveVoice';
 
 interface AwalLiveOverlayProps {
@@ -317,6 +318,15 @@ export function AwalLiveOverlay({
                 <span className="hidden rounded-full border border-line/80 bg-surface2 px-2 py-0.5 text-[10px] font-semibold text-muted sm:inline-block">
                   WebRTC Speech-to-Speech
                 </span>
+              ) : live.ttsProvider !== 'browser' ? (
+                <span className="hidden rounded-full border border-line/80 bg-surface2 px-2 py-0.5 text-[10px] font-semibold text-muted sm:inline-block">
+                  {live.activeVoiceLabel ||
+                    (live.ttsProvider === 'deepgram'
+                      ? 'Neural Voice · Deepgram'
+                      : live.ttsProvider === 'gemini'
+                        ? 'Neural Voice · Gemini'
+                        : 'Neural Voice · Magpie')}
+                </span>
               ) : null}
             </div>
 
@@ -471,6 +481,24 @@ export function AwalLiveOverlay({
                 </div>
 
                 <div className="space-y-3 text-xs">
+                  <div>
+                    <label htmlFor="awal-live-voice" className="mb-1 block font-semibold text-fg">
+                      AWAL Voice
+                    </label>
+                    <select
+                      id="awal-live-voice"
+                      value={live.voicePreset}
+                      onChange={(e) => live.setVoicePreset(e.target.value as AwalVoicePreset)}
+                      className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-fg"
+                    >
+                      {AWAL_VOICE_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.name} — {preset.description}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div>
                     <div className="mb-1 flex items-center justify-between">
                       <label htmlFor="awal-live-volume" className="font-semibold text-fg">

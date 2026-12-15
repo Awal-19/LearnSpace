@@ -143,6 +143,13 @@ const schema = z.object({
   VOICE_LIVE_PROVIDER: z
     .enum(['auto', 'openai_realtime', 'learnspace_live', 'disabled'])
     .default('auto'),
+  VOICE_TTS_PROVIDER: z
+    .enum(['auto', 'deepgram', 'gemini', 'nvidia_magpie', 'browser'])
+    .default('auto'),
+  DEEPGRAM_API_KEY: optionalString,
+  DEEPGRAM_TTS_MODEL: z.string().trim().min(1).default('aura-2-thalia-en'),
+  GEMINI_TTS_MODEL: z.string().trim().min(1).default('gemini-2.5-flash-preview-tts'),
+  NVIDIA_TTS_FUNCTION_ID: z.string().trim().min(1).default('877104f7-e885-42b9-8de8-f6e4c6303969'),
   OPENAI_API_KEY: optionalString,
   OPENAI_REALTIME_MODEL: z.string().trim().min(1).default('gpt-4o-mini-realtime-preview'),
   OPENAI_REALTIME_VOICE: z

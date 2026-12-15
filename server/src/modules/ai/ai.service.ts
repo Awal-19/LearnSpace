@@ -19,6 +19,7 @@ import {
 import {
   buildUniversitySystemPrompt,
   buildUserPrompt,
+  SPOKEN_CONVERSATION_ADDENDUM,
   suggestConversationTitle,
   trimHistory,
   UNIVERSITY_PROMPT_VERSION,
@@ -568,9 +569,12 @@ export function createAiService({
           ? Math.min(dailyTokenLimit, 60_000)
           : 60_000
         : dailyTokenLimit;
-      const activeSystemPrompt = isShs
+      const baseSystemPrompt = isShs
         ? buildShsSystemPrompt(userProfile ?? undefined, responseStyle)
         : buildUniversitySystemPrompt(responseStyle);
+      const activeSystemPrompt = input.voiceMode
+        ? `${baseSystemPrompt}\n\n${SPOKEN_CONVERSATION_ADDENDUM}`
+        : baseSystemPrompt;
 
       await enforceAiQuota(prisma, userId, effectiveTokenLimit);
       const { dayDate } = utcDayBounds();

@@ -3,15 +3,22 @@ import type { Logger } from 'pino';
 import type { Env } from '../../config/env';
 import { AppError } from '../../lib/errors';
 import { recordUsageEvent } from '../admin/admin.logging';
-import { buildUniversitySystemPrompt, suggestConversationTitle } from './ai.prompts';
+import {
+  buildUniversitySystemPrompt,
+  SPOKEN_CONVERSATION_ADDENDUM,
+  suggestConversationTitle,
+} from './ai.prompts';
 import { buildShsSystemPrompt } from './ai.shs.prompts';
 import { retrieveRelevantDocumentPages } from './ai.service';
 import { enforceAiQuota } from './aiQuota';
+import type { ActiveTtsProvider, AwalVoicePreset } from './liveTts.service';
 
 export type LiveVoiceEngine = 'openai_realtime' | 'learnspace_live';
 
 export interface LiveVoiceSessionResponse {
   engine: LiveVoiceEngine;
+  ttsProvider: ActiveTtsProvider;
+  voice: AwalVoicePreset;
   conversationId: string;
   maxDurationSeconds: number;
   learnerType: 'university' | 'shs';
@@ -50,6 +57,7 @@ export interface LiveVoiceService {
       conversationId?: string | null;
       studyDocumentId?: string | null;
       courseId?: string | null;
+      voice?: AwalVoicePreset;
     },
   ): Promise<LiveVoiceSessionResponse>;
 
@@ -72,14 +80,16 @@ export interface LiveVoiceService {
   ): Promise<{ savedCount: number; conversationId: string; title?: string }>;
 }
 
-const VOICE_CONVERSATION_ADDENDUM = `
-## Live Spoken Voice Mode (AWAL Live)
-- You are speaking aloud in a live, natural two-way voice conversation with the student.
-- Keep spoken answers concise, conversational, and direct (typically 1–3 clear sentences by default) unless the student explicitly asks for a detailed or step-by-step explanation.
-- Speak naturally without reading raw markdown punctuation, bullet symbols, or LaTeX syntax aloud (for example, say "x squared plus two x" instead of "dollar x caret two").
-- Never automatically summarize uploaded documents or generate unrequested quizzes; only summarize or quiz when asked.
-- If a document is attached to this session and the student asks about it, call the \`get_document_context\` tool to retrieve exact passages before answering, and mention the relevant page or slide naturally.
-- If the student interrupts you mid-sentence, stop cleanly and respond directly to their new question.`;
+const OPENAI_VOICE_BY_PRESET: Record<AwalVoicePreset, string> = {
+  aria: 'coral',
+  leo: 'ash',
+  mia: 'shimmer',
+  kore: 'sage',
+};
+
+const REALTIME_TOOL_ADDENDUM = `
+- If a document is attached to this session and the student asks about it, call the \`get_document_context\` tool first so your spoken answer is grounded in exact passages, mentioning the page or slide naturally.
+- If the student interrupts you mid-sentence, stop immediately and answer their new question naturally.`;
 
 function buildVoiceInstructions(params: {
   isShs: boolean;
@@ -95,7 +105,7 @@ function buildVoiceInstructions(params: {
     ? buildShsSystemPrompt(params.profile ?? undefined, 'normal')
     : buildUniversitySystemPrompt('normal');
 
-  const sections = [basePrompt, VOICE_CONVERSATION_ADDENDUM];
+  const sections = [basePrompt, `${SPOKEN_CONVERSATION_ADDENDUM}${REALTIME_TOOL_ADDENDUM}`];
 
   if (params.selectedDocument) {
     sections.push(
@@ -125,12 +135,14 @@ export function createLiveVoiceService({
   logger,
   dailyTokenLimit,
   serverTranscribeAvailable = false,
+  getTtsProvider,
 }: {
   prisma: PrismaClient;
   env: Env;
   logger: Logger;
   dailyTokenLimit?: number | null;
   serverTranscribeAvailable?: boolean;
+  getTtsProvider?: () => ActiveTtsProvider;
 }): LiveVoiceService {
   return {
     async createSession(userId, input) {
@@ -259,6 +271,12 @@ export function createLiveVoiceService({
         .map((m) => ({ role: m.role, content: m.content }));
 
       const maxDurationSeconds = env.AI_MAX_VOICE_MINUTES * 60;
+      const selectedVoice: AwalVoicePreset = input.voice ?? 'aria';
+      const activeTtsProvider: ActiveTtsProvider = getTtsProvider ? getTtsProvider() : 'browser';
+      const openaiVoice =
+        selectedVoice === 'aria'
+          ? env.OPENAI_REALTIME_VOICE
+          : (OPENAI_VOICE_BY_PRESET[selectedVoice] ?? env.OPENAI_REALTIME_VOICE);
       const shouldTryOpenAiRealtime =
         Boolean(env.OPENAI_API_KEY) &&
         (env.VOICE_LIVE_PROVIDER === 'auto' || env.VOICE_LIVE_PROVIDER === 'openai_realtime');
@@ -311,15 +329,15 @@ export function createLiveVoiceService({
             },
             body: JSON.stringify({
               model: env.OPENAI_REALTIME_MODEL,
-              voice: env.OPENAI_REALTIME_VOICE,
+              voice: openaiVoice,
               modalities: ['audio', 'text'],
               instructions,
               input_audio_transcription: { model: 'whisper-1' },
               turn_detection: {
                 type: 'server_vad',
-                threshold: 0.5,
-                prefix_padding_ms: 300,
-                silence_duration_ms: 650,
+                threshold: 0.58,
+                prefix_padding_ms: 320,
+                silence_duration_ms: 850,
                 create_response: true,
                 interrupt_response: true,
               },
@@ -359,6 +377,8 @@ export function createLiveVoiceService({
 
               return {
                 engine: 'openai_realtime',
+                ttsProvider: activeTtsProvider,
+                voice: selectedVoice,
                 conversationId,
                 maxDurationSeconds,
                 learnerType: isShs ? 'shs' : 'university',
@@ -368,7 +388,7 @@ export function createLiveVoiceService({
                   clientSecret,
                   expiresAt,
                   model: env.OPENAI_REALTIME_MODEL,
-                  voice: env.OPENAI_REALTIME_VOICE,
+                  voice: openaiVoice,
                   webrtcUrl: `https://api.openai.com/v1/realtime?model=${encodeURIComponent(env.OPENAI_REALTIME_MODEL)}`,
                 },
               };
@@ -405,6 +425,8 @@ export function createLiveVoiceService({
 
       return {
         engine: 'learnspace_live',
+        ttsProvider: activeTtsProvider,
+        voice: selectedVoice,
         conversationId,
         maxDurationSeconds,
         learnerType: isShs ? 'shs' : 'university',

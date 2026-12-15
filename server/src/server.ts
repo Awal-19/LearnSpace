@@ -20,6 +20,7 @@ import { createPrismaClient } from './lib/prisma';
 import { createStorageService } from './lib/storage';
 import { createWebSearchProvider } from './lib/webSearch';
 import { createAiService } from './modules/ai/ai.service';
+import { createLiveTtsService } from './modules/ai/liveTts.service';
 import { createLiveVoiceService } from './modules/ai/liveVoice.service';
 import { createTranscribeService } from './modules/ai/transcribe.service';
 import { createAttachmentsService } from './modules/ai/attachments.service';
@@ -307,6 +308,7 @@ function main(): void {
     dailyTokenLimit: aiDailyTokenLimit,
   });
   const transcribe = createTranscribeService({ prisma, env, logger });
+  const liveTts = createLiveTtsService({ prisma, env, logger });
   const liveVoice = createLiveVoiceService({
     prisma,
     env,
@@ -315,6 +317,7 @@ function main(): void {
     serverTranscribeAvailable: Boolean(
       env.NVIDIA_API_KEY || (env.STT_HTTP_URL && env.STT_HTTP_API_KEY) || env.GEMINI_API_KEY,
     ),
+    getTtsProvider: () => liveTts.getActiveProvider(),
   });
   const notes = createNotesService({ prisma, llm, logger });
   const planner = createPlannerService({ prisma, email, logger, clientUrl: env.CLIENT_URL });
@@ -384,7 +387,7 @@ function main(): void {
       },
       timetable,
       exams: { service: exams, isEmailVerified },
-      ai: { service: ai, transcribe, liveVoice, isEmailVerified },
+      ai: { service: ai, transcribe, liveVoice, liveTts, isEmailVerified },
       notes: { service: notes, isEmailVerified },
       planner,
       focus,

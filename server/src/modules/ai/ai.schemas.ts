@@ -47,6 +47,7 @@ export const sendMessageSchema = z
       .optional()
       .default([]),
     studyDocumentId: z.string().uuid().nullable().optional(),
+    voiceMode: z.boolean().optional(),
   })
   .refine(
     (data) => data.content.length >= 1 || data.action !== null || data.attachmentIds.length > 0,

@@ -19,6 +19,7 @@ import { healthRouter, type HealthDeps } from './modules/health/health.routes';
 import type { PrismaClient } from '@prisma/client';
 import { aiRouter } from './modules/ai/ai.routes';
 import type { AiService } from './modules/ai/ai.service';
+import type { LiveTtsService } from './modules/ai/liveTts.service';
 import type { LiveVoiceService } from './modules/ai/liveVoice.service';
 import type { TranscribeService } from './modules/ai/transcribe.service';
 import { adminRouter, studentEngagementRouter } from './modules/admin/admin.routes';
@@ -84,6 +85,7 @@ export interface AppDeps extends HealthDeps {
     service: AiService;
     transcribe?: TranscribeService;
     liveVoice?: LiveVoiceService;
+    liveTts?: LiveTtsService;
     isEmailVerified: (userId: string) => Promise<boolean>;
   };
   notes?: { service: NotesService; isEmailVerified: (userId: string) => Promise<boolean> };
@@ -185,7 +187,7 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
       credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-step-up-password'],
-      exposedHeaders: ['X-Request-Id', 'Retry-After'],
+      exposedHeaders: ['X-Request-Id', 'Retry-After', 'X-Voice-Provider', 'X-Voice-Label'],
       maxAge: 600,
     }),
   );
@@ -355,6 +357,7 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
         ai: deps.ai.service,
         transcribe: deps.ai.transcribe,
         liveVoice: deps.ai.liveVoice,
+        liveTts: deps.ai.liveTts,
         env,
         isEmailVerified: deps.ai.isEmailVerified,
       }),

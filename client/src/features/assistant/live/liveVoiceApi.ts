@@ -1,9 +1,25 @@
-import { request } from '../../../lib/apiClient';
+import { API_BASE_URL, ApiError, getAccessToken, request } from '../../../lib/apiClient';
 
 export type LiveVoiceEngine = 'openai_realtime' | 'learnspace_live';
+export type AwalVoicePreset = 'aria' | 'leo' | 'mia' | 'kore';
+export type ActiveTtsProvider = 'deepgram' | 'gemini' | 'nvidia_magpie' | 'browser';
+export type VocalTone = 'conversational' | 'explaining' | 'encouraging' | 'correcting';
+
+export const AWAL_VOICE_PRESETS: ReadonlyArray<{
+  id: AwalVoicePreset;
+  name: string;
+  description: string;
+}> = [
+  { id: 'aria', name: 'Aria', description: 'Warm & conversational (recommended)' },
+  { id: 'leo', name: 'Leo', description: 'Calm & steady' },
+  { id: 'mia', name: 'Mia', description: 'Friendly & bright' },
+  { id: 'kore', name: 'Kore', description: 'Clear & articulate tutor' },
+];
 
 export interface LiveVoiceSession {
   engine: LiveVoiceEngine;
+  ttsProvider: ActiveTtsProvider;
+  voice: AwalVoicePreset;
   conversationId: string;
   maxDurationSeconds: number;
   learnerType: 'university' | 'shs';
@@ -31,10 +47,17 @@ export interface LiveDocumentContext {
   summaryText: string;
 }
 
+export interface SynthesizedAudioChunk {
+  blobUrl: string;
+  provider: string;
+  voiceLabel: string;
+}
+
 export function createLiveVoiceSession(payload: {
   conversationId?: string | null;
   studyDocumentId?: string | null;
   courseId?: string | null;
+  voice?: AwalVoicePreset;
 }): Promise<LiveVoiceSession> {
   return request<LiveVoiceSession>('/ai/live/session', {
     method: 'POST',
@@ -42,6 +65,7 @@ export function createLiveVoiceSession(payload: {
       ...(payload.conversationId ? { conversationId: payload.conversationId } : {}),
       ...(payload.studyDocumentId ? { studyDocumentId: payload.studyDocumentId } : {}),
       ...(payload.courseId ? { courseId: payload.courseId } : {}),
+      ...(payload.voice ? { voice: payload.voice } : {}),
     },
   });
 }
@@ -69,4 +93,42 @@ export function saveLiveVoiceTranscript(payload: {
       body: payload,
     },
   );
+}
+
+/**
+ * Fetches high-quality neural spoken audio (WAV/MP3) from LearnSpace's backend TTS service.
+ * Supports AbortSignal so interrupting AWAL immediately cancels any in-flight synthesis.
+ */
+export async function synthesizeLiveSpeech(params: {
+  text: string;
+  voice: AwalVoicePreset;
+  tone?: VocalTone;
+  signal?: AbortSignal;
+}): Promise<SynthesizedAudioChunk> {
+  const token = getAccessToken();
+  const res = await fetch(`${API_BASE_URL}/ai/live/speak`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      text: params.text,
+      voice: params.voice,
+      ...(params.tone ? { tone: params.tone } : {}),
+    }),
+    signal: params.signal,
+  });
+
+  if (!res.ok) {
+    throw new ApiError(res.status, 'TTS_UNAVAILABLE', 'Neural speech synthesis unavailable');
+  }
+
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  return {
+    blobUrl,
+    provider: res.headers.get('X-Voice-Provider') ?? 'neural',
+    voiceLabel: res.headers.get('X-Voice-Label') ?? 'Neural Voice',
+  };
 }

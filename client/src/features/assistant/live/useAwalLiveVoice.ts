@@ -7,8 +7,12 @@ import {
   createLiveVoiceSession,
   fetchLiveDocumentContext,
   saveLiveVoiceTranscript,
+  synthesizeLiveSpeech,
+  type ActiveTtsProvider,
+  type AwalVoicePreset,
   type LiveVoiceEngine,
   type LiveVoiceSession,
+  type SynthesizedAudioChunk,
 } from './liveVoiceApi';
 
 export type AwalLiveState =
@@ -48,10 +52,19 @@ export interface AudioDeviceOption {
   label: string;
 }
 
-/** Converts markdown/LaTeX into clean, natural spoken prose for speech synthesis. */
+const VOICE_PRESET_STORAGE_KEY = 'learnspace:awal-live-voice';
+
+function loadSavedVoicePreset(): AwalVoicePreset {
+  if (typeof window === 'undefined') return 'aria';
+  const raw = window.localStorage.getItem(VOICE_PRESET_STORAGE_KEY);
+  if (raw === 'aria' || raw === 'leo' || raw === 'mia' || raw === 'kore') return raw;
+  return 'aria';
+}
+
+/** Converts markdown/LaTeX and academic abbreviations into smooth natural spoken English. */
 export function cleanTextForSpeech(raw: string): string {
   return raw
-    .replace(/```[\s\S]*?```/g, ' code block omitted. ')
+    .replace(/```[\s\S]*?```/g, ' Here is the code example shown on screen. ')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\$\$([^$]+)\$\$/g, ' $1 ')
     .replace(/\$([^$]+)\$/g, '$1')
@@ -59,17 +72,101 @@ export function cleanTextForSpeech(raw: string): string {
     .replace(/\\sqrt\{([^}]+)\}/g, 'square root of $1')
     .replace(/\\times/g, ' times ')
     .replace(/\\div/g, ' divided by ')
+    .replace(/\\pm/g, ' plus or minus ')
     .replace(/\^2\b/g, ' squared')
     .replace(/\^3\b/g, ' cubed')
     .replace(/\\[a-zA-Z]+/g, ' ')
-    .replace(/#{1,6}\s*/g, '')
+    .replace(/^#{1,6}\s*/gm, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/__([^_]+)__/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/\bWASSCE\b/g, 'Wass-see')
+    .replace(/\bGH₵\s*(\d+(?:\.\d+)?)/g, '$1 Ghana cedis')
+    .replace(/\bGHS\s*(\d+(?:\.\d+)?)/g, '$1 Ghana cedis')
+    .replace(/\be\.g\.,?/gi, 'for example,')
+    .replace(/\bi\.e\.,?/gi, 'that is,')
+    .replace(/\betc\./gi, 'and so on')
+    .replace(/\bvs\./gi, 'versus')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * Selects the highest-quality natural/neural browser voice available as a fallback when cloud
+ * neural TTS is unavailable, avoiding legacy monotone voices like Microsoft David/Zira.
+ */
+export function pickBestBrowserVoice(preset: AwalVoicePreset): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+
+  const englishVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
+  const pool = englishVoices.length > 0 ? englishVoices : voices;
+
+  const preferMale = preset === 'leo';
+
+  const scoreVoice = (v: SpeechSynthesisVoice): number => {
+    const name = v.name.toLowerCase();
+    let score = 0;
+
+    // Strongly prioritize modern neural / natural / enhanced voices
+    if (name.includes('natural')) score += 65;
+    if (name.includes('neural')) score += 60;
+    if (name.includes('online')) score += 30;
+    if (name.includes('enhanced') || name.includes('premium')) score += 45;
+    if (name.includes('google')) score += 40;
+
+    // Named warm high-quality voices across Windows Edge, macOS, iOS, ChromeOS, Android
+    if (preferMale) {
+      if (/\b(andrew|brian|guy|ryan|daniel|arthur|liam|christopher)\b/.test(name)) score += 28;
+    } else {
+      if (/\b(ava|emma|aria|jenny|sonia|libby|samantha|karen|serena|victoria|zoe)\b/.test(name)) {
+        score += 28;
+      }
+    }
+
+    // Penalize older robotic SAPI5 / eSpeak voices
+    if (/\b(david|zira|mark|espeak|festival)\b/.test(name) && !name.includes('natural')) {
+      score -= 40;
+    }
+
+    if (v.lang.toLowerCase() === 'en-gb' || v.lang.toLowerCase() === 'en-us') score += 8;
+    if (!v.localService) score += 6;
+    return score;
+  };
+
+  return [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] ?? null;
+}
+
+/**
+ * Extracts natural spoken chunks from streaming text so audio begins rapidly without
+ * chopping short sentences into awkward 2-word robotic fragments.
+ */
+export function extractNextSpeakableChunk(buffer: string): {
+  chunk: string | null;
+  rest: string;
+} {
+  // Complete sentence boundary once we have a meaningful phrase (~32+ chars)
+  const sentenceMatch = buffer.match(/^([\s\S]{28,}?[.!?](?:["”’)]*)?(?:\s+|$))/);
+  if (sentenceMatch && sentenceMatch[1]) {
+    return {
+      chunk: sentenceMatch[1].trim(),
+      rest: buffer.slice(sentenceMatch[1].length),
+    };
+  }
+  // If a sentence runs very long (>170 chars), split smoothly at a comma/semicolon/colon
+  if (buffer.length > 170) {
+    const clauseMatch = buffer.match(/^([\s\S]{90,190}?[,;:\u2014](?:\s+|$))/);
+    if (clauseMatch && clauseMatch[1]) {
+      return {
+        chunk: clauseMatch[1].trim(),
+        rest: buffer.slice(clauseMatch[1].length),
+      };
+    }
+  }
+  return { chunk: null, rest: buffer };
 }
 
 function getMicRecoverySteps(): string {
@@ -136,6 +233,11 @@ interface SpeechRecLike {
   abort?: () => void;
 }
 
+interface QueuedAudioItem {
+  text: string;
+  fetchPromise: Promise<SynthesizedAudioChunk | null>;
+}
+
 export interface UseAwalLiveVoiceParams {
   conversationId: string | null;
   studyDocumentId: string | null;
@@ -153,11 +255,14 @@ export function useAwalLiveVoice({
 }: UseAwalLiveVoiceParams) {
   const [state, setState] = useState<AwalLiveState>('disconnected');
   const [engine, setEngine] = useState<LiveVoiceEngine | null>(null);
+  const [ttsProvider, setTtsProvider] = useState<ActiveTtsProvider>('browser');
+  const [activeVoiceLabel, setActiveVoiceLabel] = useState<string>('');
+  const [voicePreset, setVoicePresetState] = useState<AwalVoicePreset>(loadSavedVoicePreset);
   const [sessionInfo, setSessionInfo] = useState<LiveVoiceSession | null>(null);
   const [transcript, setTranscript] = useState<LiveTranscriptItem[]>([]);
   const [interimUserText, setInterimUserText] = useState('');
   const [muted, setMuted] = useState(false);
-  const [volume, setVolumeState] = useState(0.9);
+  const [volume, setVolumeState] = useState(0.92);
   const [audioLevel, setAudioLevel] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState<LiveVoiceError | null>(null);
@@ -166,7 +271,6 @@ export function useAwalLiveVoice({
   const [selectedInputId, setSelectedInputId] = useState('');
   const [selectedOutputId, setSelectedOutputId] = useState('');
 
-  // Mutable refs for real-time audio pipelines
   const stateRef = useRef<AwalLiveState>('disconnected');
   const setVoiceState = useCallback((next: AwalLiveState) => {
     stateRef.current = next;
@@ -174,8 +278,12 @@ export function useAwalLiveVoice({
   }, []);
 
   const activeSessionRef = useRef<LiveVoiceSession | null>(null);
+  const voicePresetRef = useRef<AwalVoicePreset>(voicePreset);
+  voicePresetRef.current = voicePreset;
+  const ttsProviderRef = useRef<ActiveTtsProvider>('browser');
+  const cloudTtsFailedCountRef = useRef(0);
   const mutedRef = useRef(false);
-  const volumeRef = useRef(0.9);
+  const volumeRef = useRef(0.92);
   const disposedRef = useRef(false);
   const startedAtRef = useRef<number>(0);
 
@@ -188,13 +296,20 @@ export function useAwalLiveVoice({
   const dcRef = useRef<RTCDataChannel | null>(null);
   const remoteAudioElRef = useRef<HTMLAudioElement | null>(null);
 
-  // LearnSpace Live turn-taking refs
+  // Neural TTS streaming playback queue refs
+  const neuralQueueRef = useRef<QueuedAudioItem[]>([]);
+  const isPlayingNeuralRef = useRef(false);
+  const activeNeuralAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeNeuralBlobUrlRef = useRef<string | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
+  const playbackGenerationRef = useRef(0);
+
+  // Turn-taking, noise-floor, and speech recognition refs
   const speechRecRef = useRef<SpeechRecLike | null>(null);
   const pendingUtteranceRef = useRef('');
   const silenceTimerRef = useRef<number | null>(null);
   const sseAbortRef = useRef<AbortController | null>(null);
-  const ttsQueueRef = useRef<string[]>([]);
-  const isSpeakingTtsRef = useRef(false);
+  const ambientRmsRef = useRef(0.015);
   const bargeInFramesRef = useRef(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const vadRecordingChunksRef = useRef<Blob[]>([]);
@@ -210,6 +325,16 @@ export function useAwalLiveVoice({
   onConversationResolvedRef.current = onConversationResolved;
   const onSessionSavedRef = useRef(onSessionSaved);
   onSessionSavedRef.current = onSessionSaved;
+
+  const setVoicePreset = useCallback((next: AwalVoicePreset) => {
+    voicePresetRef.current = next;
+    setVoicePresetState(next);
+    try {
+      window.localStorage.setItem(VOICE_PRESET_STORAGE_KEY, next);
+    } catch {
+      /* ignore storage restrictions */
+    }
+  }, []);
 
   const refreshDevices = useCallback(async () => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
@@ -234,9 +359,27 @@ export function useAwalLiveVoice({
     }
   }, []);
 
-  const stopTtsPlayback = useCallback(() => {
-    ttsQueueRef.current = [];
-    isSpeakingTtsRef.current = false;
+  const stopAllSpeechOutput = useCallback(() => {
+    playbackGenerationRef.current += 1;
+    ttsAbortRef.current?.abort();
+    ttsAbortRef.current = null;
+    neuralQueueRef.current = [];
+    isPlayingNeuralRef.current = false;
+
+    if (activeNeuralAudioRef.current) {
+      try {
+        activeNeuralAudioRef.current.pause();
+        activeNeuralAudioRef.current.src = '';
+      } catch {
+        /* ignore */
+      }
+      activeNeuralAudioRef.current = null;
+    }
+    if (activeNeuralBlobUrlRef.current) {
+      URL.revokeObjectURL(activeNeuralBlobUrlRef.current);
+      activeNeuralBlobUrlRef.current = null;
+    }
+
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -276,7 +419,7 @@ export function useAwalLiveVoice({
       mediaRecorderRef.current = null;
     }
 
-    stopTtsPlayback();
+    stopAllSpeechOutput();
 
     if (dcRef.current) {
       try {
@@ -318,9 +461,9 @@ export function useAwalLiveVoice({
     setAudioLevel(0);
     setInterimUserText('');
     pendingUtteranceRef.current = '';
-  }, [stopTtsPlayback]);
+  }, [stopAllSpeechOutput]);
 
-  // Interrupt AWAL while speaking (barge-in or button tap)
+  // Interrupt AWAL immediately (hands-free barge-in or button tap)
   const interrupt = useCallback(() => {
     const sess = activeSessionRef.current;
     if (!sess) return;
@@ -335,7 +478,7 @@ export function useAwalLiveVoice({
     } else {
       sseAbortRef.current?.abort();
       sseAbortRef.current = null;
-      stopTtsPlayback();
+      stopAllSpeechOutput();
     }
 
     setVoiceState('interrupted');
@@ -343,63 +486,153 @@ export function useAwalLiveVoice({
       if (!disposedRef.current && stateRef.current === 'interrupted') {
         setVoiceState('listening');
       }
-    }, 350);
-  }, [setVoiceState, stopTtsPlayback]);
+    }, 320);
+  }, [setVoiceState, stopAllSpeechOutput]);
 
-  // Queue sentence-by-sentence speech synthesis for low-latency LearnSpace Live playback
-  const pumpTtsQueue = useCallback(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      isSpeakingTtsRef.current = false;
-      if (!disposedRef.current && stateRef.current === 'speaking') {
-        setVoiceState('listening');
+  // Fallback natural browser voice playback when cloud neural TTS is unavailable
+  const playWithBestBrowserVoice = useCallback((text: string, gen: number): Promise<void> => {
+    return new Promise((resolve) => {
+      if (
+        typeof window === 'undefined' ||
+        !('speechSynthesis' in window) ||
+        gen !== playbackGenerationRef.current
+      ) {
+        resolve();
+        return;
       }
-      return;
-    }
+      const utterance = new SpeechSynthesisUtterance(text);
+      const best = pickBestBrowserVoice(voicePresetRef.current);
+      if (best) {
+        utterance.voice = best;
+        utterance.lang = best.lang;
+        setActiveVoiceLabel(best.name.replace(/Microsoft |Google /i, '').trim());
+      }
+      utterance.volume = volumeRef.current;
+      utterance.rate = 0.97;
+      utterance.pitch = 1.0;
+      utterance.onend = () => resolve();
+      utterance.onerror = () => resolve();
+      window.speechSynthesis.speak(utterance);
+    });
+  }, []);
 
-    if (isSpeakingTtsRef.current) return;
-    const nextSentence = ttsQueueRef.current.shift();
-    if (!nextSentence) {
-      if (!disposedRef.current && stateRef.current === 'speaking' && !sseAbortRef.current) {
-        setVoiceState('listening');
-      }
-      return;
-    }
+  // Play a synthesized neural audio blob URL seamlessly through HTMLAudioElement
+  const playNeuralBlobUrl = useCallback(
+    (blobUrl: string, gen: number): Promise<void> => {
+      return new Promise((resolve) => {
+        if (gen !== playbackGenerationRef.current || disposedRef.current) {
+          URL.revokeObjectURL(blobUrl);
+          resolve();
+          return;
+        }
+        const audio = new Audio(blobUrl);
+        audio.volume = volumeRef.current;
+        activeNeuralAudioRef.current = audio;
+        activeNeuralBlobUrlRef.current = blobUrl;
 
-    isSpeakingTtsRef.current = true;
-    setVoiceState('speaking');
-    const utterance = new SpeechSynthesisUtterance(nextSentence);
-    utterance.volume = volumeRef.current;
-    utterance.rate = 1.04;
-    utterance.onend = () => {
-      isSpeakingTtsRef.current = false;
-      if (ttsQueueRef.current.length > 0) {
-        pumpTtsQueue();
-      } else if (!disposedRef.current && !sseAbortRef.current && stateRef.current === 'speaking') {
-        setVoiceState('listening');
-      }
-    };
-    utterance.onerror = () => {
-      isSpeakingTtsRef.current = false;
-      if (ttsQueueRef.current.length > 0) {
-        pumpTtsQueue();
-      } else if (!disposedRef.current && stateRef.current === 'speaking') {
-        setVoiceState('listening');
-      }
-    };
-    window.speechSynthesis.speak(utterance);
-  }, [setVoiceState]);
+        if (selectedOutputId && 'setSinkId' in audio) {
+          void (
+            audio as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }
+          ).setSinkId?.(selectedOutputId);
+        }
 
-  const enqueueSpokenSentences = useCallback(
-    (spokenChunk: string) => {
-      const cleaned = cleanTextForSpeech(spokenChunk);
-      if (!cleaned) return;
-      ttsQueueRef.current.push(cleaned);
-      pumpTtsQueue();
+        const cleanupAndResolve = () => {
+          if (activeNeuralAudioRef.current === audio) {
+            activeNeuralAudioRef.current = null;
+          }
+          if (activeNeuralBlobUrlRef.current === blobUrl) {
+            activeNeuralBlobUrlRef.current = null;
+          }
+          URL.revokeObjectURL(blobUrl);
+          resolve();
+        };
+
+        audio.onended = cleanupAndResolve;
+        audio.onerror = cleanupAndResolve;
+        audio.play().catch(cleanupAndResolve);
+      });
     },
-    [pumpTtsQueue],
+    [selectedOutputId],
   );
 
-  // Send a completed spoken turn in LearnSpace Live mode via existing /conversations/:id/messages SSE
+  // Drain prefetched neural audio queue sequentially with near-zero gaps between sentences
+  const pumpNeuralAudioQueue = useCallback(async () => {
+    if (isPlayingNeuralRef.current) return;
+    const gen = playbackGenerationRef.current;
+    isPlayingNeuralRef.current = true;
+
+    try {
+      while (neuralQueueRef.current.length > 0) {
+        if (gen !== playbackGenerationRef.current || disposedRef.current) break;
+        const nextItem = neuralQueueRef.current.shift()!;
+        const chunk = await nextItem.fetchPromise;
+
+        if (gen !== playbackGenerationRef.current || disposedRef.current) {
+          if (chunk?.blobUrl) URL.revokeObjectURL(chunk.blobUrl);
+          break;
+        }
+
+        setVoiceState('speaking');
+
+        if (chunk?.blobUrl) {
+          setActiveVoiceLabel(chunk.voiceLabel);
+          await playNeuralBlobUrl(chunk.blobUrl, gen);
+        } else {
+          await playWithBestBrowserVoice(nextItem.text, gen);
+        }
+      }
+    } finally {
+      isPlayingNeuralRef.current = false;
+      if (
+        gen === playbackGenerationRef.current &&
+        !disposedRef.current &&
+        neuralQueueRef.current.length === 0 &&
+        !sseAbortRef.current &&
+        stateRef.current === 'speaking'
+      ) {
+        setVoiceState('listening');
+      }
+    }
+  }, [playNeuralBlobUrl, playWithBestBrowserVoice, setVoiceState]);
+
+  // Immediately starts prefetching neural audio for each streamed sentence chunk
+  const enqueueSpokenChunk = useCallback(
+    (rawChunk: string) => {
+      const cleaned = cleanTextForSpeech(rawChunk);
+      if (!cleaned) return;
+
+      if (!ttsAbortRef.current) {
+        ttsAbortRef.current = new AbortController();
+      }
+      const signal = ttsAbortRef.current.signal;
+      const shouldUseCloud =
+        ttsProviderRef.current !== 'browser' && cloudTtsFailedCountRef.current < 2;
+
+      const fetchPromise: Promise<SynthesizedAudioChunk | null> = shouldUseCloud
+        ? synthesizeLiveSpeech({
+            text: cleaned,
+            voice: voicePresetRef.current,
+            signal,
+          })
+            .then((res) => {
+              cloudTtsFailedCountRef.current = 0;
+              return res;
+            })
+            .catch((err) => {
+              if ((err as { name?: string })?.name !== 'AbortError') {
+                cloudTtsFailedCountRef.current += 1;
+              }
+              return null;
+            })
+        : Promise.resolve(null);
+
+      neuralQueueRef.current.push({ text: cleaned, fetchPromise });
+      void pumpNeuralAudioQueue();
+    },
+    [pumpNeuralAudioQueue],
+  );
+
+  // Send a completed spoken turn in LearnSpace Live mode via /conversations/:id/messages with voiceMode=true
   const sendLearnSpaceLiveTurn = useCallback(
     async (spokenText: string) => {
       const trimmed = spokenText.trim();
@@ -437,6 +670,7 @@ export function useAwalLiveVoice({
           body: JSON.stringify({
             content: trimmed,
             action: null,
+            voiceMode: true,
             ...(sess.selectedDocument?.status === 'ready'
               ? { studyDocumentId: sess.selectedDocument.id }
               : {}),
@@ -481,11 +715,12 @@ export function useAwalLiveVoice({
                 ),
               );
 
-              // Flush complete sentences immediately so AWAL begins speaking with minimal latency
-              const match = sentenceBuffer.match(/^([\s\S]*?[.!?](?:\s+|$))/);
-              if (match && match[1] && match[1].trim().length >= 12) {
-                enqueueSpokenSentences(match[1]);
-                sentenceBuffer = sentenceBuffer.slice(match[1].length);
+              // Extract smooth natural spoken chunks and start prefetching neural audio immediately
+              let extracted = extractNextSpeakableChunk(sentenceBuffer);
+              while (extracted.chunk) {
+                enqueueSpokenChunk(extracted.chunk);
+                sentenceBuffer = extracted.rest;
+                extracted = extractNextSpeakableChunk(sentenceBuffer);
               }
             } else if (evt.event === 'replace' && typeof parsed.text === 'string') {
               fullReply = parsed.text;
@@ -501,7 +736,7 @@ export function useAwalLiveVoice({
         }
 
         if (sentenceBuffer.trim()) {
-          enqueueSpokenSentences(sentenceBuffer);
+          enqueueSpokenChunk(sentenceBuffer);
           sentenceBuffer = '';
         }
 
@@ -529,18 +764,18 @@ export function useAwalLiveVoice({
         }
         if (
           !disposedRef.current &&
-          !isSpeakingTtsRef.current &&
-          ttsQueueRef.current.length === 0 &&
+          !isPlayingNeuralRef.current &&
+          neuralQueueRef.current.length === 0 &&
           (stateRef.current === 'processing' || stateRef.current === 'speaking')
         ) {
           setVoiceState('listening');
         }
       }
     },
-    [enqueueSpokenSentences, setVoiceState],
+    [enqueueSpokenChunk, setVoiceState],
   );
 
-  // Start Web Audio level monitor (drives orb animation + hands-free barge-in + fallback VAD recording)
+  // Web Audio monitor: drives orb + noise-adaptive hands-free barge-in + Firefox fallback VAD
   const startAudioMonitor = useCallback(
     (stream: MediaStream, sess: LiveVoiceSession, useFallbackVadRecorder: boolean) => {
       try {
@@ -551,7 +786,7 @@ export function useAwalLiveVoice({
         const source = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.78;
+        analyser.smoothingTimeConstant = 0.8;
         source.connect(analyser);
 
         audioCtxRef.current = ctx;
@@ -567,29 +802,34 @@ export function useAwalLiveVoice({
             sumSq += v * v;
           }
           const rms = Math.sqrt(sumSq / data.length);
-          const normalized = mutedRef.current ? 0 : Math.min(1, rms * 5.2);
 
-          // Add subtle synthetic pulse when TTS is speaking so the orb stays alive during AI playback
+          // Track rolling ambient noise floor during quiet listening so room fans/traffic don't cut AWAL off
+          if (stateRef.current === 'listening' && rms < 0.06 && !mutedRef.current) {
+            ambientRmsRef.current = ambientRmsRef.current * 0.96 + rms * 0.04;
+          }
+
+          const normalized = mutedRef.current ? 0 : Math.min(1, rms * 5.0);
           const effectiveLevel =
             stateRef.current === 'speaking' && sess.engine === 'learnspace_live'
-              ? Math.max(normalized, 0.28 + Math.abs(Math.sin(performance.now() / 160)) * 0.38)
+              ? Math.max(normalized, 0.25 + Math.abs(Math.sin(performance.now() / 170)) * 0.36)
               : normalized;
           setAudioLevel(effectiveLevel);
 
-          // Hands-free barge-in detection during LearnSpace Live speaking
+          // Noise-adaptive hands-free barge-in during LearnSpace Live speaking
           if (
             sess.engine === 'learnspace_live' &&
             stateRef.current === 'speaking' &&
             !mutedRef.current
           ) {
-            if (rms > 0.085) {
+            const bargeThreshold = Math.max(0.09, ambientRmsRef.current * 2.6);
+            if (rms > bargeThreshold) {
               bargeInFramesRef.current += 1;
-              if (bargeInFramesRef.current >= 12) {
+              if (bargeInFramesRef.current >= 14) {
                 bargeInFramesRef.current = 0;
                 interrupt();
               }
             } else {
-              bargeInFramesRef.current = 0;
+              bargeInFramesRef.current = Math.max(0, bargeInFramesRef.current - 1);
             }
           }
 
@@ -600,7 +840,8 @@ export function useAwalLiveVoice({
             stateRef.current === 'listening' &&
             !mutedRef.current
           ) {
-            const speakingNow = rms > 0.045;
+            const vadThreshold = Math.max(0.045, ambientRmsRef.current * 2.2);
+            const speakingNow = rms > vadThreshold;
             if (speakingNow) {
               vadSilenceStartedAtRef.current = null;
               if (!vadHasSpeechRef.current && typeof MediaRecorder !== 'undefined') {
@@ -643,7 +884,7 @@ export function useAwalLiveVoice({
             } else if (vadHasSpeechRef.current) {
               if (vadSilenceStartedAtRef.current === null) {
                 vadSilenceStartedAtRef.current = performance.now();
-              } else if (performance.now() - vadSilenceStartedAtRef.current > 1150) {
+              } else if (performance.now() - vadSilenceStartedAtRef.current > 1300) {
                 vadSilenceStartedAtRef.current = null;
                 if (mediaRecorderRef.current?.state === 'recording') {
                   mediaRecorderRef.current.stop();
@@ -663,7 +904,7 @@ export function useAwalLiveVoice({
     [interrupt, sendLearnSpaceLiveTurn, setVoiceState],
   );
 
-  // Start continuous browser SpeechRecognition for hands-free turn-taking in LearnSpace Live mode
+  // Adaptive silence turn-taking loop (never cuts off slow thinkers, responds fast to complete questions)
   const startSpeechRecognitionLoop = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) return false;
@@ -676,7 +917,6 @@ export function useAwalLiveVoice({
     rec.onresult = (event) => {
       if (mutedRef.current || disposedRef.current) return;
       if (stateRef.current === 'speaking') {
-        // User spoke over AWAL -> immediate barge-in
         interrupt();
       }
       if (stateRef.current === 'processing') return;
@@ -700,13 +940,19 @@ export function useAwalLiveVoice({
         window.clearTimeout(silenceTimerRef.current);
       }
       if (combinedPreview) {
+        const wordCount = combinedPreview.split(/\s+/).filter(Boolean).length;
+        const looksComplete =
+          /[?!.]$/.test(combinedPreview) || (wordCount >= 5 && interim.trim().length === 0);
+        // Short/mid-thought phrases get extra breathing room (1550ms); full sentences trigger briskly (950ms)
+        const waitMs = looksComplete ? 950 : 1550;
+
         silenceTimerRef.current = window.setTimeout(() => {
           const toSend = (pendingUtteranceRef.current || combinedPreview).trim();
           pendingUtteranceRef.current = '';
           if (toSend && !mutedRef.current && stateRef.current === 'listening') {
             void sendLearnSpaceLiveTurn(toSend);
           }
-        }, 1150);
+        }, waitMs);
       }
     };
 
@@ -753,7 +999,7 @@ export function useAwalLiveVoice({
     }
   }, [interrupt, sendLearnSpaceLiveTurn, setVoiceState]);
 
-  // Connect OpenAI Realtime WebRTC peer connection & DataChannel
+  // OpenAI Realtime WebRTC peer connection & DataChannel
   const connectOpenAiRealtime = useCallback(
     async (sess: LiveVoiceSession, micStream: MediaStream) => {
       if (!sess.realtime) throw new Error('Missing Realtime credentials');
@@ -874,7 +1120,6 @@ export function useAwalLiveVoice({
           typeof msg.call_id === 'string' &&
           sess.selectedDocument
         ) {
-          // Secure backend delegation for document-grounded answers during live voice!
           const callId = msg.call_id;
           let query = '';
           try {
@@ -956,6 +1201,7 @@ export function useAwalLiveVoice({
 
       const answerSdp = await sdpResponse.text();
       await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+      setActiveVoiceLabel(`Realtime (${sess.realtime.voice})`);
       setVoiceState('listening');
     },
     [selectedOutputId, setVoiceState],
@@ -965,6 +1211,7 @@ export function useAwalLiveVoice({
   const start = useCallback(async () => {
     setError(null);
     disposedRef.current = false;
+    cloudTtsFailedCountRef.current = 0;
 
     if (typeof window !== 'undefined' && !window.isSecureContext) {
       setError({
@@ -986,10 +1233,14 @@ export function useAwalLiveVoice({
       return;
     }
 
+    // Warm up browser voice list early so fallback neural voice selection has full voices loaded
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+    }
+
     setVoiceState('connecting');
     stopAllMediaAndTimers();
 
-    // 1. Request microphone permission cleanly before creating a backend voice session
     let micStream: MediaStream;
     try {
       micStream = await navigator.mediaDevices.getUserMedia({
@@ -1008,15 +1259,17 @@ export function useAwalLiveVoice({
       return;
     }
 
-    // 2. Authenticate & create session on backend (enforces quotas & mints ephemeral secret if Realtime)
     let sess: LiveVoiceSession;
     try {
       sess = await createLiveVoiceSession({
         conversationId,
         studyDocumentId,
         courseId,
+        voice: voicePresetRef.current,
       });
       activeSessionRef.current = sess;
+      ttsProviderRef.current = sess.ttsProvider;
+      setTtsProvider(sess.ttsProvider);
       setSessionInfo(sess);
       setEngine(sess.engine);
       startedAtRef.current = Date.now();
@@ -1036,7 +1289,6 @@ export function useAwalLiveVoice({
       return;
     }
 
-    // 3. Connect chosen engine
     try {
       if (sess.engine === 'openai_realtime') {
         startAudioMonitor(micStream, sess, false);
@@ -1079,7 +1331,6 @@ export function useAwalLiveVoice({
     studyDocumentId,
   ]);
 
-  // End session cleanly, release microphone hardware, and persist transcript
   const endSession = useCallback(async (): Promise<string | null> => {
     const sess = activeSessionRef.current;
     const elapsed =
@@ -1126,18 +1377,22 @@ export function useAwalLiveVoice({
     if (remoteAudioElRef.current) {
       remoteAudioElRef.current.volume = clamped;
     }
+    if (activeNeuralAudioRef.current) {
+      activeNeuralAudioRef.current.volume = clamped;
+    }
   }, []);
 
   const setOutputDevice = useCallback(async (deviceId: string) => {
     setSelectedOutputId(deviceId);
-    const el = remoteAudioElRef.current as
-      (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null;
-    if (el && typeof el.setSinkId === 'function') {
-      await el.setSinkId(deviceId).catch(() => undefined);
+    for (const el of [remoteAudioElRef.current, activeNeuralAudioRef.current]) {
+      const target = el as
+        (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+      if (target && typeof target.setSinkId === 'function') {
+        await target.setSinkId(deviceId).catch(() => undefined);
+      }
     }
   }, []);
 
-  // Elapsed timer & session max-duration guard
   useEffect(() => {
     if (state === 'disconnected' || state === 'error' || state === 'connecting' || !sessionInfo) {
       return;
@@ -1152,7 +1407,6 @@ export function useAwalLiveVoice({
     return () => window.clearInterval(timer);
   }, [endSession, sessionInfo, state]);
 
-  // Network online/offline reconnection handling
   useEffect(() => {
     const handleOffline = () => {
       if (stateRef.current !== 'disconnected' && stateRef.current !== 'error') {
@@ -1176,7 +1430,6 @@ export function useAwalLiveVoice({
     };
   }, [setVoiceState, start]);
 
-  // Always release hardware mic & audio tracks on unmount or page close
   useEffect(() => {
     const handlePageHide = () => {
       stopAllMediaAndTimers();
@@ -1192,6 +1445,10 @@ export function useAwalLiveVoice({
   return {
     state,
     engine,
+    ttsProvider,
+    activeVoiceLabel,
+    voicePreset,
+    setVoicePreset,
     sessionInfo,
     transcript,
     interimUserText,

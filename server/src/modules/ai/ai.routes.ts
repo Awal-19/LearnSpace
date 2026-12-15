@@ -14,6 +14,7 @@ import {
   sendMessageSchema,
 } from './ai.schemas';
 import { AI_REQUESTS_PER_MINUTE, type AiService } from './ai.service';
+import type { LiveTtsService } from './liveTts.service';
 import type { LiveVoiceService } from './liveVoice.service';
 import { MAX_AUDIO_BYTES, type TranscribeService } from './transcribe.service';
 
@@ -53,6 +54,7 @@ export interface AiRouterDeps {
   ai: AiService;
   transcribe?: TranscribeService;
   liveVoice?: LiveVoiceService;
+  liveTts?: LiveTtsService;
   env: Env;
   isEmailVerified: (userId: string) => Promise<boolean>;
 }
@@ -61,6 +63,7 @@ export function aiRouter({
   ai,
   transcribe,
   liveVoice,
+  liveTts,
   env,
   isEmailVerified,
 }: AiRouterDeps): Router {
@@ -85,6 +88,13 @@ export function aiRouter({
   const liveSessionLimiter = createRateLimiter({
     windowMs: 60_000,
     limit: 8,
+    keyGenerator: (req) => req.user?.id ?? req.ip ?? 'unknown',
+    skip: () => env.NODE_ENV === 'test',
+  });
+
+  const liveSpeakLimiter = createRateLimiter({
+    windowMs: 60_000,
+    limit: 45,
     keyGenerator: (req) => req.user?.id ?? req.ip ?? 'unknown',
     skip: () => env.NODE_ENV === 'test',
   });
@@ -358,6 +368,15 @@ export function aiRouter({
       conversationId: z.string().uuid().nullable().optional(),
       studyDocumentId: z.string().uuid().nullable().optional(),
       courseId: z.string().uuid().nullable().optional(),
+      voice: z.enum(['aria', 'leo', 'mia', 'kore']).optional(),
+    })
+    .strict();
+
+  const liveSpeakSchema = z
+    .object({
+      text: z.string().trim().min(1).max(1200),
+      voice: z.enum(['aria', 'leo', 'mia', 'kore']).optional(),
+      tone: z.enum(['conversational', 'explaining', 'encouraging', 'correcting']).optional(),
     })
     .strict();
 
@@ -435,6 +454,28 @@ export function aiRouter({
       }
       const saved = await liveVoice.saveTranscript(req.user!.id, req.body);
       res.status(201).json(saved);
+    }),
+  );
+
+  router.post(
+    '/ai/live/speak',
+    auth,
+    verified,
+    liveSpeakLimiter,
+    validateBody(liveSpeakSchema),
+    asyncHandler(async (req, res) => {
+      if (!liveTts) {
+        throw new AppError(
+          'AI_UNAVAILABLE',
+          'Neural speech synthesis is not configured on this server.',
+        );
+      }
+      const synth = await liveTts.synthesize(req.user!.id, req.body);
+      res.setHeader('Content-Type', synth.contentType);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Voice-Provider', synth.provider);
+      res.setHeader('X-Voice-Label', synth.voiceLabel);
+      res.status(200).send(synth.audio);
     }),
   );
 
