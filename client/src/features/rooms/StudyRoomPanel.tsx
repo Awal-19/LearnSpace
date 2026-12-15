@@ -48,6 +48,25 @@ import {
 import { isScreenShareSupported } from './rtcClient';
 import { useStudyRoom, type MergedRoomParticipant } from './StudyRoomContext';
 
+function useIsDesktop(breakpointPx = 768): boolean {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(`(min-width: ${breakpointPx}px)`).matches
+      : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(`(min-width: ${breakpointPx}px)`);
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    return () => mq.removeEventListener?.('change', update);
+  }, [breakpointPx]);
+
+  return isDesktop;
+}
+
 function VideoTrackView({
   track,
   label,
@@ -384,6 +403,7 @@ export function StudyRoomPanel({
     dismissWeakConnectionNotice,
   } = useStudyRoom();
 
+  const isDesktop = useIsDesktop(768);
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const [preJoinOpen, setPreJoinOpen] = useState(false);
   const [mobileFullscreen, setMobileFullscreen] = useState(true);
@@ -1031,41 +1051,38 @@ export function StudyRoomPanel({
                 .map((p) => renderTile(p, true))}
             </div>
           </div>
+        ) : isDesktop ? (
+          <div
+            className={cn(
+              'grid gap-3',
+              visibleGridParticipants.length <= 1
+                ? 'mx-auto max-w-xl grid-cols-1'
+                : visibleGridParticipants.length <= 4
+                  ? 'grid-cols-2'
+                  : 'grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+            )}
+          >
+            {visibleGridParticipants.map((p) => renderTile(p, false))}
+          </div>
         ) : (
-          <div className="space-y-3">
-            {/* Desktop unified tile grid */}
+          /* Mobile grid: up to 4 visible tiles + swipeable strip for extras */
+          <div className="space-y-2.5">
             <div
               className={cn(
-                'hidden gap-3 md:grid',
-                visibleGridParticipants.length <= 1
-                  ? 'mx-auto max-w-xl grid-cols-1'
-                  : visibleGridParticipants.length <= 4
-                    ? 'grid-cols-2'
-                    : 'grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+                'grid gap-2',
+                primaryMobileTiles.length <= 1 ? 'grid-cols-1' : 'grid-cols-2',
               )}
             >
-              {visibleGridParticipants.map((p) => renderTile(p, false))}
+              {primaryMobileTiles.map((p) => renderTile(p, false))}
             </div>
-
-            {/* Mobile grid: up to 4 visible tiles + swipeable strip for extras */}
-            <div className="space-y-2.5 md:hidden">
+            {overflowMobileTiles.length > 0 ? (
               <div
-                className={cn(
-                  'grid gap-2',
-                  primaryMobileTiles.length <= 1 ? 'grid-cols-1' : 'grid-cols-2',
-                )}
+                aria-label="More participants"
+                className="flex snap-x gap-2 overflow-x-auto pb-1"
               >
-                {primaryMobileTiles.map((p) => renderTile(p, false))}
+                {overflowMobileTiles.map((p) => renderTile(p, true))}
               </div>
-              {overflowMobileTiles.length > 0 ? (
-                <div
-                  aria-label="More participants"
-                  className="flex snap-x gap-2 overflow-x-auto pb-1"
-                >
-                  {overflowMobileTiles.map((p) => renderTile(p, true))}
-                </div>
-              ) : null}
-            </div>
+            ) : null}
           </div>
         )}
 
@@ -1237,47 +1254,49 @@ export function StudyRoomPanel({
 
   return (
     <>
-      {/* Desktop: inline glass panel alongside/above chat */}
-      <Card className="hidden p-4 sm:p-5 md:block">{roomInner}</Card>
-
-      {/* Mobile: full-screen room with minimize to chat toggle */}
-      <div className="md:hidden">
-        {!mobileFullscreen ? (
-          <Card className="p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden="true" />
-                <span className="text-xs font-bold text-fg">
-                  Live Room · {participants.length} in room
-                </span>
+      {isDesktop ? (
+        /* Desktop: single mounted glass panel alongside/above chat */
+        <Card className="p-4 sm:p-5">{roomInner}</Card>
+      ) : (
+        /* Mobile: single mounted full-screen room with minimize to chat toggle */
+        <div>
+          {!mobileFullscreen ? (
+            <Card className="p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden="true" />
+                  <span className="text-xs font-bold text-fg">
+                    Live Room · {participants.length} in room
+                  </span>
+                </div>
+                <Button size="sm" variant="primary" pill onClick={() => setMobileFullscreen(true)}>
+                  Open room
+                </Button>
               </div>
-              <Button size="sm" variant="primary" pill onClick={() => setMobileFullscreen(true)}>
-                Open room
-              </Button>
+            </Card>
+          ) : (
+            <div
+              role="dialog"
+              aria-label={`${groupName} live study room`}
+              className="glass-card fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface/95 p-3 pb-5"
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <span className="truncate text-sm font-bold text-fg">{groupName}</span>
+                <button
+                  type="button"
+                  aria-label="Minimize to group chat"
+                  onClick={() => setMobileFullscreen(false)}
+                  className="inline-flex h-10 items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-fg"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  Chat
+                </button>
+              </div>
+              <div className="min-h-0 flex-1">{roomInner}</div>
             </div>
-          </Card>
-        ) : (
-          <div
-            role="dialog"
-            aria-label={`${groupName} live study room`}
-            className="glass-card fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface/95 p-3 pb-5"
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="truncate text-sm font-bold text-fg">{groupName}</span>
-              <button
-                type="button"
-                aria-label="Minimize to group chat"
-                onClick={() => setMobileFullscreen(false)}
-                className="inline-flex h-10 items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-fg"
-              >
-                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                Chat
-              </button>
-            </div>
-            <div className="min-h-0 flex-1">{roomInner}</div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* Mobile Data Video Confirmation Modal */}
       <Modal
