@@ -560,8 +560,7 @@ export function createAiService({
             })
             .catch(() => null)
         : null;
-      const responseStyle: ResponseStyle =
-        input.responseStyle ?? userSettings?.aiResponseStyle ?? 'normal';
+      const responseStyle: ResponseStyle = input.responseStyle ?? 'normal';
       const showReasoning = input.showReasoning ?? userSettings?.aiShowReasoning ?? false;
       const activePromptVersion = isShs ? SHS_PROMPT_VERSION : UNIVERSITY_PROMPT_VERSION;
       const effectiveTokenLimit = isShs

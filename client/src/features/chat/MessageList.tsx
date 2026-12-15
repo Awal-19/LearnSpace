@@ -11,7 +11,6 @@ import {
   HelpCircle,
   Lightbulb,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../app/AuthContext';
@@ -32,11 +31,7 @@ import {
   registerAttachmentPreview,
 } from './previewCache';
 
-import {
-  FOLLOW_UP_CHIPS,
-  getSuggestionChipsForAttachments,
-  type SuggestionChip,
-} from './suggestionChips';
+import { getSuggestionChipsForAttachments, type SuggestionChip } from './suggestionChips';
 
 const STARTER_PROMPTS = [
   {
@@ -92,7 +87,7 @@ interface MessageListProps {
     status: string;
   } | null;
   onDocumentAction?: (action: DocumentSuggestionAction) => void;
-  onQuickAction: (action: AiAction) => void;
+  onQuickAction?: (action: AiAction) => void;
   onSendFollowUp?: (prompt: string) => void;
   onPrefillFollowUp?: (prompt: string) => void;
   onRetryLast: () => void;
@@ -117,15 +112,15 @@ function CopyMessageButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={handleCopy}
-      aria-label="Copy response"
-      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-white/[0.08] dark:hover:text-primary-400"
+      aria-label={copied ? 'Copied response' : 'Copy response'}
+      title={copied ? 'Copied' : 'Copy'}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-success dark:text-success" aria-hidden="true" />
+        <Check className="h-4 w-4 text-success dark:text-success" aria-hidden="true" />
       ) : (
-        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+        <Copy className="h-4 w-4" aria-hidden="true" />
       )}
-      {copied ? 'Copied' : 'Copy'}
     </button>
   );
 }
@@ -261,7 +256,6 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   generating,
   showReasoning = false,
   uploadSuggestionChips = [],
-  onQuickAction,
   onSendFollowUp,
   onPrefillFollowUp,
   onRetryLast,
@@ -272,25 +266,22 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   generating: boolean;
   showReasoning?: boolean;
   uploadSuggestionChips?: SuggestionChip[];
-  onQuickAction: (action: AiAction) => void;
   onSendFollowUp?: (prompt: string) => void;
   onPrefillFollowUp?: (prompt: string) => void;
   onRetryLast: () => void;
   onContinueLast?: () => void;
 }) {
-  const showQuickActions =
-    isLast && !generating && msg.status === 'complete' && msg.content.length > 0;
+  const showUploadSuggestions =
+    isLast &&
+    !generating &&
+    msg.status === 'complete' &&
+    msg.content.length > 0 &&
+    uploadSuggestionChips.length > 0;
   const showRetry = isLast && !generating && (msg.status === 'partial' || msg.status === 'error');
   const activelyStreaming = isLast && generating && msg.content.length > 0;
 
   return (
-    <div className="group motion-safe:animate-fade-up flex items-start gap-3.5 sm:gap-4">
-      <div
-        aria-hidden="true"
-        className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary-200/80 bg-primary-50 text-primary-600 shadow-sm dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-400"
-      >
-        <Sparkles className="h-4 w-4" />
-      </div>
+    <div className="group motion-safe:animate-fade-up flex items-start">
       <div className="min-w-0 flex-1 space-y-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-fg/85">
           <span>AWAL</span>
@@ -377,20 +368,19 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
         ) : null}
 
         {msg.content && !(generating && isLast) ? (
-          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+          <div className="flex items-center gap-1 pt-0.5">
             <CopyMessageButton text={msg.content} />
             <ReadAloudButton text={msg.content} />
             {isLast ? (
-              <Button
+              <button
                 type="button"
-                size="sm"
-                variant="ghost"
                 onClick={onRetryLast}
-                className="h-7 rounded-lg px-2.5 text-xs font-medium text-muted hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-white/[0.08] dark:hover:text-primary-400"
+                aria-label={showRetry ? 'Retry response' : 'Regenerate response'}
+                title={showRetry ? 'Retry' : 'Regenerate'}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                {showRetry ? 'Retry' : 'Regenerate'}
-              </Button>
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </button>
             ) : null}
           </div>
         ) : showRetry ? (
@@ -400,49 +390,28 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
           </Button>
         ) : null}
 
-        {showQuickActions ? (
-          uploadSuggestionChips.length > 0 ? (
-            <div
-              className="flex flex-wrap gap-1.5 pt-1.5"
-              aria-label="Suggested actions for uploaded file"
-            >
-              {uploadSuggestionChips.map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => {
-                    if (chip.prefillOnly) {
-                      onPrefillFollowUp?.(chip.prompt);
-                    } else if (onSendFollowUp) {
-                      onSendFollowUp(chip.prompt);
-                    }
-                  }}
-                  className="rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700 shadow-sm transition-colors hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-300"
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-1.5 pt-1.5" aria-label="Follow-up actions">
-              {FOLLOW_UP_CHIPS.map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => {
-                    if (onSendFollowUp) {
-                      onSendFollowUp(chip.prompt);
-                    } else {
-                      onQuickAction(chip.id === 'make_quiz' ? 'quiz_me' : 'explain_simple');
-                    }
-                  }}
-                  className="rounded-full border border-line/80 bg-surface px-3 py-1 text-xs font-medium text-muted shadow-sm transition-all hover:border-primary-300 hover:bg-primary-50/70 hover:text-primary-600 dark:bg-surface2 dark:hover:border-primary-500/40 dark:hover:text-primary-300"
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-          )
+        {showUploadSuggestions ? (
+          <div
+            className="flex flex-wrap gap-1.5 pt-1.5"
+            aria-label="Suggested actions for uploaded file"
+          >
+            {uploadSuggestionChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => {
+                  if (chip.prefillOnly) {
+                    onPrefillFollowUp?.(chip.prompt);
+                  } else if (onSendFollowUp) {
+                    onSendFollowUp(chip.prompt);
+                  }
+                }}
+                className="rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700 shadow-sm transition-colors hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-300"
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
         ) : null}
       </div>
     </div>
@@ -456,7 +425,6 @@ export function MessageList({
   showReasoning = false,
   selectedDocument = null,
   onDocumentAction,
-  onQuickAction,
   onSendFollowUp,
   onPrefillFollowUp,
   onRetryLast,
@@ -680,7 +648,6 @@ export function MessageList({
                 generating={generating}
                 showReasoning={showReasoning}
                 uploadSuggestionChips={uploadChips}
-                onQuickAction={onQuickAction}
                 onSendFollowUp={onSendFollowUp}
                 onPrefillFollowUp={onPrefillFollowUp}
                 onRetryLast={onRetryLast}

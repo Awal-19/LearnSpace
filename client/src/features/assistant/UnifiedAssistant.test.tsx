@@ -176,6 +176,12 @@ describe('Unified Assistant Navigation & Workspace', () => {
       await screen.findByRole('heading', { name: 'What would you like to learn today?' }),
     ).toBeInTheDocument();
 
+    // Clean composer: exact placeholder & no Short/Normal/Detailed selector
+    expect(screen.getByPlaceholderText('Ask AWAL anything.')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Response style' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Shorter' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More detail' })).not.toBeInTheDocument();
+
     // Open Study Tools panel and confirm all 9 required tools exist
     await user.click(screen.getByRole('button', { name: /Study Tools/i }));
     expect(STUDY_TOOLS).toHaveLength(9);

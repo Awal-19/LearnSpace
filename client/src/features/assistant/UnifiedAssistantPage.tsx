@@ -41,7 +41,6 @@ import {
   type AiAction,
   type ChatMessage,
   type Conversation,
-  type ResponseStyle,
 } from '../chat/chatApi';
 import { Composer, type DraftAttachment } from '../chat/Composer';
 import { prepareImageForUpload } from '../chat/imagePrep';
@@ -379,28 +378,10 @@ function UnifiedAssistantView({
 
   const settingsQuery = useQuery({
     queryKey: ['users', 'me', 'settings'],
-    queryFn: () =>
-      request<{ aiResponseStyle?: ResponseStyle; aiShowReasoning?: boolean }>('/users/me/settings'),
+    queryFn: () => request<{ aiShowReasoning?: boolean }>('/users/me/settings'),
     staleTime: 5 * 60_000,
   });
-  const responseStyle: ResponseStyle = settingsQuery.data?.aiResponseStyle ?? 'normal';
   const showReasoning = Boolean(settingsQuery.data?.aiShowReasoning);
-
-  const handleResponseStyleChange = useCallback(
-    (style: ResponseStyle) => {
-      qc.setQueryData<{ aiResponseStyle?: ResponseStyle; aiShowReasoning?: boolean }>(
-        ['users', 'me', 'settings'],
-        (old) => ({ ...old, aiResponseStyle: style }),
-      );
-      void request('/users/me/settings', {
-        method: 'PATCH',
-        body: { aiResponseStyle: style },
-      }).catch(() => {
-        void qc.invalidateQueries({ queryKey: ['users', 'me', 'settings'] });
-      });
-    },
-    [qc],
-  );
 
   const syncConversationCaches = useCallback(
     (
@@ -916,7 +897,6 @@ function UnifiedAssistantView({
         conversationId: targetId,
         content,
         action,
-        responseStyle,
         showReasoning,
         attachmentIds,
         studyDocumentId: activeStudyDocId,
@@ -1700,8 +1680,6 @@ function UnifiedAssistantView({
               onRetryAttachment={(localId) => void handleRetryAttachment(localId)}
               onSend={(content, action) => void handleSend(content, action)}
               onStop={stop}
-              responseStyle={responseStyle}
-              onResponseStyleChange={handleResponseStyleChange}
             />
           </>
         ) : null}

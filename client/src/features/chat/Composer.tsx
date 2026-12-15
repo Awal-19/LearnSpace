@@ -155,8 +155,6 @@ export function Composer({
   onRetryAttachment,
   onSend,
   onStop,
-  responseStyle = 'normal',
-  onResponseStyleChange,
 }: ComposerProps) {
   const exp = useExperience();
   const [text, setText] = useState('');
@@ -393,7 +391,7 @@ export function Composer({
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             disabled={disabled || isStreaming}
-            placeholder="Ask AWAL anything, paste an image, or drop files..."
+            placeholder="Ask AWAL anything."
             aria-label="Message to AWAL"
             className="min-h-[38px] max-h-[120px] w-full resize-none overflow-y-auto border-0 bg-transparent px-2.5 py-1 text-base leading-relaxed text-fg placeholder:text-muted focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-60 sm:text-[15px]"
           />
@@ -504,31 +502,6 @@ export function Composer({
             </div>
 
             <div className="flex items-center gap-1.5">
-              {onResponseStyleChange ? (
-                <div
-                  className="hidden items-center rounded-full border border-line/80 bg-app/70 p-0.5 sm:flex dark:bg-surface"
-                  role="group"
-                  aria-label="Response style"
-                >
-                  {(['short', 'normal', 'detailed'] as const).map((style) => {
-                    const active = responseStyle === style;
-                    return (
-                      <button
-                        key={style}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => onResponseStyleChange(style)}
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize transition-colors ${
-                          active ? 'bg-highlightYellow text-onYellow' : 'text-muted hover:text-fg'
-                        }`}
-                      >
-                        {style}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-
               <DictationMicButton dictation={dictation} disabled={disabled || isStreaming} />
 
               {isStreaming ? (

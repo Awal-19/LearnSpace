@@ -370,23 +370,23 @@ export function ReadAloudButton({ text }: { text: string }) {
       <button
         type="button"
         onClick={toggleSpeak}
-        aria-label={speaking ? 'Stop reading aloud' : 'Read reply aloud'}
+        aria-label={speaking ? 'Stop reading aloud' : 'Read aloud'}
         title={speaking ? 'Stop reading' : 'Read aloud'}
-        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted transition-colors hover:bg-surface2 hover:text-fg"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
       >
         {speaking ? (
-          <Pause className="h-3 w-3 text-primary-600" aria-hidden="true" />
+          <Pause className="h-4 w-4 text-primary-600 dark:text-primary-400" aria-hidden="true" />
         ) : (
-          <Volume2 className="h-3 w-3" aria-hidden="true" />
+          <Volume2 className="h-4 w-4" aria-hidden="true" />
         )}
-        <span>{speaking ? 'Stop' : 'Read'}</span>
       </button>
       {speaking ? (
         <button
           type="button"
           onClick={cycleRate}
           aria-label="Change reading speed"
-          className="rounded px-1 py-0.5 text-[10px] font-medium text-muted hover:bg-surface2 hover:text-fg"
+          title="Change reading speed"
+          className="rounded-md px-1.5 py-1 text-[11px] font-semibold text-muted hover:bg-surface2 hover:text-fg"
         >
           {rate}x
         </button>
