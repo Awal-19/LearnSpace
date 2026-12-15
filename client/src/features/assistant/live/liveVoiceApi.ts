@@ -1,7 +1,7 @@
 import { API_BASE_URL, ApiError, getAccessToken, request } from '../../../lib/apiClient';
 
 export type LiveVoiceEngine = 'openai_realtime' | 'learnspace_live';
-export type AwalVoicePreset = 'aria' | 'leo' | 'mia' | 'kore';
+export type AwalVoicePreset = 'jason' | 'leo' | 'ray' | 'pascal';
 export type ActiveTtsProvider = 'deepgram' | 'gemini' | 'nvidia_magpie' | 'browser';
 export type VocalTone = 'conversational' | 'explaining' | 'encouraging' | 'correcting';
 
@@ -10,10 +10,10 @@ export const AWAL_VOICE_PRESETS: ReadonlyArray<{
   name: string;
   description: string;
 }> = [
-  { id: 'aria', name: 'Aria', description: 'Warm & conversational (recommended)' },
+  { id: 'jason', name: 'Jason', description: 'Warm & natural (recommended)' },
   { id: 'leo', name: 'Leo', description: 'Calm & steady' },
-  { id: 'mia', name: 'Mia', description: 'Friendly & bright' },
-  { id: 'kore', name: 'Kore', description: 'Clear & articulate tutor' },
+  { id: 'ray', name: 'Ray', description: 'Friendly & upbeat' },
+  { id: 'pascal', name: 'Pascal', description: 'Clear & articulate' },
 ];
 
 export interface LiveVoiceSession {

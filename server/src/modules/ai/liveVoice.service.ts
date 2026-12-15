@@ -81,10 +81,10 @@ export interface LiveVoiceService {
 }
 
 const OPENAI_VOICE_BY_PRESET: Record<AwalVoicePreset, string> = {
-  aria: 'coral',
-  leo: 'ash',
-  mia: 'shimmer',
-  kore: 'sage',
+  jason: 'ash',
+  leo: 'echo',
+  ray: 'verse',
+  pascal: 'ballad',
 };
 
 const REALTIME_TOOL_ADDENDUM = `
@@ -271,10 +271,10 @@ export function createLiveVoiceService({
         .map((m) => ({ role: m.role, content: m.content }));
 
       const maxDurationSeconds = env.AI_MAX_VOICE_MINUTES * 60;
-      const selectedVoice: AwalVoicePreset = input.voice ?? 'aria';
+      const selectedVoice: AwalVoicePreset = input.voice ?? 'jason';
       const activeTtsProvider: ActiveTtsProvider = getTtsProvider ? getTtsProvider() : 'browser';
       const openaiVoice =
-        selectedVoice === 'aria'
+        selectedVoice === 'jason'
           ? env.OPENAI_REALTIME_VOICE
           : (OPENAI_VOICE_BY_PRESET[selectedVoice] ?? env.OPENAI_REALTIME_VOICE);
       const shouldTryOpenAiRealtime =

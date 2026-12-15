@@ -147,14 +147,14 @@ const schema = z.object({
     .enum(['auto', 'deepgram', 'gemini', 'nvidia_magpie', 'browser'])
     .default('auto'),
   DEEPGRAM_API_KEY: optionalString,
-  DEEPGRAM_TTS_MODEL: z.string().trim().min(1).default('aura-2-thalia-en'),
+  DEEPGRAM_TTS_MODEL: z.string().trim().min(1).default('aura-2-apollo-en'),
   GEMINI_TTS_MODEL: z.string().trim().min(1).default('gemini-2.5-flash-preview-tts'),
   NVIDIA_TTS_FUNCTION_ID: z.string().trim().min(1).default('877104f7-e885-42b9-8de8-f6e4c6303969'),
   OPENAI_API_KEY: optionalString,
   OPENAI_REALTIME_MODEL: z.string().trim().min(1).default('gpt-4o-mini-realtime-preview'),
   OPENAI_REALTIME_VOICE: z
     .enum(['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'])
-    .default('coral'),
+    .default('ash'),
   AI_DAILY_VOICE_SESSIONS: z.coerce.number().int().positive().default(20),
   AI_MAX_VOICE_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
   AI_DAILY_TOKEN_LIMIT: z.preprocess(

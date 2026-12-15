@@ -52,13 +52,13 @@ export interface AudioDeviceOption {
   label: string;
 }
 
-const VOICE_PRESET_STORAGE_KEY = 'learnspace:awal-live-voice';
+const VOICE_PRESET_STORAGE_KEY = 'learnspace:awal-live-voice-v2';
 
 function loadSavedVoicePreset(): AwalVoicePreset {
-  if (typeof window === 'undefined') return 'aria';
+  if (typeof window === 'undefined') return 'jason';
   const raw = window.localStorage.getItem(VOICE_PRESET_STORAGE_KEY);
-  if (raw === 'aria' || raw === 'leo' || raw === 'mia' || raw === 'kore') return raw;
-  return 'aria';
+  if (raw === 'jason' || raw === 'leo' || raw === 'ray' || raw === 'pascal') return raw;
+  return 'jason';
 }
 
 /** Converts markdown/LaTeX and academic abbreviations into smooth natural spoken English. */
@@ -97,7 +97,7 @@ export function cleanTextForSpeech(raw: string): string {
  * Selects the highest-quality natural/neural browser voice available as a fallback when cloud
  * neural TTS is unavailable, avoiding legacy monotone voices like Microsoft David/Zira.
  */
-export function pickBestBrowserVoice(preset: AwalVoicePreset): SpeechSynthesisVoice | null {
+export function pickBestBrowserVoice(_preset: AwalVoicePreset): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
@@ -105,31 +105,35 @@ export function pickBestBrowserVoice(preset: AwalVoicePreset): SpeechSynthesisVo
   const englishVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
   const pool = englishVoices.length > 0 ? englishVoices : voices;
 
-  const preferMale = preset === 'leo';
-
   const scoreVoice = (v: SpeechSynthesisVoice): number => {
     const name = v.name.toLowerCase();
     let score = 0;
 
-    // Strongly prioritize modern neural / natural / enhanced voices
+    // Prioritize natural/neural male voices across Windows Edge, macOS, iOS, ChromeOS, Android
     if (name.includes('natural')) score += 65;
     if (name.includes('neural')) score += 60;
     if (name.includes('online')) score += 30;
     if (name.includes('enhanced') || name.includes('premium')) score += 45;
     if (name.includes('google')) score += 40;
 
-    // Named warm high-quality voices across Windows Edge, macOS, iOS, ChromeOS, Android
-    if (preferMale) {
-      if (/\b(andrew|brian|guy|ryan|daniel|arthur|liam|christopher)\b/.test(name)) score += 28;
-    } else {
-      if (/\b(ava|emma|aria|jenny|sonia|libby|samantha|karen|serena|victoria|zoe)\b/.test(name)) {
-        score += 28;
-      }
+    if (
+      /\b(andrew|brian|guy|ryan|daniel|arthur|liam|christopher|eric|roger|steffan|george|male)\b/.test(
+        name,
+      )
+    ) {
+      score += 55;
+    }
+    if (
+      /\b(ava|emma|aria|jenny|sonia|libby|samantha|karen|serena|victoria|zoe|zira|female)\b/.test(
+        name,
+      )
+    ) {
+      score -= 35;
     }
 
     // Penalize older robotic SAPI5 / eSpeak voices
     if (/\b(david|zira|mark|espeak|festival)\b/.test(name) && !name.includes('natural')) {
-      score -= 40;
+      score -= 35;
     }
 
     if (v.lang.toLowerCase() === 'en-gb' || v.lang.toLowerCase() === 'en-us') score += 8;
@@ -291,6 +295,8 @@ export function useAwalLiveVoice({
   const micStreamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const outputAudioCtxRef = useRef<AudioContext | null>(null);
+  const outputAnalyserRef = useRef<AnalyserNode | null>(null);
   const rafRef = useRef<number | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
@@ -458,6 +464,12 @@ export function useAwalLiveVoice({
       analyserRef.current = null;
     }
 
+    if (outputAudioCtxRef.current) {
+      void outputAudioCtxRef.current.close().catch(() => undefined);
+      outputAudioCtxRef.current = null;
+      outputAnalyserRef.current = null;
+    }
+
     setAudioLevel(0);
     setInterimUserText('');
     pendingUtteranceRef.current = '';
@@ -517,6 +529,7 @@ export function useAwalLiveVoice({
   }, []);
 
   // Play a synthesized neural audio blob URL seamlessly through HTMLAudioElement
+  // wired into an output AnalyserNode so the orb reacts to AWAL's real outgoing speech audio.
   const playNeuralBlobUrl = useCallback(
     (blobUrl: string, gen: number): Promise<void> => {
       return new Promise((resolve) => {
@@ -530,6 +543,29 @@ export function useAwalLiveVoice({
         activeNeuralAudioRef.current = audio;
         activeNeuralBlobUrlRef.current = blobUrl;
 
+        // Wire real output audio waveform analyzer so the voice orb tracks AWAL's actual voice
+        try {
+          const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          if (!outputAudioCtxRef.current || outputAudioCtxRef.current.state === 'closed') {
+            outputAudioCtxRef.current = new AudioCtx();
+          }
+          const outCtx = outputAudioCtxRef.current;
+          if (outCtx.state === 'suspended') {
+            void outCtx.resume().catch(() => undefined);
+          }
+          const analyser = outCtx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.72;
+          const mediaSource = outCtx.createMediaElementSource(audio);
+          mediaSource.connect(analyser);
+          analyser.connect(outCtx.destination);
+          outputAnalyserRef.current = analyser;
+        } catch {
+          outputAnalyserRef.current = null;
+        }
+
         if (selectedOutputId && 'setSinkId' in audio) {
           void (
             audio as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }
@@ -537,6 +573,7 @@ export function useAwalLiveVoice({
         }
 
         const cleanupAndResolve = () => {
+          outputAnalyserRef.current = null;
           if (activeNeuralAudioRef.current === audio) {
             activeNeuralAudioRef.current = null;
           }
@@ -809,9 +846,25 @@ export function useAwalLiveVoice({
           }
 
           const normalized = mutedRef.current ? 0 : Math.min(1, rms * 5.0);
+
+          // Sample AWAL's real outgoing audio level whenever AWAL is speaking
+          let outputLevel = 0;
+          if (stateRef.current === 'speaking' && outputAnalyserRef.current) {
+            const outData = new Uint8Array(outputAnalyserRef.current.frequencyBinCount);
+            outputAnalyserRef.current.getByteTimeDomainData(outData);
+            let outSumSq = 0;
+            for (let i = 0; i < outData.length; i++) {
+              const v = (outData[i]! - 128) / 128;
+              outSumSq += v * v;
+            }
+            outputLevel = Math.min(1, Math.sqrt(outSumSq / outData.length) * 4.4);
+          }
+
           const effectiveLevel =
-            stateRef.current === 'speaking' && sess.engine === 'learnspace_live'
-              ? Math.max(normalized, 0.25 + Math.abs(Math.sin(performance.now() / 170)) * 0.36)
+            stateRef.current === 'speaking'
+              ? outputLevel > 0.01
+                ? outputLevel
+                : Math.max(normalized, 0.22 + Math.abs(Math.sin(performance.now() / 180)) * 0.28)
               : normalized;
           setAudioLevel(effectiveLevel);
 
@@ -1021,6 +1074,24 @@ export function useAwalLiveVoice({
       pc.ontrack = (event) => {
         if (event.streams[0]) {
           audioEl.srcObject = event.streams[0];
+          // Connect remote WebRTC speech stream into output AnalyserNode for real orb reactivity
+          try {
+            const AudioCtx =
+              window.AudioContext ||
+              (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+            if (!outputAudioCtxRef.current || outputAudioCtxRef.current.state === 'closed') {
+              outputAudioCtxRef.current = new AudioCtx();
+            }
+            const outCtx = outputAudioCtxRef.current;
+            const analyser = outCtx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.72;
+            const streamSource = outCtx.createMediaStreamSource(event.streams[0]);
+            streamSource.connect(analyser);
+            outputAnalyserRef.current = analyser;
+          } catch {
+            /* ignore optional analyzer error */
+          }
         }
       };
 

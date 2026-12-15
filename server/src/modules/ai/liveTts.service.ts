@@ -4,7 +4,7 @@ import type { Env } from '../../config/env';
 import { AppError } from '../../lib/errors';
 import { recordUsageEvent } from '../admin/admin.logging';
 
-export type AwalVoicePreset = 'aria' | 'leo' | 'mia' | 'kore';
+export type AwalVoicePreset = 'jason' | 'leo' | 'ray' | 'pascal';
 export type VocalTone = 'conversational' | 'explaining' | 'encouraging' | 'correcting';
 export type ActiveTtsProvider = 'deepgram' | 'gemini' | 'nvidia_magpie' | 'browser';
 
@@ -123,24 +123,27 @@ export function wrapPcm16AsWav(pcm: Buffer, sampleRate = 24000, channels = 1): B
 }
 
 const DEEPGRAM_VOICE_MAP: Record<AwalVoicePreset, string> = {
-  aria: 'aura-2-thalia-en',
-  leo: 'aura-2-apollo-en',
-  mia: 'aura-2-helena-en',
-  kore: 'aura-2-athena-en',
+  jason: 'aura-2-apollo-en',
+  leo: 'aura-2-arcas-en',
+  ray: 'aura-2-aries-en',
+  pascal: 'aura-2-orion-en',
 };
 
 const GEMINI_VOICE_MAP: Record<AwalVoicePreset, string> = {
-  aria: 'Aoede',
+  jason: 'Orus',
   leo: 'Charon',
-  mia: 'Puck',
-  kore: 'Kore',
+  ray: 'Puck',
+  pascal: 'Fenrir',
 };
 
-const MAGPIE_SPEAKER_MAP: Record<AwalVoicePreset, string> = {
-  aria: 'Magpie-Multilingual.EN-US.Sofia',
-  leo: 'Magpie-Multilingual.EN-US.Leo',
-  mia: 'Magpie-Multilingual.EN-US.Mia',
-  kore: 'Magpie-Multilingual.EN-US.Aria',
+const MAGPIE_SPEAKER_MAP: Record<
+  AwalVoicePreset,
+  { base: string; supportsCalm: boolean; supportsHappy: boolean }
+> = {
+  jason: { base: 'Magpie-Multilingual.EN-US.Jason', supportsCalm: true, supportsHappy: true },
+  leo: { base: 'Magpie-Multilingual.EN-US.Leo', supportsCalm: true, supportsHappy: false },
+  ray: { base: 'Magpie-Multilingual.EN-US.Ray', supportsCalm: true, supportsHappy: false },
+  pascal: { base: 'Magpie-Multilingual.EN-US.Pascal', supportsCalm: false, supportsHappy: false },
 };
 
 const GEMINI_TONE_DIRECTION: Record<VocalTone, string> = {
@@ -158,7 +161,7 @@ async function synthesizeWithDeepgram(
   voice: AwalVoicePreset,
   defaultModel: string,
 ): Promise<SynthesizedSpeech> {
-  const model = voice === 'aria' ? defaultModel : DEEPGRAM_VOICE_MAP[voice];
+  const model = voice === 'jason' ? defaultModel : DEEPGRAM_VOICE_MAP[voice];
   const url = `https://api.deepgram.com/v1/speak?model=${encodeURIComponent(model)}&encoding=mp3`;
   const res = await fetch(url, {
     method: 'POST',
@@ -189,7 +192,7 @@ async function synthesizeWithGemini(
   voice: AwalVoicePreset,
   tone: VocalTone,
 ): Promise<SynthesizedSpeech> {
-  const voiceName = GEMINI_VOICE_MAP[voice] ?? 'Aoede';
+  const voiceName = GEMINI_VOICE_MAP[voice] ?? 'Orus';
   const direction = GEMINI_TONE_DIRECTION[tone];
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
@@ -273,11 +276,12 @@ async function synthesizeWithNvidiaMagpie(
   voice: AwalVoicePreset,
   tone: VocalTone,
 ): Promise<SynthesizedSpeech> {
-  const baseVoice = MAGPIE_SPEAKER_MAP[voice] ?? 'Magpie-Multilingual.EN-US.Sofia';
+  const speaker = MAGPIE_SPEAKER_MAP[voice] ?? MAGPIE_SPEAKER_MAP.jason;
+  const baseVoice = speaker.base;
   const styledVoice =
-    tone === 'explaining' || tone === 'correcting'
+    (tone === 'explaining' || tone === 'correcting') && speaker.supportsCalm
       ? `${baseVoice}.Calm`
-      : tone === 'encouraging'
+      : tone === 'encouraging' && speaker.supportsHappy
         ? `${baseVoice}.Happy`
         : baseVoice;
 
@@ -357,7 +361,7 @@ export function createLiveTtsService({
         throw new AppError('VALIDATION_ERROR', 'No speakable text was provided.');
       }
 
-      const voice: AwalVoicePreset = input.voice ?? 'aria';
+      const voice: AwalVoicePreset = input.voice ?? 'jason';
       const tone = inferVocalTone(cleaned, input.tone);
       const providers = resolveProviderOrder();
 

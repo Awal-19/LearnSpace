@@ -368,14 +368,14 @@ export function aiRouter({
       conversationId: z.string().uuid().nullable().optional(),
       studyDocumentId: z.string().uuid().nullable().optional(),
       courseId: z.string().uuid().nullable().optional(),
-      voice: z.enum(['aria', 'leo', 'mia', 'kore']).optional(),
+      voice: z.enum(['jason', 'leo', 'ray', 'pascal']).optional(),
     })
     .strict();
 
   const liveSpeakSchema = z
     .object({
       text: z.string().trim().min(1).max(1200),
-      voice: z.enum(['aria', 'leo', 'mia', 'kore']).optional(),
+      voice: z.enum(['jason', 'leo', 'ray', 'pascal']).optional(),
       tone: z.enum(['conversational', 'explaining', 'encouraging', 'correcting']).optional(),
     })
     .strict();

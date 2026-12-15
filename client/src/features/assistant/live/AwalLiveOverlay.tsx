@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   FileText,
   Hand,
-  Loader2,
   MessageSquare,
   Mic,
   MicOff,
@@ -11,13 +10,11 @@ import {
   SlidersHorizontal,
   Volume2,
   VolumeX,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   AnimatePresence,
-  Badge,
   BrandLogo,
   Button,
   cn,
@@ -25,9 +22,8 @@ import {
   MOTION_EASE,
   useReducedMotion,
 } from '../../../design';
-import { MarkdownContent } from '../../chat/MarkdownContent';
 import { AWAL_VOICE_PRESETS, type AwalVoicePreset } from './liveVoiceApi';
-import { useAwalLiveVoice, type AwalLiveState, type LiveTranscriptItem } from './useAwalLiveVoice';
+import { useAwalLiveVoice, type AwalLiveState } from './useAwalLiveVoice';
 
 interface AwalLiveOverlayProps {
   open: boolean;
@@ -44,53 +40,53 @@ interface AwalLiveOverlayProps {
   onSessionSaved?: (conversationId: string) => void;
 }
 
-const STATE_META: Record<
+const STATE_PRESENTATION: Record<
   AwalLiveState,
   {
     label: string;
-    hint: string;
-    tone: 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
+    subtitle: string;
+    dotClass: string;
   }
 > = {
   connecting: {
     label: 'Connecting',
-    hint: 'Setting up your microphone and live voice session…',
-    tone: 'primary',
+    subtitle: 'Preparing your live voice session…',
+    dotClass: 'bg-primary-500 animate-pulse',
   },
   listening: {
     label: 'Listening',
-    hint: 'Speak naturally — AWAL will respond automatically when you pause.',
-    tone: 'success',
+    subtitle: 'Speak naturally whenever you are ready.',
+    dotClass: 'bg-success',
   },
   processing: {
-    label: 'Processing',
-    hint: 'Thinking through your question…',
-    tone: 'primary',
+    label: 'Thinking',
+    subtitle: 'Working through your question…',
+    dotClass: 'bg-primary-500 animate-pulse',
   },
   speaking: {
     label: 'Speaking',
-    hint: 'Speak anytime or tap Interrupt to jump in.',
-    tone: 'warning',
+    subtitle: 'Speak anytime or tap Interrupt to jump in.',
+    dotClass: 'bg-highlightYellow',
   },
   interrupted: {
-    label: 'Interrupted',
-    hint: 'Stopped — listening to you now.',
-    tone: 'warning',
+    label: 'Listening',
+    subtitle: 'Go ahead — listening to you now.',
+    dotClass: 'bg-highlightYellow',
   },
   reconnecting: {
     label: 'Reconnecting',
-    hint: 'Connection interrupted — restoring live audio…',
-    tone: 'warning',
+    subtitle: 'Restoring your connection…',
+    dotClass: 'bg-warning animate-pulse',
   },
   disconnected: {
     label: 'Disconnected',
-    hint: 'Voice session ended. Tap Start to reconnect or return to text chat.',
-    tone: 'neutral',
+    subtitle: 'Voice session ended. Reconnect or return to chat.',
+    dotClass: 'bg-muted',
   },
   error: {
-    label: 'Error',
-    hint: 'Could not connect live audio.',
-    tone: 'danger',
+    label: 'Connection issue',
+    subtitle: 'We could not connect your microphone or audio.',
+    dotClass: 'bg-dangerFill',
   },
 };
 
@@ -100,7 +96,7 @@ function formatDuration(seconds: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function VoiceOrb({
+function PremiumVoiceOrb({
   state,
   audioLevel,
   muted,
@@ -110,137 +106,250 @@ function VoiceOrb({
   muted: boolean;
 }) {
   const reduced = useReducedMotion();
-  const isActive =
-    !muted && (state === 'listening' || state === 'speaking' || state === 'processing');
-  const scale = reduced ? 1 : 1 + Math.min(0.24, audioLevel * 0.28);
-  const ringScale = reduced ? 1 : 1.12 + Math.min(0.32, audioLevel * 0.42);
+  const isSpeaking = state === 'speaking';
+  const isThinking = state === 'processing' || state === 'connecting' || state === 'reconnecting';
+  const isListening = (state === 'listening' || state === 'interrupted') && !muted;
+  const isDormant = state === 'disconnected' || state === 'error';
 
-  const barMultipliers = [0.45, 0.78, 1.0, 0.82, 0.5];
+  const clampedLevel = Math.max(0, Math.min(1, audioLevel));
+  const coreScale = reduced
+    ? 1
+    : isSpeaking
+      ? 1.03 + clampedLevel * 0.22
+      : isListening
+        ? 1 + clampedLevel * 0.14
+        : isThinking
+          ? 0.99
+          : 0.95;
+
+  const waveBars = [0.38, 0.72, 1.0, 0.86, 0.56, 0.82, 0.42];
 
   return (
-    <div className="relative flex h-44 w-44 items-center justify-center sm:h-52 sm:w-52">
-      {/* Soft reactive outer aura */}
+    <div
+      aria-hidden="true"
+      className="relative flex h-64 w-64 items-center justify-center sm:h-80 sm:w-80"
+    >
+      {/* Ambient Outer Glow Aura */}
       <motion.div
-        aria-hidden="true"
         animate={{
-          scale: isActive ? ringScale : 1,
-          opacity:
+          scale: reduced
+            ? 1
+            : isSpeaking
+              ? 1.18 + clampedLevel * 0.36
+              : isListening
+                ? [
+                    1.04 + clampedLevel * 0.14,
+                    1.12 + clampedLevel * 0.18,
+                    1.04 + clampedLevel * 0.14,
+                  ]
+                : isThinking
+                  ? [1.02, 1.1, 1.02]
+                  : 0.95,
+          opacity: isDormant
+            ? 0.14
+            : isSpeaking
+              ? 0.52 + clampedLevel * 0.28
+              : isListening
+                ? 0.34 + clampedLevel * 0.24
+                : 0.3,
+        }}
+        transition={
+          isSpeaking
+            ? { duration: 0.12, ease: MOTION_EASE }
+            : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
+        }
+        className="pointer-events-none absolute inset-0 rounded-full blur-3xl"
+        style={{
+          background:
             state === 'error'
-              ? 0.25
-              : state === 'speaking'
-                ? 0.55
-                : state === 'listening' && !muted
-                  ? 0.35 + audioLevel * 0.35
-                  : 0.16,
+              ? 'radial-gradient(circle, rgb(var(--color-danger-fill) / 0.45) 0%, transparent 70%)'
+              : isSpeaking
+                ? 'radial-gradient(circle, rgb(var(--color-highlight-yellow) / 0.55) 0%, rgb(var(--color-primary-500) / 0.42) 48%, transparent 74%)'
+                : 'radial-gradient(circle, rgb(var(--color-primary-400) / 0.52) 0%, rgb(var(--color-primary-600) / 0.32) 48%, transparent 74%)',
+        }}
+      />
+
+      {/* Concentric Outer Audio Halo Ring 1 */}
+      <motion.div
+        animate={{
+          scale: reduced
+            ? 1
+            : isSpeaking
+              ? 1.12 + clampedLevel * 0.28
+              : isListening
+                ? 1.06 + clampedLevel * 0.2
+                : isThinking
+                  ? [1.03, 1.11, 1.03]
+                  : 0.98,
+          opacity: isDormant
+            ? 0.12
+            : isSpeaking
+              ? 0.55
+              : isListening
+                ? 0.36 + clampedLevel * 0.25
+                : 0.28,
+        }}
+        transition={
+          isThinking
+            ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+            : { duration: 0.14, ease: MOTION_EASE }
+        }
+        className={cn(
+          'pointer-events-none absolute inset-4 rounded-full border',
+          isSpeaking
+            ? 'border-highlightYellow/55'
+            : state === 'error'
+              ? 'border-danger/45'
+              : 'border-primary-400/40 dark:border-primary-300/35',
+        )}
+      />
+
+      {/* Concentric Outer Audio Halo Ring 2 */}
+      <motion.div
+        animate={{
+          scale: reduced
+            ? 1
+            : isSpeaking
+              ? 1.04 + clampedLevel * 0.18
+              : isListening
+                ? 1.01 + clampedLevel * 0.12
+                : 1,
+          opacity: isDormant ? 0.08 : isSpeaking ? 0.42 : 0.22,
+        }}
+        transition={{ duration: 0.16, ease: MOTION_EASE }}
+        className={cn(
+          'pointer-events-none absolute inset-9 rounded-full border',
+          isSpeaking
+            ? 'border-highlightYellow/40'
+            : 'border-primary-500/35 dark:border-onPrimary/20',
+        )}
+      />
+
+      {/* Smooth Orbital Shimmer Ring while Thinking / Connecting */}
+      {isThinking && !reduced ? (
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 3.2, repeat: Infinity, ease: 'linear' }}
+          className="pointer-events-none absolute inset-7 rounded-full"
+          style={{
+            background:
+              'conic-gradient(from 0deg, transparent 0deg, rgb(var(--color-highlight-yellow) / 0.8) 55deg, rgb(var(--color-primary-400) / 0.75) 140deg, transparent 220deg)',
+            WebkitMask:
+              'radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2px))',
+            mask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2px))',
+          }}
+        />
+      ) : null}
+
+      {/* Main Sculptural Luminous Sphere */}
+      <motion.div
+        animate={{
+          scale: coreScale,
         }}
         transition={{ duration: 0.14, ease: MOTION_EASE }}
         className={cn(
-          'pointer-events-none absolute inset-2 rounded-full blur-2xl',
-          state === 'speaking'
-            ? 'bg-highlightYellow'
-            : state === 'error'
-              ? 'bg-dangerFill'
-              : state === 'reconnecting' || state === 'interrupted'
-                ? 'bg-warning'
-                : 'bg-primary-500',
+          'relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-full shadow-2xl sm:h-52 sm:w-52',
+          isDormant ? 'opacity-75 grayscale-[35%]' : 'opacity-100',
         )}
-      />
-
-      {/* Secondary pulse ring */}
-      <motion.div
-        aria-hidden="true"
-        animate={{
-          scale: isActive ? 1 + audioLevel * 0.18 : 1,
-          opacity: isActive ? 0.5 : 0.2,
+        style={{
+          background:
+            state === 'error'
+              ? 'radial-gradient(circle at 32% 28%, rgb(var(--color-danger) / 0.78) 0%, rgb(var(--color-primary-950) / 0.96) 76%)'
+              : isSpeaking
+                ? 'radial-gradient(circle at 30% 26%, rgb(var(--color-highlight-yellow) / 0.95) 0%, rgb(var(--color-primary-500) / 0.92) 44%, rgb(var(--color-primary-950) / 0.98) 92%)'
+                : 'radial-gradient(circle at 30% 26%, rgb(var(--color-primary-400) / 0.94) 0%, rgb(var(--color-primary-600) / 0.92) 48%, rgb(var(--color-primary-950) / 0.98) 94%)',
+          boxShadow: isSpeaking
+            ? '0 24px 64px -16px rgb(var(--color-primary-600) / 0.55), inset 0 2px 18px rgb(var(--color-on-primary) / 0.45)'
+            : '0 22px 54px -16px rgb(var(--color-primary-900) / 0.5), inset 0 2px 16px rgb(var(--color-on-primary) / 0.35)',
         }}
-        transition={{ duration: 0.12, ease: MOTION_EASE }}
-        className={cn(
-          'pointer-events-none absolute inset-4 rounded-full border-2',
-          state === 'speaking'
-            ? 'border-highlightYellow/75'
-            : state === 'error'
-              ? 'border-danger/60'
-              : 'border-primary-400/55',
-        )}
-      />
-
-      {/* Core Voice Orb */}
-      <motion.div
-        animate={{ scale }}
-        transition={{ duration: 0.12, ease: MOTION_EASE }}
-        className={cn(
-          'relative flex h-32 w-32 flex-col items-center justify-center rounded-full border shadow-xl sm:h-36 sm:w-36',
-          state === 'speaking'
-            ? 'border-highlightYellow bg-primary-900 text-highlightYellow'
-            : state === 'error'
-              ? 'border-danger/60 bg-danger/15 text-danger'
-              : 'border-primary-400/50 bg-primary-950 text-onPrimary dark:border-onPrimary/25',
-        )}
       >
-        {state === 'connecting' || state === 'processing' || state === 'reconnecting' ? (
-          <Loader2 className="h-8 w-8 animate-spin text-highlightYellow" aria-hidden="true" />
-        ) : state === 'error' ? (
-          <AlertTriangle className="h-8 w-8 text-danger" aria-hidden="true" />
-        ) : state === 'disconnected' ? (
-          <WifiOff className="h-7 w-7 text-onPrimary/70" aria-hidden="true" />
-        ) : muted ? (
-          <MicOff className="h-8 w-8 text-onPrimary/75" aria-hidden="true" />
-        ) : (
-          <div className="flex h-12 items-center gap-1.5" aria-hidden="true">
-            {barMultipliers.map((mult, idx) => {
-              const barScale = reduced
-                ? 0.45
-                : Math.max(0.22, Math.min(1, 0.24 + audioLevel * mult * 1.15));
-              return (
+        {/* Internal Rotating Liquid-Light Sheen */}
+        {!reduced && !isDormant ? (
+          <motion.div
+            animate={{
+              rotate: isSpeaking ? [0, 360] : [0, 360],
+              scale: isSpeaking ? 1.08 + clampedLevel * 0.18 : 1.04,
+            }}
+            transition={{
+              rotate: {
+                duration: isSpeaking ? 5 : isThinking ? 3.8 : 11,
+                repeat: Infinity,
+                ease: 'linear',
+              },
+              scale: { duration: 0.16, ease: MOTION_EASE },
+            }}
+            className="pointer-events-none absolute -inset-6 opacity-60 blur-xl"
+            style={{
+              background: isSpeaking
+                ? 'conic-gradient(from 45deg, rgb(var(--color-highlight-yellow) / 0.85), rgb(var(--color-primary-400) / 0.6), rgb(var(--color-primary-900) / 0.2), rgb(var(--color-highlight-yellow) / 0.85))'
+                : 'conic-gradient(from 0deg, rgb(var(--color-primary-300) / 0.7), rgb(var(--color-highlight-yellow) / 0.32), rgb(var(--color-primary-800) / 0.2), rgb(var(--color-primary-300) / 0.7))',
+            }}
+          />
+        ) : null}
+
+        {/* Soft Top Specular Glass Highlight */}
+        <div
+          className="pointer-events-none absolute inset-x-7 top-3 h-14 rounded-full opacity-45 blur-md"
+          style={{
+            background:
+              'linear-gradient(180deg, rgb(var(--color-on-primary) / 0.85) 0%, transparent 100%)',
+          }}
+        />
+
+        {/* Subtle Inner Audio Waveform / State Expression */}
+        <div className="relative z-10 flex items-center justify-center">
+          {state === 'error' ? (
+            <AlertTriangle className="h-9 w-9 text-onPrimary/90" />
+          ) : muted && state === 'listening' ? (
+            <MicOff className="h-9 w-9 text-onPrimary/80" />
+          ) : isSpeaking || isListening ? (
+            <div className="flex h-12 items-center gap-1.5">
+              {waveBars.map((weight, idx) => {
+                const targetScale = reduced
+                  ? 0.42
+                  : isSpeaking
+                    ? Math.max(0.22, Math.min(1, 0.24 + clampedLevel * weight * 1.25))
+                    : Math.max(0.18, Math.min(0.92, 0.2 + clampedLevel * weight * 1.1));
+                return (
+                  <motion.span
+                    key={idx}
+                    animate={{ scaleY: targetScale }}
+                    transition={{ duration: 0.09, ease: 'easeOut' }}
+                    className={cn(
+                      'h-11 w-1.5 origin-center rounded-full shadow-xs',
+                      isSpeaking ? 'bg-onPrimary' : 'bg-onPrimary/85',
+                    )}
+                  />
+                );
+              })}
+            </div>
+          ) : isThinking ? (
+            /* Smooth breathing concentric light dots instead of a basic spinner */
+            <div className="flex items-center gap-2">
+              {[0, 1, 2].map((idx) => (
                 <motion.span
                   key={idx}
-                  animate={{ scaleY: barScale }}
-                  transition={{ duration: 0.1, ease: 'easeOut' }}
-                  className={cn(
-                    'h-10 w-1.5 origin-center rounded-full',
-                    state === 'speaking' ? 'bg-highlightYellow' : 'bg-onPrimary',
-                  )}
+                  animate={
+                    reduced
+                      ? { opacity: 0.8 }
+                      : {
+                          scale: [0.75, 1.25, 0.75],
+                          opacity: [0.45, 1, 0.45],
+                        }
+                  }
+                  transition={{
+                    duration: 1.2,
+                    delay: idx * 0.2,
+                    repeat: Infinity,
+                    ease: 'easeInOut',
+                  }}
+                  className="h-2.5 w-2.5 rounded-full bg-onPrimary shadow-sm"
                 />
-              );
-            })}
-          </div>
-        )}
+              ))}
+            </div>
+          ) : null}
+        </div>
       </motion.div>
-    </div>
-  );
-}
-
-function TranscriptBubble({ item }: { item: LiveTranscriptItem }) {
-  const isUser = item.role === 'user';
-  return (
-    <div className={cn('flex flex-col gap-1', isUser ? 'items-end' : 'items-start')}>
-      <span className="px-1 text-[11px] font-semibold text-muted">{isUser ? 'You' : 'AWAL'}</span>
-      <div
-        className={cn(
-          'max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm shadow-xs',
-          isUser
-            ? 'bg-primary-900 font-medium text-onPrimary dark:bg-primary-600'
-            : 'border border-line/80 bg-surface text-fg dark:border-onPrimary/14 dark:bg-surface2/80',
-        )}
-      >
-        {isUser ? (
-          <p className="leading-relaxed">{item.content}</p>
-        ) : (
-          <MarkdownContent content={item.content} isStreaming={!item.isFinal} />
-        )}
-        {item.sources && item.sources.length > 0 ? (
-          <div className="mt-2 flex flex-wrap gap-1 border-t border-line/60 pt-1.5 text-[11px] text-muted">
-            {item.sources.slice(0, 3).map((s, idx) => (
-              <span
-                key={`${s.filename}-${s.section}-${idx}`}
-                className="rounded-md bg-surface2 px-1.5 py-0.5 font-medium text-fg"
-              >
-                {s.filename} (§{s.section})
-              </span>
-            ))}
-          </div>
-        ) : null}
-      </div>
     </div>
   );
 }
@@ -255,8 +364,6 @@ export function AwalLiveOverlay({
   onSessionSaved,
 }: AwalLiveOverlayProps) {
   const [devicesOpen, setDevicesOpen] = useState(false);
-  const [transcriptVisible, setTranscriptVisible] = useState(true);
-  const transcriptEndRef = useRef<HTMLDivElement>(null);
   const prevOpenRef = useRef(false);
 
   const live = useAwalLiveVoice({
@@ -267,7 +374,6 @@ export function AwalLiveOverlay({
     onSessionSaved,
   });
 
-  // Automatically start when opened from user click on AWAL Live button
   useEffect(() => {
     if (open && !prevOpenRef.current) {
       void live.start();
@@ -278,17 +384,17 @@ export function AwalLiveOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Keep transcript scrolled to newest line
-  useEffect(() => {
-    transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [live.transcript, live.interimUserText]);
-
   const handleEndAndReturn = async () => {
     const resolvedId = await live.endSession();
     onClose(resolvedId);
   };
 
-  const meta = STATE_META[live.state];
+  const presentation = STATE_PRESENTATION[live.state];
+  const displayLabel = live.muted && live.state === 'listening' ? 'Muted' : presentation.label;
+  const displaySubtitle =
+    live.muted && live.state === 'listening'
+      ? 'Tap the microphone below whenever you are ready to speak.'
+      : presentation.subtitle;
 
   return (
     <AnimatePresence>
@@ -301,38 +407,44 @@ export function AwalLiveOverlay({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2, ease: MOTION_EASE }}
-          className="fixed inset-0 z-50 flex flex-col bg-app/95 backdrop-blur-2xl dark:bg-primary-950/96"
+          transition={{ duration: 0.22, ease: MOTION_EASE }}
+          className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-app/95 backdrop-blur-3xl dark:bg-primary-950/96"
         >
-          {/* Top Bar */}
-          <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur-xl dark:border-onPrimary/12 dark:bg-primary-950/80 sm:px-6">
+          {/* Subtle Full-Canvas Ambient Lighting Backdrop */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-70 dark:opacity-55"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 42%, rgb(var(--color-primary-400) / 0.14) 0%, transparent 56%), radial-gradient(circle at 80% 14%, rgb(var(--color-highlight-yellow) / 0.12) 0%, transparent 40%)',
+            }}
+          />
+
+          {/* Minimal Top Bar — Zero Technical Model/Provider Labels */}
+          <header className="relative z-10 flex shrink-0 items-center justify-between gap-3 px-4 py-4 sm:px-8">
             <div className="flex items-center gap-3">
               <BrandLogo variant="lockup" size="sm" badge="LIVE" />
-              <Badge tone={meta.tone}>{meta.label}</Badge>
-              {live.elapsedSeconds > 0 ? (
-                <span className="font-mono text-xs font-semibold text-muted tabular-nums">
-                  {formatDuration(live.elapsedSeconds)}
-                </span>
-              ) : null}
-              {live.engine === 'openai_realtime' ? (
-                <span className="hidden rounded-full border border-line/80 bg-surface2 px-2 py-0.5 text-[10px] font-semibold text-muted sm:inline-block">
-                  WebRTC Speech-to-Speech
-                </span>
-              ) : live.ttsProvider !== 'browser' ? (
-                <span className="hidden rounded-full border border-line/80 bg-surface2 px-2 py-0.5 text-[10px] font-semibold text-muted sm:inline-block">
-                  {live.activeVoiceLabel ||
-                    (live.ttsProvider === 'deepgram'
-                      ? 'Neural Voice · Deepgram'
-                      : live.ttsProvider === 'gemini'
-                        ? 'Neural Voice · Gemini'
-                        : 'Neural Voice · Magpie')}
-                </span>
-              ) : null}
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-2 rounded-full border border-line/70 bg-surface/80 px-3 py-1 text-xs font-semibold text-fg shadow-xs backdrop-blur-md dark:border-onPrimary/14 dark:bg-onPrimary/[0.08] dark:text-onPrimary"
+              >
+                <span className={cn('h-2 w-2 rounded-full', presentation.dotClass)} />
+                <span>{displayLabel}</span>
+                {live.elapsedSeconds > 0 ? (
+                  <span className="border-l border-line/70 pl-2 font-mono text-[11px] text-muted tabular-nums dark:border-onPrimary/15">
+                    {formatDuration(live.elapsedSeconds)}
+                  </span>
+                ) : null}
+              </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {studyDocument && studyDocument.status === 'ready' ? (
-                <span className="hidden items-center gap-1.5 rounded-full border border-highlightYellow/60 bg-highlightYellow/15 px-3 py-1 text-xs font-semibold text-fg md:inline-flex">
+                <span
+                  title={`Active study document: ${studyDocument.title}`}
+                  className="hidden items-center gap-1.5 rounded-full border border-highlightYellow/55 bg-highlightYellow/15 px-3 py-1.5 text-xs font-semibold text-fg backdrop-blur-md md:inline-flex dark:text-onPrimary"
+                >
                   <FileText className="h-3.5 w-3.5 text-highlightYellowText dark:text-highlightYellow" />
                   <span className="max-w-[200px] truncate">{studyDocument.title}</span>
                 </span>
@@ -344,152 +456,128 @@ export function AwalLiveOverlay({
                 variant="secondary"
                 pill
                 onClick={() => void handleEndAndReturn()}
-                className="min-h-[38px] px-3.5 text-xs font-semibold"
+                className="min-h-[40px] px-4 text-xs font-semibold shadow-xs"
               >
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                Back to text chat
+                <span>Back to chat</span>
               </Button>
             </div>
           </header>
 
-          {/* Main Split Body: Voice Orb Stage + Live Transcript */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-            {/* Left / Center Voice Stage */}
-            <div className="flex flex-1 flex-col items-center justify-center px-4 py-6 text-center sm:px-8">
-              {studyDocument && studyDocument.status === 'ready' ? (
-                <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-highlightYellow/60 bg-highlightYellow/15 px-3 py-1 text-xs font-semibold text-fg md:hidden">
-                  <FileText className="h-3.5 w-3.5" />
-                  <span className="max-w-[220px] truncate">{studyDocument.title}</span>
-                </div>
-              ) : null}
+          {/* Immersive Full-Canvas Center Stage (No Transcript Sidebar) */}
+          <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
+            {studyDocument && studyDocument.status === 'ready' ? (
+              <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-highlightYellow/55 bg-highlightYellow/15 px-3 py-1 text-xs font-semibold text-fg md:hidden dark:text-onPrimary">
+                <FileText className="h-3.5 w-3.5 text-highlightYellowText dark:text-highlightYellow" />
+                <span className="max-w-[230px] truncate">{studyDocument.title}</span>
+              </div>
+            ) : null}
 
-              <VoiceOrb state={live.state} audioLevel={live.audioLevel} muted={live.muted} />
+            <PremiumVoiceOrb state={live.state} audioLevel={live.audioLevel} muted={live.muted} />
 
-              <h2 className="mt-4 font-display text-xl font-bold tracking-tight text-fg sm:text-2xl">
-                {live.muted && live.state === 'listening' ? 'Microphone muted' : meta.label}
+            <motion.div
+              key={displayLabel}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18, ease: MOTION_EASE }}
+              className="mt-6 max-w-md space-y-1.5"
+            >
+              <h2 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl dark:text-onPrimary">
+                {displayLabel}
               </h2>
-              <p className="mt-1.5 max-w-md text-sm font-medium text-muted">
-                {live.muted && live.state === 'listening'
-                  ? 'Tap Unmute whenever you are ready to speak.'
-                  : meta.hint}
-              </p>
+              <p className="text-sm font-medium text-muted sm:text-[15px]">{displaySubtitle}</p>
+            </motion.div>
 
-              {/* Interim spoken preview while speaking */}
-              {live.interimUserText ? (
-                <div className="mt-4 max-w-lg rounded-2xl border border-line/80 bg-surface/90 px-4 py-2 text-sm font-medium text-fg shadow-xs dark:bg-surface2/80">
-                  “{live.interimUserText}”
-                </div>
-              ) : null}
+            {/* Reconnecting subtle indicator */}
+            {live.state === 'reconnecting' ? (
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-warning/40 bg-warning/10 px-3.5 py-1.5 text-xs font-semibold text-warning">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-warning" />
+                Reconnecting to AWAL Live…
+              </div>
+            ) : null}
 
-              {/* Error Recovery Card */}
-              {live.state === 'error' && live.error ? (
-                <div
-                  role="alert"
-                  className="mt-5 w-full max-w-md space-y-2.5 rounded-2xl border border-danger/40 bg-danger/10 p-4 text-left text-sm"
-                >
-                  <p className="font-bold text-danger">{live.error.message}</p>
-                  {live.error.recoverySteps ? (
-                    <p className="text-xs leading-relaxed text-fg">{live.error.recoverySteps}</p>
-                  ) : null}
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <Button size="sm" variant="yellow" onClick={() => void live.start()}>
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Retry connection
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => void handleEndAndReturn()}>
-                      Return to text chat
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-
-              {live.state === 'disconnected' ? (
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  <Button size="md" variant="yellow" pill onClick={() => void live.start()}>
-                    <Mic className="h-4 w-4" aria-hidden="true" />
-                    Start AWAL Live
+            {/* Clean Error / Disconnected Recovery Actions */}
+            {live.state === 'error' && live.error ? (
+              <div
+                role="alert"
+                className="mt-6 w-full max-w-md space-y-2.5 rounded-2xl border border-danger/35 bg-surface/90 p-4 text-left text-sm shadow-lg backdrop-blur-xl dark:bg-surface2/80"
+              >
+                <p className="font-bold text-danger">{live.error.message}</p>
+                {live.error.recoverySteps ? (
+                  <p className="text-xs leading-relaxed text-muted">{live.error.recoverySteps}</p>
+                ) : null}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button size="sm" variant="yellow" pill onClick={() => void live.start()}>
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Retry
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    pill
+                    onClick={() => void handleEndAndReturn()}
+                  >
+                    Back to chat
                   </Button>
                 </div>
-              ) : null}
-
-              {/* Mobile transcript toggle */}
-              <button
-                type="button"
-                onClick={() => setTranscriptVisible((v) => !v)}
-                className="mt-5 text-xs font-semibold text-primary-600 hover:underline dark:text-highlightYellow lg:hidden"
-              >
-                {transcriptVisible ? 'Hide live transcript' : 'Show live transcript'} (
-                {live.transcript.length})
-              </button>
-            </div>
-
-            {/* Right Live Transcript Panel */}
-            <aside
-              aria-label="Live conversation transcript"
-              className={cn(
-                'flex flex-col border-t border-line/70 bg-surface/75 backdrop-blur-xl dark:border-onPrimary/12 dark:bg-primary-950/75 lg:w-[400px] lg:border-l lg:border-t-0 xl:w-[440px]',
-                transcriptVisible ? 'h-[36vh] min-h-[200px] lg:h-auto' : 'hidden lg:flex',
-              )}
-            >
-              <div className="flex items-center justify-between border-b border-line/60 px-4 py-2.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-fg">
-                  Live Transcript
-                </span>
-                <span className="text-[11px] font-medium text-muted">
-                  Saved to your conversation
-                </span>
               </div>
+            ) : null}
 
-              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
-                {live.transcript.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center py-8 text-center text-xs text-muted">
-                    <p className="font-semibold text-fg">Start speaking to AWAL</p>
-                    <p className="mt-1 max-w-xs leading-relaxed">
-                      {studyDocument && studyDocument.status === 'ready'
-                        ? `Try asking: "AWAL, explain the main concepts in ${studyDocument.title}."`
-                        : 'Ask any academic question, request a definition, or talk through a tough concept.'}
-                    </p>
-                  </div>
-                ) : (
-                  live.transcript.map((item) => <TranscriptBubble key={item.id} item={item} />)
-                )}
-                <div ref={transcriptEndRef} />
+            {live.state === 'disconnected' ? (
+              <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+                <Button size="md" variant="yellow" pill onClick={() => void live.start()}>
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Reconnect
+                </Button>
+                <Button
+                  size="md"
+                  variant="secondary"
+                  pill
+                  onClick={() => void handleEndAndReturn()}
+                >
+                  Back to chat
+                </Button>
               </div>
-            </aside>
-          </div>
+            ) : null}
+          </main>
 
-          {/* Device & Audio Settings Popover */}
+          {/* Floating Glass Audio & Male Voice Settings Popover */}
           <AnimatePresence>
             {devicesOpen ? (
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-                transition={{ duration: 0.15, ease: MOTION_EASE }}
-                className="mx-auto mb-2 w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-line bg-surface p-4 shadow-xl dark:border-onPrimary/15 dark:bg-primary-950"
+                initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.97 }}
+                transition={{ duration: 0.16, ease: MOTION_EASE }}
+                className="relative z-20 mx-auto mb-3 w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-line/80 bg-surface/95 p-5 shadow-2xl backdrop-blur-2xl dark:border-onPrimary/16 dark:bg-primary-950/95"
               >
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-bold text-fg">Audio & Devices</span>
+                <div className="mb-3.5 flex items-center justify-between">
+                  <span className="font-display text-sm font-bold text-fg dark:text-onPrimary">
+                    Audio & Voice Settings
+                  </span>
                   <button
                     type="button"
                     onClick={() => setDevicesOpen(false)}
                     aria-label="Close audio settings"
-                    className="rounded-lg p-1 text-muted hover:bg-surface2 hover:text-fg"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-fg"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="space-y-3 text-xs">
+                <div className="space-y-3.5 text-xs">
                   <div>
-                    <label htmlFor="awal-live-voice" className="mb-1 block font-semibold text-fg">
+                    <label
+                      htmlFor="awal-live-voice"
+                      className="mb-1.5 block font-semibold text-fg dark:text-onPrimary"
+                    >
                       AWAL Voice
                     </label>
                     <select
                       id="awal-live-voice"
                       value={live.voicePreset}
                       onChange={(e) => live.setVoicePreset(e.target.value as AwalVoicePreset)}
-                      className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-fg"
+                      className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs font-medium text-fg focus:border-primary-500 focus:outline-none dark:bg-surface2"
                     >
                       {AWAL_VOICE_PRESETS.map((preset) => (
                         <option key={preset.id} value={preset.id}>
@@ -500,11 +588,14 @@ export function AwalLiveOverlay({
                   </div>
 
                   <div>
-                    <div className="mb-1 flex items-center justify-between">
-                      <label htmlFor="awal-live-volume" className="font-semibold text-fg">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label
+                        htmlFor="awal-live-volume"
+                        className="font-semibold text-fg dark:text-onPrimary"
+                      >
                         Speaker volume
                       </label>
-                      <span className="font-mono text-muted tabular-nums">
+                      <span className="font-mono text-[11px] font-semibold text-muted tabular-nums">
                         {Math.round(live.volume * 100)}%
                       </span>
                     </div>
@@ -521,14 +612,17 @@ export function AwalLiveOverlay({
 
                   {live.inputDevices.length > 0 ? (
                     <div>
-                      <label htmlFor="awal-live-mic" className="mb-1 block font-semibold text-fg">
+                      <label
+                        htmlFor="awal-live-mic"
+                        className="mb-1.5 block font-semibold text-fg dark:text-onPrimary"
+                      >
                         Microphone
                       </label>
                       <select
                         id="awal-live-mic"
                         value={live.selectedInputId}
                         onChange={(e) => live.setSelectedInputId(e.target.value)}
-                        className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-fg"
+                        className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs font-medium text-fg focus:border-primary-500 focus:outline-none dark:bg-surface2"
                       >
                         <option value="">System default microphone</option>
                         {live.inputDevices.map((d) => (
@@ -544,7 +638,7 @@ export function AwalLiveOverlay({
                     <div>
                       <label
                         htmlFor="awal-live-speaker"
-                        className="mb-1 block font-semibold text-fg"
+                        className="mb-1.5 block font-semibold text-fg dark:text-onPrimary"
                       >
                         Speaker output
                       </label>
@@ -552,7 +646,7 @@ export function AwalLiveOverlay({
                         id="awal-live-speaker"
                         value={live.selectedOutputId}
                         onChange={(e) => void live.setOutputDevice(e.target.value)}
-                        className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-fg"
+                        className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs font-medium text-fg focus:border-primary-500 focus:outline-none dark:bg-surface2"
                       >
                         <option value="">System default speaker</option>
                         {live.outputDevices.map((d) => (
@@ -568,90 +662,105 @@ export function AwalLiveOverlay({
             ) : null}
           </AnimatePresence>
 
-          {/* Bottom Voice Controls Bar */}
+          {/* Ultra-Premium Floating Controls Dock */}
           <footer
-            className="shrink-0 border-t border-line/70 bg-surface/85 px-4 py-3 backdrop-blur-xl dark:border-onPrimary/12 dark:bg-primary-950/85"
-            style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+            className="relative z-10 flex shrink-0 flex-col items-center gap-2 px-4 pt-2"
+            style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
           >
-            <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-2.5">
-              {/* Mute / Unmute */}
-              <Button
+            <div className="inline-flex items-center gap-3 rounded-full border border-line/80 bg-surface/85 px-3.5 py-2.5 shadow-xl backdrop-blur-2xl dark:border-onPrimary/16 dark:bg-onPrimary/[0.08]">
+              {/* Mute / Unmute Microphone */}
+              <button
                 type="button"
-                variant={live.muted ? 'secondary' : 'primary'}
-                pill
                 disabled={live.state === 'disconnected' || live.state === 'error'}
                 onClick={live.toggleMute}
                 aria-pressed={live.muted}
-                className="min-h-[44px] px-4 font-bold"
+                aria-label={live.muted ? 'Unmute microphone' : 'Mute microphone'}
+                title={live.muted ? 'Unmute microphone' : 'Mute microphone'}
+                className={cn(
+                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
+                  live.muted
+                    ? 'bg-surface2 text-danger hover:bg-danger/15 dark:bg-onPrimary/15 dark:text-danger'
+                    : 'bg-primary-900 text-onPrimary hover:bg-primary-800 dark:bg-onPrimary/18 dark:hover:bg-onPrimary/25',
+                )}
               >
                 {live.muted ? (
-                  <MicOff className="h-4 w-4" aria-hidden="true" />
+                  <MicOff className="h-5 w-5" aria-hidden="true" />
                 ) : (
-                  <Mic className="h-4 w-4" aria-hidden="true" />
+                  <Mic className="h-5 w-5" aria-hidden="true" />
                 )}
-                {live.muted ? 'Unmute' : 'Mute'}
-              </Button>
+              </button>
 
-              {/* Interrupt AWAL when speaking */}
-              {live.state === 'speaking' ? (
-                <Button
-                  type="button"
-                  variant="yellow"
-                  pill
-                  onClick={live.interrupt}
-                  className="min-h-[44px] px-4 font-bold"
-                >
-                  <Hand className="h-4 w-4" aria-hidden="true" />
-                  Interrupt
-                </Button>
-              ) : null}
+              {/* Interrupt AWAL (appears cleanly while speaking) */}
+              <AnimatePresence initial={false}>
+                {live.state === 'speaking' ? (
+                  <motion.button
+                    key="interrupt-btn"
+                    type="button"
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    transition={{ duration: 0.14, ease: MOTION_EASE }}
+                    onClick={live.interrupt}
+                    aria-label="Interrupt AWAL"
+                    title="Interrupt AWAL"
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-highlightYellow text-onYellow shadow-md transition-transform hover:scale-105 hover:bg-highlightYellowHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlightYellow"
+                  >
+                    <Hand className="h-5 w-5" aria-hidden="true" />
+                  </motion.button>
+                ) : null}
+              </AnimatePresence>
 
-              {/* Speaker quick mute/unmute */}
-              <Button
+              {/* Speaker Volume Quick Mute / Unmute */}
+              <button
                 type="button"
-                variant="secondary"
-                pill
-                onClick={() => live.setVolume(live.volume > 0 ? 0 : 0.9)}
+                onClick={() => live.setVolume(live.volume > 0 ? 0 : 0.92)}
                 aria-label={live.volume === 0 ? 'Unmute speaker' : 'Mute speaker'}
-                title={live.volume === 0 ? 'Unmute speaker' : 'Mute speaker'}
-                className="min-h-[44px] px-3.5 font-semibold"
+                title={
+                  live.volume === 0
+                    ? 'Unmute speaker'
+                    : `Mute speaker (${Math.round(live.volume * 100)}%)`
+                }
+                className={cn(
+                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
+                  live.volume === 0
+                    ? 'bg-surface2 text-muted hover:text-fg dark:bg-onPrimary/12'
+                    : 'bg-surface2 text-fg hover:bg-surface dark:bg-onPrimary/12 dark:text-onPrimary dark:hover:bg-onPrimary/20',
+                )}
               >
                 {live.volume === 0 ? (
-                  <VolumeX className="h-4 w-4" aria-hidden="true" />
+                  <VolumeX className="h-5 w-5" aria-hidden="true" />
                 ) : (
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
+                  <Volume2 className="h-5 w-5" aria-hidden="true" />
                 )}
-                <span className="hidden sm:inline">
-                  {live.volume === 0 ? 'Speaker off' : `${Math.round(live.volume * 100)}%`}
-                </span>
-              </Button>
+              </button>
 
-              {/* Audio & device selector toggle */}
-              <Button
+              {/* Audio & Voice Settings */}
+              <button
                 type="button"
-                variant={devicesOpen ? 'primary' : 'secondary'}
-                pill
                 onClick={() => setDevicesOpen((v) => !v)}
                 aria-expanded={devicesOpen}
-                aria-label="Audio settings and devices"
-                title="Volume and audio devices"
-                className="min-h-[44px] px-3.5 font-semibold"
+                aria-label="Audio and voice settings"
+                title="Audio and voice settings"
+                className={cn(
+                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
+                  devicesOpen
+                    ? 'bg-primary-600 text-onPrimary shadow-sm'
+                    : 'bg-surface2 text-fg hover:bg-surface dark:bg-onPrimary/12 dark:text-onPrimary dark:hover:bg-onPrimary/20',
+                )}
               >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Audio</span>
-              </Button>
+                <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
+              </button>
 
-              {/* End Voice Conversation */}
-              <Button
+              {/* Distinctive Red End Conversation Button */}
+              <button
                 type="button"
-                variant="danger"
-                pill
                 onClick={() => void handleEndAndReturn()}
-                className="min-h-[44px] px-4 font-bold"
+                aria-label="End voice conversation"
+                title="End voice conversation"
+                className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-dangerFill text-onPrimary shadow-lg transition-transform hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
               >
-                <PhoneOff className="h-4 w-4" aria-hidden="true" />
-                End
-              </Button>
+                <PhoneOff className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
           </footer>
         </motion.div>
