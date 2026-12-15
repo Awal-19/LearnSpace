@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, dropdownVariants, motion } from '../../design';
 import { request } from '../../lib/apiClient';
 
 interface NotificationItem {
@@ -55,52 +56,58 @@ export function NotificationBell() {
         ) : null}
       </button>
 
-      {open ? (
-        <div
-          role="dialog"
-          aria-label="Notifications"
-          className="absolute right-0 mt-2 w-80 rounded-xl border border-line bg-surface shadow-lg z-30"
-        >
-          <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-            <span className="text-sm font-semibold">Notifications</span>
-            {unread > 0 ? (
-              <button
-                type="button"
-                onClick={() => void markAll()}
-                className="inline-flex items-center gap-1 text-xs text-primary-600 hover:underline"
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-                Mark all read
-              </button>
-            ) : null}
-          </div>
-          <div className="max-h-72 divide-y divide-line overflow-y-auto">
-            {items.length === 0 ? (
-              <p className="p-4 text-center text-xs text-muted">You are all caught up.</p>
-            ) : (
-              items.map((item) => (
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            role="dialog"
+            aria-label="Notifications"
+            variants={dropdownVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="absolute right-0 z-30 mt-2 w-80 origin-top-right rounded-xl border border-line bg-surface shadow-lg"
+          >
+            <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+              <span className="text-sm font-semibold">Notifications</span>
+              {unread > 0 ? (
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={async () => {
-                    await markRead(item.id);
-                    if (item.actionUrl && item.actionUrl.startsWith('/')) {
-                      setOpen(false);
-                      navigate(item.actionUrl);
-                    }
-                  }}
-                  className={`w-full px-4 py-3 text-left text-xs transition-colors hover:bg-surface2 ${
-                    item.readAt ? 'opacity-70' : 'bg-primary-50/40 dark:bg-primary-950/20'
-                  }`}
+                  onClick={() => void markAll()}
+                  className="inline-flex items-center gap-1 text-xs text-primary-600 hover:underline"
                 >
-                  <p className="font-medium text-fg">{item.title}</p>
-                  <p className="mt-0.5 text-muted">{item.body}</p>
+                  <CheckCheck className="h-3.5 w-3.5" />
+                  Mark all read
                 </button>
-              ))
-            )}
-          </div>
-        </div>
-      ) : null}
+              ) : null}
+            </div>
+            <div className="max-h-72 divide-y divide-line overflow-y-auto">
+              {items.length === 0 ? (
+                <p className="p-4 text-center text-xs text-muted">You are all caught up.</p>
+              ) : (
+                items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={async () => {
+                      await markRead(item.id);
+                      if (item.actionUrl && item.actionUrl.startsWith('/')) {
+                        setOpen(false);
+                        navigate(item.actionUrl);
+                      }
+                    }}
+                    className={`w-full px-4 py-3 text-left text-xs transition-colors hover:bg-surface2 ${
+                      item.readAt ? 'opacity-70' : 'bg-primary-50/40 dark:bg-primary-950/20'
+                    }`}
+                  >
+                    <p className="font-medium text-fg">{item.title}</p>
+                    <p className="mt-0.5 text-muted">{item.body}</p>
+                  </button>
+                ))
+              )}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

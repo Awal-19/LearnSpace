@@ -2,7 +2,7 @@ import { AlertTriangle, MailWarning, Megaphone, MessageSquarePlus, X } from 'luc
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Outlet, useLocation } from 'react-router-dom';
-import { Button, Input, Modal, Textarea, useToast } from '../../design';
+import { Button, Input, Modal, PageTransition, Textarea, useToast } from '../../design';
 import { fetchActiveAnnouncements, submitStudentFeedback } from '../../features/admin/adminApi';
 import { ApiError, request } from '../../lib/apiClient';
 import { isEmailJsConfigured, sendEmail } from '../../services/email';
@@ -344,7 +344,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
           className={
             isChatRoute
               ? 'flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0'
-              : 'mx-auto w-full max-w-content flex-1 animate-fade-up px-4 py-6 pb-28 outline-none sm:px-6 lg:pb-24'
+              : 'mx-auto w-full max-w-content flex-1 px-4 py-6 pb-28 outline-none sm:px-6 lg:pb-24'
           }
         >
           {isChatRoute ? (
@@ -358,7 +358,13 @@ export function AppLayout({ base = '' }: { base?: string }) {
               <VerifyEmailBanner />
             </>
           )}
-          <Outlet />
+          {isChatRoute ? (
+            <Outlet />
+          ) : (
+            <PageTransition routeKey={pathname}>
+              <Outlet />
+            </PageTransition>
+          )}
         </main>
       </div>
       {!isChatRoute ? <FeedbackWidget /> : null}

@@ -32,7 +32,22 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../app/AuthContext';
-import { Avatar, Badge, Button, Card, Modal, Textarea, cn, useToast } from '../../design';
+import {
+  AnimatedCount,
+  AnimatePresence,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Modal,
+  motion,
+  MOTION_EASE,
+  roomTileVariants,
+  SpeakingBars,
+  Textarea,
+  cn,
+  useToast,
+} from '../../design';
 import { ApiError } from '../../lib/apiClient';
 import { blockCommunityUser } from '../community/communityApi';
 import { PreJoinScreen, type PreJoinSelection } from './PreJoinScreen';
@@ -157,48 +172,71 @@ function ParticipantTile({
   );
 
   return (
-    <div
+    <motion.div
       ref={tileRef}
+      layout="position"
+      variants={roomTileVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
       data-testid={`room-tile-${participant.userId}`}
       className={cn(
-        'group relative flex aspect-video w-full flex-col justify-between overflow-hidden rounded-2xl border transition',
+        'group relative flex aspect-video w-full flex-col justify-between overflow-hidden rounded-2xl border transition-[border-color,box-shadow] duration-fast',
         participant.isSpeaking
           ? 'border-2 border-success shadow-md ring-2 ring-success/35'
           : 'border-line/80 bg-surface2/80',
         compact && 'min-w-[160px] shrink-0 snap-start',
       )}
     >
-      {showLiveVideo ? (
-        <VideoTrackView
-          track={participant.videoElementTrack}
-          label={`${participant.name} live camera`}
-          mirrored={participant.isLocal}
-        />
-      ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface2/70 p-3">
-          <div
-            className={cn(
-              'rounded-full p-1 transition',
-              participant.isSpeaking && 'ring-4 ring-success/70',
-            )}
+      <AnimatePresence mode="wait" initial={false}>
+        {showLiveVideo ? (
+          <motion.div
+            key="video"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            className="h-full w-full"
           >
-            <Avatar
-              name={participant.name}
-              src={participant.avatarUrl}
-              size={compact ? 'md' : 'lg'}
+            <VideoTrackView
+              track={participant.videoElementTrack}
+              label={`${participant.name} live camera`}
+              mirrored={participant.isLocal}
             />
-          </div>
-          {!compact ? (
-            <span className="text-[11px] font-semibold text-muted">
-              {dataSaver && participant.videoEnabled
-                ? 'Video paused (Data saver)'
-                : participant.isSpeaking
-                  ? 'Speaking…'
-                  : 'Camera off'}
-            </span>
-          ) : null}
-        </div>
-      )}
+          </motion.div>
+        ) : (
+          <motion.div
+            key="avatar"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface2/70 p-3"
+          >
+            <div
+              className={cn(
+                'rounded-full p-1 transition-[box-shadow] duration-fast',
+                participant.isSpeaking && 'ring-4 ring-success/70',
+              )}
+            >
+              <Avatar
+                name={participant.name}
+                src={participant.avatarUrl}
+                size={compact ? 'md' : 'lg'}
+              />
+            </div>
+            {!compact ? (
+              <span className="text-[11px] font-semibold text-muted">
+                {dataSaver && participant.videoEnabled
+                  ? 'Video paused (Data saver)'
+                  : participant.isSpeaking
+                    ? 'Speaking…'
+                    : 'Camera off'}
+              </span>
+            ) : null}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Top overlay: badges & quick tile controls */}
       <div className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1.5">
@@ -280,7 +318,7 @@ function ParticipantTile({
                       onClick={() => onModMedia('screen_share')}
                       aria-label={`Stop ${participant.name}'s screen share`}
                       title="Stop screen share"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-danger/90 text-white transition hover:bg-danger"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-dangerFill/90 text-onPrimary transition hover:bg-dangerFill"
                     >
                       <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -292,7 +330,7 @@ function ParticipantTile({
                       onClick={onModRemove}
                       aria-label={`Remove ${participant.name}`}
                       title="Remove from room"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-danger/85 text-white transition hover:bg-danger"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-dangerFill/85 text-onPrimary transition hover:bg-dangerFill"
                     >
                       <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -313,9 +351,9 @@ function ParticipantTile({
         </div>
       </div>
 
-      {/* Bottom overlay: name + mic status */}
+      {/* Bottom overlay: name + mic status + live speaking bars */}
       <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
-        <span className="inline-flex max-w-[80%] items-center gap-1.5 truncate rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">
+        <span className="inline-flex max-w-[85%] items-center gap-1.5 truncate rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">
           {participant.audioMuted ? (
             <MicOff className="h-3.5 w-3.5 shrink-0 text-danger" aria-hidden="true" />
           ) : (
@@ -331,9 +369,10 @@ function ParticipantTile({
             {participant.name}
             {participant.isLocal ? ' (You)' : ''}
           </span>
+          <SpeakingBars active={participant.isSpeaking && !participant.audioMuted} />
         </span>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -793,8 +832,8 @@ export function StudyRoomPanel({
             {connectionState === 'reconnecting' ? 'Reconnecting…' : 'Live Study Room'}
           </span>
 
-          <Badge tone="neutral" className="font-semibold">
-            {participants.length}/{activeRoom.maxParticipants} members
+          <Badge tone="neutral" className="inline-flex items-center gap-1 font-semibold">
+            <AnimatedCount value={participants.length} />/{activeRoom.maxParticipants} members
           </Badge>
 
           <button
@@ -925,35 +964,49 @@ export function StudyRoomPanel({
       </div>
 
       {/* Expandable privacy notice */}
-      {privacyExpanded ? (
-        <div className="rounded-xl border border-line bg-surface2/80 p-3 text-xs font-medium text-fg">
-          <p>{activeRoom.privacyNote}</p>
-          <p className="mt-1 text-muted">
-            Attendance log retention: {activeRoom.logRetentionDays} days. Never record or screenshot
-            without consent.
-          </p>
-        </div>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {privacyExpanded ? (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16, ease: MOTION_EASE }}
+            className="rounded-xl border border-line bg-surface2/80 p-3 text-xs font-medium text-fg"
+          >
+            <p>{activeRoom.privacyNote}</p>
+            <p className="mt-1 text-muted">
+              Attendance log retention: {activeRoom.logRetentionDays} days. Never record or
+              screenshot without consent.
+            </p>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Screen sharing active banner */}
-      {screenSharing ? (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary-500/40 bg-primary-600/15 px-3.5 py-2 text-xs font-bold text-fg"
-        >
-          <span className="inline-flex items-center gap-2">
-            <MonitorUp
-              className="h-4 w-4 text-primary-600 dark:text-primary-400"
-              aria-hidden="true"
-            />
-            You are sharing your screen
-          </span>
-          <Button size="sm" variant="danger" pill onClick={() => void toggleScreenShare()}>
-            <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
-            Stop sharing
-          </Button>
-        </div>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {screenSharing ? (
+          <motion.div
+            role="status"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16, ease: MOTION_EASE }}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary-500/40 bg-primary-600/15 px-3.5 py-2 text-xs font-bold text-fg"
+          >
+            <span className="inline-flex items-center gap-2">
+              <MonitorUp
+                className="h-4 w-4 text-primary-600 dark:text-primary-400"
+                aria-hidden="true"
+              />
+              You are sharing your screen
+            </span>
+            <Button size="sm" variant="danger" pill onClick={() => void toggleScreenShare()}>
+              <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
+              Stop sharing
+            </Button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Weak connection auto-fallback notice */}
       {weakConnectionPausedVideo ? (
@@ -1015,7 +1068,13 @@ export function StudyRoomPanel({
       {/* Main Stage: Screen Share OR Speaker View OR Unified Participant Tile Grid */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {screenSharer ? (
-          <div className="grid gap-3 lg:grid-cols-4">
+          <motion.div
+            key="stage-screen"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            className="grid gap-3 lg:grid-cols-4"
+          >
             <div className="relative aspect-video overflow-hidden rounded-2xl border border-line bg-black lg:col-span-3">
               <VideoTrackView
                 track={screenSharer.screenElementTrack}
@@ -1039,20 +1098,34 @@ export function StudyRoomPanel({
               </div>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
-              {visibleGridParticipants.map((p) => renderTile(p, true))}
+              <AnimatePresence mode="popLayout">
+                {visibleGridParticipants.map((p) => renderTile(p, true))}
+              </AnimatePresence>
             </div>
-          </div>
+          </motion.div>
         ) : viewMode === 'speaker' && featuredSpeaker ? (
-          <div className="grid gap-3 lg:grid-cols-4">
+          <motion.div
+            key="stage-speaker"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            className="grid gap-3 lg:grid-cols-4"
+          >
             <div className="lg:col-span-3">{renderTile(featuredSpeaker, false)}</div>
             <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
-              {visibleGridParticipants
-                .filter((p) => p.userId !== featuredSpeaker.userId)
-                .map((p) => renderTile(p, true))}
+              <AnimatePresence mode="popLayout">
+                {visibleGridParticipants
+                  .filter((p) => p.userId !== featuredSpeaker.userId)
+                  .map((p) => renderTile(p, true))}
+              </AnimatePresence>
             </div>
-          </div>
+          </motion.div>
         ) : isDesktop ? (
-          <div
+          <motion.div
+            key="stage-grid-desktop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18, ease: MOTION_EASE }}
             className={cn(
               'grid gap-3',
               visibleGridParticipants.length <= 1
@@ -1062,28 +1135,40 @@ export function StudyRoomPanel({
                   : 'grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
             )}
           >
-            {visibleGridParticipants.map((p) => renderTile(p, false))}
-          </div>
+            <AnimatePresence mode="popLayout">
+              {visibleGridParticipants.map((p) => renderTile(p, false))}
+            </AnimatePresence>
+          </motion.div>
         ) : (
           /* Mobile grid: up to 4 visible tiles + swipeable strip for extras */
-          <div className="space-y-2.5">
+          <motion.div
+            key="stage-grid-mobile"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            className="space-y-2.5"
+          >
             <div
               className={cn(
                 'grid gap-2',
                 primaryMobileTiles.length <= 1 ? 'grid-cols-1' : 'grid-cols-2',
               )}
             >
-              {primaryMobileTiles.map((p) => renderTile(p, false))}
+              <AnimatePresence mode="popLayout">
+                {primaryMobileTiles.map((p) => renderTile(p, false))}
+              </AnimatePresence>
             </div>
             {overflowMobileTiles.length > 0 ? (
               <div
                 aria-label="More participants"
                 className="flex snap-x gap-2 overflow-x-auto pb-1"
               >
-                {overflowMobileTiles.map((p) => renderTile(p, true))}
+                <AnimatePresence mode="popLayout">
+                  {overflowMobileTiles.map((p) => renderTile(p, true))}
+                </AnimatePresence>
               </div>
             ) : null}
-          </div>
+          </motion.div>
         )}
 
         {/* Minimized Self-View restore pill */}
@@ -1102,39 +1187,50 @@ export function StudyRoomPanel({
       </div>
 
       {/* Collapsible People Drawer */}
-      {peopleDrawerOpen ? (
-        <div className="rounded-xl border border-line bg-surface2/70 p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-bold text-fg">Participants ({participants.length})</span>
-            <button
-              type="button"
-              onClick={() => setPeopleDrawerOpen(false)}
-              aria-label="Close participants list"
-              className="rounded p-1 text-muted hover:text-fg"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="max-h-40 space-y-1.5 overflow-y-auto text-xs">
-            {participants.map((p) => (
-              <div
-                key={p.userId}
-                className="flex items-center justify-between gap-2 rounded-lg bg-surface px-2.5 py-1.5"
+      <AnimatePresence initial={false}>
+        {peopleDrawerOpen ? (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.16, ease: MOTION_EASE }}
+            className="rounded-xl border border-line bg-surface2/70 p-3"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-bold text-fg">
+                Participants ({participants.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setPeopleDrawerOpen(false)}
+                aria-label="Close participants list"
+                className="rounded p-1 text-muted hover:text-fg"
               >
-                <span className="font-semibold text-fg">
-                  {p.name}
-                  {p.isLocal ? ' (You)' : ''}
-                </span>
-                <div className="flex items-center gap-1.5 text-[11px] text-muted">
-                  <span>{p.audioMuted ? 'Muted' : 'Mic on'}</span>
-                  <span>·</span>
-                  <span>{p.videoEnabled ? 'Cam on' : 'Cam off'}</span>
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="max-h-40 space-y-1.5 overflow-y-auto text-xs">
+              {participants.map((p) => (
+                <div
+                  key={p.userId}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-surface px-2.5 py-1.5"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-fg">
+                    {p.name}
+                    {p.isLocal ? ' (You)' : ''}
+                    <SpeakingBars active={p.isSpeaking && !p.audioMuted} />
+                  </span>
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted">
+                    <span>{p.audioMuted ? 'Muted' : 'Mic on'}</span>
+                    <span>·</span>
+                    <span>{p.videoEnabled ? 'Cam on' : 'Cam off'}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
+              ))}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Bottom Thumb-Friendly Controls Bar (Icons + Labels, 44px+ targets) */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">

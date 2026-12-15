@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Avatar, BrandLogo, cn, VerifiedBadge } from '../../design';
+import { Avatar, BrandLogo, cn, motion, MOTION_SPRING, VerifiedBadge } from '../../design';
 import { getDueSummary } from '../../features/study/studyApi';
 import { useAuth } from '../AuthContext';
 import { useAppPath } from '../basePath';
@@ -19,16 +19,24 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: string }) {
         cn(
           'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold transition-colors duration-fast ease-soft',
           isActive
-            ? 'border border-[rgb(var(--color-input-border))] bg-surface font-bold text-fg shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.15] dark:text-onPrimary'
+            ? 'font-bold text-fg dark:text-onPrimary'
             : 'text-fg hover:bg-surface/75 hover:text-fg dark:text-muted dark:hover:bg-onPrimary/[0.09] dark:hover:text-onPrimary',
         )
       }
     >
       {({ isActive }) => (
         <>
+          {isActive ? (
+            <motion.span
+              layoutId="sidebar-active-pill"
+              transition={MOTION_SPRING}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-2xl border border-[rgb(var(--color-input-border))] bg-surface shadow-sm dark:border-onPrimary/22 dark:bg-onPrimary/[0.15]"
+            />
+          ) : null}
           <span
             className={cn(
-              'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-fast',
+              'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-fast',
               isActive
                 ? 'bg-highlightYellow text-onYellow shadow-sm dark:bg-highlightYellow/20 dark:text-highlightYellow'
                 : 'text-fg dark:text-muted dark:group-hover:text-onPrimary',
@@ -39,11 +47,11 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: string }) {
               aria-hidden="true"
             />
           </span>
-          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          <span className="relative z-10 min-w-0 flex-1 truncate">{item.label}</span>
           {badge ? (
             <span
               aria-label={`${badge} due`}
-              className="shrink-0 rounded-full bg-accentRedFill px-1.5 py-0.5 text-[10px] font-bold leading-none text-onPrimary shadow-sm"
+              className="relative z-10 shrink-0 rounded-full bg-accentRedFill px-1.5 py-0.5 text-[10px] font-bold leading-none text-onPrimary shadow-sm"
             >
               {badge}
             </span>

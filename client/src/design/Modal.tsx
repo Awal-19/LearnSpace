@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { cn } from './cn';
+import { modalCardVariants, motion } from './motion';
 
 interface ModalProps {
   open: boolean;
@@ -49,20 +50,27 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
-        <h2 id={titleId} className="text-lg">
-          {title}
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close dialog"
-          className="-m-2 rounded-md p-2 text-muted hover:bg-surface2 hover:text-fg"
-        >
-          <X className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-      <div className="p-5 sm:p-6">{children}</div>
+      <motion.div
+        key={open ? 'modal-open' : 'modal-closed'}
+        initial={open ? 'initial' : false}
+        animate="animate"
+        variants={modalCardVariants}
+      >
+        <div className="flex items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
+          <h2 id={titleId} className="text-lg">
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close dialog"
+            className="-m-2 rounded-md p-2 text-muted transition-colors hover:bg-surface2 hover:text-fg"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="p-5 sm:p-6">{children}</div>
+      </motion.div>
     </dialog>
   );
 }

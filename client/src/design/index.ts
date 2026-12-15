@@ -29,3 +29,26 @@ export {
 } from './Glass';
 export { Spinner } from './Spinner';
 export { ToastProvider, useToast } from './Toast';
+export {
+  AnimatedCount,
+  AnimatedProgressBar,
+  AnimatePresence,
+  AppMotionProvider,
+  dropdownVariants,
+  modalCardVariants,
+  MOTION_BASE,
+  MOTION_EASE,
+  MOTION_FAST,
+  MOTION_SPRING,
+  motion,
+  PageTransition,
+  pageTransitionVariants,
+  roomTileVariants,
+  SpeakingBars,
+  StaggerContainer,
+  staggerContainerVariants,
+  StaggerItem,
+  staggerItemVariants,
+  toastItemVariants,
+  useReducedMotion,
+} from './motion';

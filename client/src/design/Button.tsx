@@ -57,8 +57,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={cn(
         'inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold leading-none',
         pill ? 'rounded-full' : 'rounded-xl',
-        'transition-colors duration-fast ease-soft active:scale-[0.98]',
-        'disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100',
+        'transition-[transform,background-color,color,border-color,box-shadow] duration-fast ease-soft hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98]',
+        'disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0 disabled:active:scale-100',
         variants[variant],
         sizes[size],
         className,

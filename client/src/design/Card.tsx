@@ -6,7 +6,7 @@ export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'liquid-glass rounded-2xl p-5 transition-shadow duration-base ease-soft sm:p-6',
+        'liquid-glass rounded-2xl p-5 transition-[transform,box-shadow] duration-base ease-soft hover:shadow-lg sm:p-6',
         className,
       )}
       {...rest}
@@ -67,7 +67,7 @@ export function Skeleton({ className, ...rest }: HTMLAttributes<HTMLDivElement>)
     <div
       aria-hidden="true"
       className={cn(
-        'animate-pulse rounded-md bg-gradient-to-r from-surface2 via-primary-100/40 to-yellow-100/30 dark:from-surface2 dark:via-onPrimary/[0.08] dark:to-yellow-400/[0.08]',
+        'skeleton-shimmer rounded-md bg-gradient-to-r from-surface2 via-primary-100/40 to-yellow-100/30 dark:from-surface2 dark:via-onPrimary/[0.08] dark:to-yellow-400/[0.08]',
         className,
       )}
       {...rest}

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from './cn';
+import { AnimatePresence, motion, toastItemVariants } from './motion';
 
 type ToastKind = 'success' | 'error' | 'info';
 
@@ -83,33 +84,40 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:items-end lg:px-6"
       >
-        {toasts.map((toast) => {
-          const Icon = icons[toast.kind];
-          return (
-            <div
-              key={toast.id}
-              className="pointer-events-auto flex w-full max-w-sm animate-fade-up items-start gap-3 rounded-xl border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] p-4 shadow-lg backdrop-blur-xl"
-            >
-              <Icon
-                className={cn('mt-0.5 h-5 w-5 shrink-0', accents[toast.kind])}
-                aria-hidden="true"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{toast.title}</p>
-                {toast.description && (
-                  <p className="mt-0.5 text-sm text-muted">{toast.description}</p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismiss(toast.id)}
-                className="rounded text-sm text-muted hover:text-fg"
+        <AnimatePresence initial={false}>
+          {toasts.map((toast) => {
+            const Icon = icons[toast.kind];
+            return (
+              <motion.div
+                key={toast.id}
+                layout="position"
+                variants={toastItemVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] p-4 shadow-lg backdrop-blur-xl"
               >
-                Dismiss
-              </button>
-            </div>
-          );
-        })}
+                <Icon
+                  className={cn('mt-0.5 h-5 w-5 shrink-0', accents[toast.kind])}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{toast.title}</p>
+                  {toast.description && (
+                    <p className="mt-0.5 text-sm text-muted">{toast.description}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismiss(toast.id)}
+                  className="rounded text-sm text-muted transition-colors hover:text-fg"
+                >
+                  Dismiss
+                </button>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

@@ -350,6 +350,39 @@
       inset 0 1px 0 rgb(var(--glass-inset));
   }
 
+  /* GPU-friendly shimmer loading skeleton (respects reduced motion via global media query) */
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+  .skeleton-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 255 255 / 0.42) 50%,
+      transparent 100%
+    );
+    animation: learnspace-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    pointer-events: none;
+  }
+  .dark .skeleton-shimmer::after {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 255 255 / 0.12) 50%,
+      transparent 100%
+    );
+  }
+  @keyframes learnspace-shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
   /* Subtle Liquid Glass surfaces (large cards) */
   .liquid-glass {
     border: 1px solid rgb(var(--glass-border));

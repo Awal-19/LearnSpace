@@ -22,6 +22,7 @@ import { useAppPath } from '../../app/basePath';
 import { useExperience } from '../../app/experience';
 import { ShsDashboardPage } from '../shs/ShsDashboardPage';
 import {
+  AnimatedProgressBar,
   Avatar,
   Badge,
   Button,
@@ -29,6 +30,8 @@ import {
   ErrorState,
   GlassCard,
   Skeleton,
+  StaggerContainer,
+  StaggerItem,
   VerifiedBadge,
 } from '../../design';
 import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
@@ -365,7 +368,22 @@ function UniversityDashboardPage() {
               Hide
             </Button>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <AnimatedProgressBar
+            percent={
+              ([
+                Boolean(data.onboardingSteps?.hasCourse),
+                Boolean(data.onboardingSteps?.hasNote),
+                Boolean(data.onboardingSteps?.hasDocument),
+                Boolean(data.onboardingSteps?.hasChat),
+                Boolean(data.onboardingSteps?.hasTask),
+              ].filter(Boolean).length /
+                5) *
+              100
+            }
+            label="Getting started progress"
+            barClassName="bg-highlightYellow"
+          />
+          <StaggerContainer className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             {(
               [
                 ['Add a course', '/courses', Boolean(data.onboardingSteps?.hasCourse)],
@@ -375,27 +393,28 @@ function UniversityDashboardPage() {
                 ['Plan a task', '/planner', Boolean(data.onboardingSteps?.hasTask)],
               ] as const
             ).map(([label, to, done]) => (
-              <Link
-                key={label}
-                to={path(to)}
-                className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs font-medium transition-all ${
-                  done
-                    ? 'border-yellow-400/65 bg-yellow-100/80 text-highlightYellowText shadow-sm dark:border-highlightYellow/50 dark:bg-highlightYellow/15 dark:text-highlightYellow'
-                    : 'liquid-glass-subcard text-fg hover:border-primary-400 dark:text-onPrimary dark:hover:border-onPrimary/40'
-                }`}
-              >
-                <CheckCircle2
-                  className={`h-4 w-4 shrink-0 ${
+              <StaggerItem key={label}>
+                <Link
+                  to={path(to)}
+                  className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs font-medium transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 ${
                     done
-                      ? 'text-yellow-600 dark:text-highlightYellow'
-                      : 'text-muted/70 dark:text-onPrimary/65'
+                      ? 'border-yellow-400/65 bg-yellow-100/80 text-highlightYellowText shadow-sm dark:border-highlightYellow/50 dark:bg-highlightYellow/15 dark:text-highlightYellow'
+                      : 'liquid-glass-subcard text-fg hover:border-primary-400 dark:text-onPrimary dark:hover:border-onPrimary/40'
                   }`}
-                  aria-hidden="true"
-                />
-                <span>{label}</span>
-              </Link>
+                >
+                  <CheckCircle2
+                    className={`h-4 w-4 shrink-0 ${
+                      done
+                        ? 'text-yellow-600 dark:text-highlightYellow'
+                        : 'text-muted/70 dark:text-onPrimary/65'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </Link>
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerContainer>
         </GlassCard>
       ) : null}
 
@@ -417,119 +436,139 @@ function UniversityDashboardPage() {
           </div>
         </div>
 
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+        <StaggerContainer className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
           {/* 1. Hours studied = Blue */}
-          <Link
-            to={path('/focus')}
-            className="liquid-glass-subcard rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:border-primary-400"
-          >
-            <div className="flex items-center justify-between text-xs text-muted">
-              <span>Hours studied</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary-300/60 bg-primary-100 text-primary-700 dark:border-primary-500/40 dark:bg-primary-600/25 dark:text-primary-300">
-                <Clock className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </div>
-            <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
-              {todayStudyHours}h today
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted">
-              {data.stats.hoursLast7Days}h over 7 days
-            </p>
-          </Link>
+          <StaggerItem className="flex">
+            <Link
+              to={path('/focus')}
+              className="liquid-glass-subcard flex-1 rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-md"
+            >
+              <div className="flex items-center justify-between text-xs text-muted">
+                <span>Hours studied</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary-300/60 bg-primary-100 text-primary-700 dark:border-primary-500/40 dark:bg-primary-600/25 dark:text-primary-300">
+                  <Clock className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
+                {todayStudyHours}h today
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {data.stats.hoursLast7Days}h over 7 days
+              </p>
+            </Link>
+          </StaggerItem>
 
           {/* 2. Tasks done = Sun Yellow + brighter white-tinted glass */}
-          <Link
-            to={path('/planner')}
-            className="glass-white rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:border-highlightYellow"
-          >
-            <div className="flex items-center justify-between text-xs text-muted">
-              <span>Tasks done</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-yellow-400/50 bg-highlightYellow text-onYellow shadow-sm">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </div>
-            <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
-              {todayTasksDone} done
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted">
-              {totalToday} open today
-              {data.overdueCount > 0 ? (
-                <span className="font-semibold text-accentRed"> · {data.overdueCount} due</span>
+          <StaggerItem className="flex">
+            <Link
+              to={path('/planner')}
+              className="glass-white flex-1 rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-highlightYellow hover:shadow-md"
+            >
+              <div className="flex items-center justify-between text-xs text-muted">
+                <span>Tasks done</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-yellow-400/50 bg-highlightYellow text-onYellow shadow-sm">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
+                {todayTasksDone} done
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {totalToday} open today
+                {data.overdueCount > 0 ? (
+                  <span className="font-semibold text-accentRed"> · {data.overdueCount} due</span>
+                ) : null}
+              </p>
+              {totalToday + todayTasksDone > 0 ? (
+                <AnimatedProgressBar
+                  percent={(todayTasksDone / Math.max(1, totalToday + todayTasksDone)) * 100}
+                  label="Daily task completion"
+                  className="mt-2 h-1.5"
+                  barClassName="bg-highlightYellow"
+                />
               ) : null}
-            </p>
-          </Link>
+            </Link>
+          </StaggerItem>
 
           {/* 3. Due flashcards = Sky Blue */}
-          <Link
-            to={path('/study?tab=decks')}
-            className="liquid-glass-subcard rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:border-primary-400"
-          >
-            <div className="flex items-center justify-between text-xs text-muted">
-              <span>Due flashcards</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary-300/60 bg-primary-50 text-primary-600 dark:border-primary-400/40 dark:bg-primary-400/20 dark:text-primary-300">
-                <Layers className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </div>
-            <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
-              {dueFlashcardsCount} due
-            </p>
-            <p
-              className={`mt-0.5 text-[11px] font-medium ${
-                dueFlashcardsCount > 0 ? 'text-accentRed' : 'text-primary-600 dark:text-primary-400'
-              }`}
+          <StaggerItem className="flex">
+            <Link
+              to={path('/study?tab=decks')}
+              className="liquid-glass-subcard flex-1 rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-md"
             >
-              {dueFlashcardsCount > 0 ? 'Review queue →' : 'Caught up'}
-            </p>
-          </Link>
+              <div className="flex items-center justify-between text-xs text-muted">
+                <span>Due flashcards</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary-300/60 bg-primary-50 text-primary-600 dark:border-primary-400/40 dark:bg-primary-400/20 dark:text-primary-300">
+                  <Layers className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 font-display text-xl font-bold text-fg tabular-nums">
+                {dueFlashcardsCount} due
+              </p>
+              <p
+                className={`mt-0.5 text-[11px] font-medium ${
+                  dueFlashcardsCount > 0
+                    ? 'text-accentRed'
+                    : 'text-primary-600 dark:text-primary-400'
+                }`}
+              >
+                {dueFlashcardsCount > 0 ? 'Review queue →' : 'Caught up'}
+              </p>
+            </Link>
+          </StaggerItem>
 
           {/* 4. Next class = Crisp White badge + brighter white-tinted glass */}
-          <Link
-            to={path('/timetable')}
-            className="glass-white rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:border-primary-400"
-          >
-            <div className="flex items-center justify-between text-xs text-muted">
-              <span>Next class</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-primary-900 shadow-sm dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary">
-                <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </div>
-            <p className="mt-2 truncate text-sm font-bold text-fg">
-              {nextClass
-                ? nextClass.courseCode
-                  ? `${nextClass.courseCode} · ${nextClass.courseName}`
-                  : nextClass.courseName
-                : 'No upcoming class'}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] text-muted">
-              {nextClass
-                ? nextClass.status === 'in_progress'
-                  ? `In progress · ends ${formatMinutes(nextClass.endMinute)}`
-                  : `${nextClass.dayLabel} · ${formatMinutes(nextClass.startMinute)}`
-                : 'Add classes in Timetable'}
-            </p>
-          </Link>
+          <StaggerItem className="flex">
+            <Link
+              to={path('/timetable')}
+              className="glass-white flex-1 rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-md"
+            >
+              <div className="flex items-center justify-between text-xs text-muted">
+                <span>Next class</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-primary-900 shadow-sm dark:border-onPrimary/30 dark:bg-onPrimary/18 dark:text-onPrimary">
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 truncate text-sm font-bold text-fg">
+                {nextClass
+                  ? nextClass.courseCode
+                    ? `${nextClass.courseCode} · ${nextClass.courseName}`
+                    : nextClass.courseName
+                  : 'No upcoming class'}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-muted">
+                {nextClass
+                  ? nextClass.status === 'in_progress'
+                    ? `In progress · ends ${formatMinutes(nextClass.endMinute)}`
+                    : `${nextClass.dayLabel} · ${formatMinutes(nextClass.startMinute)}`
+                  : 'Add classes in Timetable'}
+              </p>
+            </Link>
+          </StaggerItem>
 
           {/* 5. Next exam = Coral Red */}
-          <Link
-            to={path('/exams')}
-            className="liquid-glass-subcard rounded-2xl border-coral-300/75 bg-coral-50/45 p-4 transition-all hover:-translate-y-0.5 hover:border-coral-400 dark:border-coral-500/35 dark:bg-gradient-to-b dark:from-coral-500/[0.08] dark:to-transparent"
-          >
-            <div className="flex items-center justify-between text-xs text-muted">
-              <span>Next exam</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-coral-400/50 bg-accentRedFill text-onPrimary shadow-sm">
-                <CalendarClock className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </div>
-            <p className="mt-2 truncate text-sm font-bold text-fg">
-              {nextExam ? nextExam.title : 'No upcoming exam'}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-accentRed">
-              {nextExam
-                ? `${formatExamCountdown(nextExam.startsAt).label}${nextExam.courseCode ? ` · ${nextExam.courseCode}` : ''}`
-                : 'Schedule exams'}
-            </p>
-          </Link>
-        </div>
+          <StaggerItem className="flex">
+            <Link
+              to={path('/exams')}
+              className="liquid-glass-subcard flex-1 rounded-2xl border-coral-300/75 bg-coral-50/45 p-4 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-coral-400 hover:shadow-md dark:border-coral-500/35 dark:bg-gradient-to-b dark:from-coral-500/[0.08] dark:to-transparent"
+            >
+              <div className="flex items-center justify-between text-xs text-muted">
+                <span>Next exam</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-coral-400/50 bg-accentRedFill text-onPrimary shadow-sm">
+                  <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 truncate text-sm font-bold text-fg">
+                {nextExam ? nextExam.title : 'No upcoming exam'}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] font-medium text-accentRed">
+                {nextExam
+                  ? `${formatExamCountdown(nextExam.startsAt).label}${nextExam.courseCode ? ` · ${nextExam.courseCode}` : ''}`
+                  : 'Schedule exams'}
+              </p>
+            </Link>
+          </StaggerItem>
+        </StaggerContainer>
       </GlassCard>
 
       {/* Progress Analytics (date range filter, charts, best study hours, weak topics) */}
@@ -936,38 +975,39 @@ function UniversityDashboardPage() {
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
           Quick Actions &amp; Learning Tools
         </h2>
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <StaggerContainer className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {quickTools.map((item) => {
             const Icon = item.icon;
             return (
-              <Link
-                key={item.to}
-                to={path(item.to)}
-                className={`group flex items-center gap-3.5 rounded-2xl p-4 transition-all duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md ${
-                  item.bright
-                    ? 'glass-white hover:border-highlightYellow'
-                    : 'border border-line/80 bg-surface/90 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface/82'
-                }`}
-              >
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.accent}`}
+              <StaggerItem key={item.to}>
+                <Link
+                  to={path(item.to)}
+                  className={`group flex items-center gap-3.5 rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md ${
+                    item.bright
+                      ? 'glass-white hover:border-highlightYellow'
+                      : 'border border-line/80 bg-surface/90 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface/82'
+                  }`}
                 >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-fg group-hover:text-primary-600 dark:group-hover:text-primary-400">
-                    {item.label}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted">{item.desc}</p>
-                </div>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-muted/60 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:text-primary-600 dark:group-hover:text-primary-400"
-                  aria-hidden="true"
-                />
-              </Link>
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.accent}`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-fg group-hover:text-primary-600 dark:group-hover:text-primary-400">
+                      {item.label}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">{item.desc}</p>
+                  </div>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-muted/60 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:text-primary-600 dark:group-hover:text-primary-400"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerContainer>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ToastProvider } from '../design';
+import { AppMotionProvider, ToastProvider } from '../design';
 import { ApiError, request } from '../lib/apiClient';
 import { AuthProvider, useAuth } from './AuthContext';
 import {
@@ -94,15 +94,17 @@ export function createQueryClient(): QueryClient {
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   return (
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <AuthProvider>
-            <ThemeSettingsSync />
-            {children}
-          </AuthProvider>
-        </ToastProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+    <AppMotionProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <AuthProvider>
+              <ThemeSettingsSync />
+              {children}
+            </AuthProvider>
+          </ToastProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </AppMotionProvider>
   );
 }
