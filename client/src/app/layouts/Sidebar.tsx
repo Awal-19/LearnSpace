@@ -120,7 +120,7 @@ export function Sidebar() {
           <SidebarLink
             key={item.to}
             item={item}
-            badge={item.to === '/study' ? dueBadge : undefined}
+            badge={item.to === '/assistant' ? dueBadge : undefined}
           />
         ))}
       </nav>

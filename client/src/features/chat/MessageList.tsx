@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../app/AuthContext';
-import { Avatar, Button, Modal } from '../../design';
+import { Avatar, BrandLogo, Button, Modal } from '../../design';
 import { ReadAloudButton } from '../dictation/DictationControls';
 import {
   fetchAttachmentBlob,
@@ -77,11 +77,21 @@ const STARTER_PROMPTS = [
   },
 ] as const;
 
+export type DocumentSuggestionAction =
+  'summarize' | 'explain_simple' | 'mcq_20' | 'flashcards' | 'exam' | 'ask';
+
 interface MessageListProps {
   messages: ChatMessage[];
   isStreaming: boolean;
   isSubmitting?: boolean;
   showReasoning?: boolean;
+  selectedDocument?: {
+    id: string;
+    title: string;
+    pageCount: number;
+    status: string;
+  } | null;
+  onDocumentAction?: (action: DocumentSuggestionAction) => void;
   onQuickAction: (action: AiAction) => void;
   onSendFollowUp?: (prompt: string) => void;
   onPrefillFollowUp?: (prompt: string) => void;
@@ -444,6 +454,8 @@ export function MessageList({
   isStreaming,
   isSubmitting = false,
   showReasoning = false,
+  selectedDocument = null,
+  onDocumentAction,
   onQuickAction,
   onSendFollowUp,
   onPrefillFollowUp,
@@ -503,38 +515,69 @@ export function MessageList({
   }, [messages.length, lastContent, generating, scrollToBottom]);
 
   if (messages.length === 0) {
+    const docReady = selectedDocument && selectedDocument.status === 'ready';
+    const docActions: Array<{
+      id: DocumentSuggestionAction;
+      title: string;
+      description: string;
+    }> = [
+      {
+        id: 'summarize',
+        title: 'Summarise this document',
+        description: 'Structured key takeaways with page and slide references',
+      },
+      {
+        id: 'explain_simple',
+        title: 'Explain this document in simple terms',
+        description: 'Plain-language breakdown with clear analogies and examples',
+      },
+      {
+        id: 'mcq_20',
+        title: 'Generate 20 MCQs',
+        description: 'Interactive multiple-choice quiz marked automatically',
+      },
+      {
+        id: 'flashcards',
+        title: 'Generate flashcards',
+        description: 'Create a spaced-repetition deck directly from this file',
+      },
+      {
+        id: 'exam',
+        title: 'Create an examination',
+        description: 'Configure a full practice exam with MCQs and theory',
+      },
+      {
+        id: 'ask',
+        title: 'Ask questions about this document',
+        description: 'Type any specific question and get page-cited answers',
+      },
+    ];
+
     return (
-      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10 text-center sm:px-8">
-        <div className="avatar-ring-rywb mb-5 inline-flex shadow-md">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-900 text-highlightYellow">
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
-          </div>
+      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8 text-center sm:px-8">
+        <div className="mb-4 inline-flex">
+          <BrandLogo variant="mark" size="md" decorative />
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
-          Where should we start learning?
+          What would you like to learn today?
         </h2>
-        <p className="mt-2.5 max-w-md text-sm leading-relaxed text-muted sm:text-[15px]">
-          Your personal AI learning companion. Ask questions, explore ideas and understand anything.
+        <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted sm:text-[15px]">
+          {docReady
+            ? `Studying "${selectedDocument.title}" (${selectedDocument.pageCount || 1} page${(selectedDocument.pageCount || 1) === 1 ? '' : 's'}). Choose an action below or ask your own question.`
+            : 'Ask AWAL anything, upload lecture slides or notes, generate flashcards, quizzes, theory questions, or practice examinations.'}
         </p>
 
-        <div className="mt-8 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-2">
-          {STARTER_PROMPTS.map((item) => {
-            const Icon = item.icon;
-            return (
+        {docReady && onDocumentAction ? (
+          <div className="mt-6 grid w-full max-w-2xl gap-2.5 text-left sm:grid-cols-2">
+            {docActions.map((item) => (
               <button
-                key={item.title}
+                key={item.id}
                 type="button"
-                onClick={() => onSelectStarterPrompt?.(item.prompt)}
-                className={`group flex items-start gap-3.5 rounded-2xl p-4 text-left transition-all duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md ${
-                  item.bright
-                    ? 'glass-white hover:border-highlightYellow'
-                    : 'border border-line/80 bg-surface p-4 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface2/60'
-                }`}
+                onClick={() => onDocumentAction(item.id)}
+                className="group glass-white flex items-start gap-3 rounded-2xl p-3.5 text-left transition-[transform,border-color,box-shadow] duration-fast ease-soft hover:-translate-y-0.5 hover:border-highlightYellow hover:shadow-md"
               >
-                <span
-                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.tint}`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-highlightYellow text-onYellow shadow-sm">
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
@@ -542,16 +585,52 @@ export function MessageList({
                       {item.title}
                     </p>
                     <ArrowUpRight
-                      className="h-3.5 w-3.5 shrink-0 text-muted/50 opacity-0 transition-all group-hover:opacity-100 group-hover:text-primary-600"
+                      className="h-3.5 w-3.5 shrink-0 text-muted/60 opacity-0 transition-opacity group-hover:opacity-100"
                       aria-hidden="true"
                     />
                   </div>
                   <p className="mt-0.5 text-xs leading-relaxed text-muted">{item.description}</p>
                 </div>
               </button>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-7 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-2">
+            {STARTER_PROMPTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.title}
+                  type="button"
+                  onClick={() => onSelectStarterPrompt?.(item.prompt)}
+                  className={`group flex items-start gap-3.5 rounded-2xl p-4 text-left transition-[transform,border-color,box-shadow] duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md ${
+                    item.bright
+                      ? 'glass-white hover:border-highlightYellow'
+                      : 'border border-line/80 bg-surface p-4 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface2/60'
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.tint}`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-sm font-semibold text-fg group-hover:text-primary-600 dark:group-hover:text-primary-400">
+                        {item.title}
+                      </p>
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 shrink-0 text-muted/50 opacity-0 transition-opacity group-hover:opacity-100 group-hover:text-primary-600"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted">{item.description}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   }

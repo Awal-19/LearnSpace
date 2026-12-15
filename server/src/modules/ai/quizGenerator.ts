@@ -100,7 +100,7 @@ export interface PublicChatQuiz {
 }
 
 const QUIZ_TRIGGER_RE =
-  /\b(quiz\s+me|make\s+(?:a\s+)?(?:quiz|\d+\s+.*?(?:questions?|mcqs?|objectives?))|create\s+(?:a\s+)?(?:\d+\s+)?(?:quiz|questions?|mcqs?)|generate\s+(?:a\s+)?(?:\d+\s+)?(?:quiz|practice\s+questions?|objective|mcq|true\s+or\s+false|fill[- ]in[- ]the[- ]blank|short[- ]answer|theory|essay)|give\s+me\s+(?:\d+\s+)?(?:quiz|practice\s+questions?|objective\s+questions?|mcqs?)|test\s+me\s+on|\d+\s+(?:objective|mcq|multiple[- ]choice|true\s*(?:\/|or)\s*false|fill[- ]in[- ]the[- ]blank|short[- ]answer|theory)\s+questions?)\b/i;
+  /\b(quiz\s+me|make\s+(?:a\s+)?(?:quiz|practice\s+exam(?:ination)?|\d+\s+.*?(?:questions?|mcqs?|objectives?))|(?:create|generate|give\s+me)\s+(?:an?\s+)?(?:[\w-]+\s+){0,5}?(?:quiz|practice\s+exam(?:ination)?|exam(?:ination)?|practice\s+questions?|multiple[- ]?choice|objective|mcqs?|true\s+or\s+false|fill[- ]in[- ]the[- ]blank|short[- ]answer|theory|essay)|test\s+me\s+on|\d+\s+(?:objective|mcq|multiple[- ]choice|true\s*(?:\/|or)\s*false|fill[- ]in[- ]the[- ]blank|short[- ]answer|theory|practice\s+exam)\s+questions?)\b/i;
 
 const FOLLOW_UP_EDIT_RE =
   /^(?:make\s+it\s+\d+|make\s+(?:them|it)\s+(?:harder|easier|more\s+challenging|simpler)|(?:harder|easier)\s*(?:quiz|questions?)?|only\s+chapter\s+\d+.*|switch\s+to\s+(?:true\s+or\s+false|fill\s+in\s+the\s+blank|objective|multiple[- ]choice|short\s+answer|theory))$/i;
@@ -132,7 +132,9 @@ export function parseQuizIntent(
   if (count > 30) count = 30;
 
   let questionType: QuizQuestionType | 'mixed' = 'single_choice';
-  if (/\b(true\s*(?:or|\/)\s*false|t\/f)\b/i.test(trimmed)) {
+  if (/\bmixed\b/i.test(trimmed)) {
+    questionType = 'mixed';
+  } else if (/\b(true\s*(?:or|\/)\s*false|t\/f)\b/i.test(trimmed)) {
     questionType = 'true_false';
   } else if (/\b(fill[- ]?in[- ]?(?:the)?[- ]?blank|cloze|gap[- ]?fill)\b/i.test(trimmed)) {
     questionType = 'fill_blank';
@@ -146,7 +148,7 @@ export function parseQuizIntent(
     questionType = 'short_answer';
   } else if (/\b(theory|essay|structured)\b/i.test(trimmed)) {
     questionType = 'theory';
-  } else if (/\bmixed\b/i.test(trimmed)) {
+  } else if (/\b(practice\s+exam(?:ination)?|create\s+an\s+exam(?:ination)?)\b/i.test(trimmed)) {
     questionType = 'mixed';
   }
 

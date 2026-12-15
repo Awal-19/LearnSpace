@@ -187,7 +187,9 @@ export function SlideQuestionsWorkspace({ detail, onRefresh }: SlideQuestionsWor
         qc.invalidateQueries({ queryKey: ['courses'] }),
       ]);
       if (target === 'deck') {
-        navigate(appPath('/study'));
+        navigate(
+          appPath(target === 'deck' ? '/assistant?view=flashcards' : '/assistant?view=quizzes'),
+        );
       }
     } catch (err) {
       toast.show({

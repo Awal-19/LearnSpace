@@ -147,6 +147,11 @@ export interface DocumentsService {
 
   remove(userId: string, documentId: string): Promise<void>;
 
+  retryExtraction(
+    userId: string,
+    documentId: string,
+  ): Promise<{ document: PublicDocument; job: DocumentJob }>;
+
   enqueueDetectQuestions(userId: string, documentId: string): Promise<DocumentJob>;
 
   patchQuestions(
@@ -276,6 +281,18 @@ export function createDocumentsService(deps: {
 
       const detected = detectAttachmentType(buffer, declaredMime, filename);
       if (!detected) {
+        const isLegacyOle =
+          buffer.length >= 8 &&
+          buffer[0] === 0xd0 &&
+          buffer[1] === 0xcf &&
+          buffer[2] === 0x11 &&
+          buffer[3] === 0xe0;
+        if (isLegacyOle) {
+          throw new AppError(
+            'UNSUPPORTED_MEDIA_TYPE',
+            'Legacy .doc and .ppt binary formats need to be saved as .docx, .pptx, or .pdf before uploading.',
+          );
+        }
         throw new AppError(
           'UNSUPPORTED_MEDIA_TYPE',
           'Unsupported or invalid file content. Allowed: PDF, DOCX, PPTX, TXT, CSV, JPG, PNG, WEBP, HEIC.',
@@ -491,6 +508,20 @@ export function createDocumentsService(deps: {
         logger.warn({ err, documentId }, 'Failed to delete document asset from storage');
       });
       await prisma.document.delete({ where: { id: doc.id } });
+    },
+
+    async retryExtraction(userId, documentId) {
+      const doc = await this.getOwnedDocument(userId, documentId);
+      const updated = await prisma.document.update({
+        where: { id: doc.id },
+        data: { status: 'uploaded', errorMessage: null },
+      });
+      const job = await jobs.enqueue({
+        documentId: doc.id,
+        userId,
+        kind: 'extract',
+      });
+      return { document: toPublicDocument(updated), job };
     },
 
     async enqueueDetectQuestions(userId, documentId) {

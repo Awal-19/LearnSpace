@@ -181,6 +181,21 @@ export function documentsRouter({ documents, env, isEmailVerified }: DocumentsRo
     }),
   );
 
+  router.post(
+    '/documents/:id/retry',
+    auth,
+    verified,
+    uploadLimiter,
+    asyncHandler(async (req, res) => {
+      const parsedId = uuidSchema.safeParse(req.params.id);
+      if (!parsedId.success) {
+        throw new AppError('NOT_FOUND', 'Document not found');
+      }
+      const result = await documents.retryExtraction(req.user!.id, parsedId.data);
+      res.status(202).json(result);
+    }),
+  );
+
   const aiLimiter = createRateLimiter({
     windowMs: 60_000,
     limit: 20,

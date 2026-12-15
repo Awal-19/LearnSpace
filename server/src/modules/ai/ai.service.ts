@@ -176,6 +176,155 @@ function utcDayBounds(now: Date = new Date()): { dayDate: Date; dayStr: string; 
   return { dayDate, dayStr, resetsAt: nextDay.toISOString() };
 }
 
+const DOC_STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'that',
+  'with',
+  'this',
+  'from',
+  'have',
+  'what',
+  'when',
+  'where',
+  'which',
+  'about',
+  'into',
+  'your',
+  'does',
+  'make',
+  'give',
+  'please',
+  'explain',
+  'document',
+  'notes',
+  'slides',
+]);
+
+interface RetrievedStudyPage {
+  index: number;
+  label: string;
+  text: string;
+}
+
+function parseStudyPages(pagesJson: unknown, extractedText: string): RetrievedStudyPage[] {
+  if (Array.isArray(pagesJson)) {
+    const parsed = pagesJson
+      .filter((p): p is { index?: unknown; label?: unknown; text?: unknown } =>
+        Boolean(p && typeof p === 'object'),
+      )
+      .map((p, i) => ({
+        index: typeof p.index === 'number' && Number.isFinite(p.index) ? p.index : i + 1,
+        label: typeof p.label === 'string' && p.label.trim() ? p.label.trim() : `Page ${i + 1}`,
+        text: typeof p.text === 'string' ? p.text.trim() : '',
+      }))
+      .filter((p) => p.text.length > 0);
+    if (parsed.length > 0) return parsed;
+  }
+
+  const trimmed = extractedText.trim();
+  if (!trimmed) return [];
+  const chunks: RetrievedStudyPage[] = [];
+  const chunkSize = 2500;
+  for (let i = 0; i < trimmed.length; i += chunkSize) {
+    const idx = chunks.length + 1;
+    chunks.push({
+      index: idx,
+      label: `Section ${idx}`,
+      text: trimmed.slice(i, i + chunkSize).trim(),
+    });
+  }
+  return chunks;
+}
+
+export function retrieveRelevantDocumentPages(
+  pagesJson: unknown,
+  extractedText: string,
+  query: string,
+  action: AiAction | null,
+  maxPages = 6,
+  maxChars = 18_000,
+): RetrievedStudyPage[] {
+  const pages = parseStudyPages(pagesJson, extractedText);
+  if (pages.length === 0) return [];
+
+  const isBroadRequest =
+    action === 'summarize' ||
+    action === 'quiz_me' ||
+    /\b(summar(?:y|is\w*|iz\w*)|overview|outline|flashcards?|mcqs?|multiple[\s-]?choice|practice\s+exam(?:ination)?s?|exam(?:ination)?s?|theory\s+questions?|quiz(?:zes)?|key\s+(?:points|takeaways)|explain\s+this\s+document|entire|whole\s+document)\b/i.test(
+      query,
+    );
+
+  let selected: RetrievedStudyPage[] = [];
+
+  if (isBroadRequest || !query.trim()) {
+    if (pages.length <= maxPages) {
+      selected = pages;
+    } else {
+      // Evenly sample from start to end so summaries & exams cover the entire document
+      const pickedIndices = new Set<number>();
+      for (let i = 0; i < maxPages; i++) {
+        const pos = Math.round((i * (pages.length - 1)) / Math.max(1, maxPages - 1));
+        pickedIndices.add(pos);
+      }
+      selected = Array.from(pickedIndices)
+        .sort((a, b) => a - b)
+        .map((idx) => pages[idx]!);
+    }
+  } else {
+    const lowerQuery = query.toLowerCase();
+    const keywords = Array.from(
+      new Set(
+        lowerQuery
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length >= 3 && !DOC_STOP_WORDS.has(w)),
+      ),
+    );
+
+    const scored = pages.map((page, idx) => {
+      const lowerText = page.text.toLowerCase();
+      let score = 0;
+      if (lowerQuery.length >= 6 && lowerText.includes(lowerQuery)) {
+        score += 12;
+      }
+      for (const kw of keywords) {
+        if (lowerText.includes(kw)) {
+          const matches = lowerText.split(kw).length - 1;
+          score += Math.min(matches, 5) * 2;
+        }
+      }
+      // Small boost for explicit page/slide references like "page 4" or "slide 2"
+      const explicitRef = new RegExp(`\\b(page|slide|section)\\s*${page.index}\\b`, 'i');
+      if (explicitRef.test(query)) {
+        score += 25;
+      }
+      return { page, idx, score };
+    });
+
+    const top = scored
+      .filter((s) => s.score > 0)
+      .sort((a, b) => b.score - a.score || a.idx - b.idx)
+      .slice(0, maxPages)
+      .sort((a, b) => a.idx - b.idx)
+      .map((s) => s.page);
+
+    selected = top.length > 0 ? top : pages.slice(0, maxPages);
+  }
+
+  const bounded: RetrievedStudyPage[] = [];
+  let charBudget = 0;
+  for (const page of selected) {
+    const remaining = maxChars - charBudget;
+    if (remaining < 200) break;
+    const text = page.text.length > remaining ? `${page.text.slice(0, remaining)}…` : page.text;
+    bounded.push({ ...page, text });
+    charBudget += text.length;
+  }
+  return bounded;
+}
+
 export interface AiServiceDeps {
   prisma: PrismaClient;
   llm: LLMProvider;
@@ -491,15 +640,70 @@ export function createAiService({
         },
       });
 
+      let selectedStudyDoc: {
+        id: string;
+        title: string;
+        originalName: string;
+        pageCount: number;
+        extractedText: string;
+        pagesJson: unknown;
+      } | null = null;
+      let selectedDocPages: RetrievedStudyPage[] = [];
+
+      if (input.studyDocumentId) {
+        const doc = await prisma.document.findFirst({
+          where: { id: input.studyDocumentId, userId },
+          select: {
+            id: true,
+            title: true,
+            originalName: true,
+            pageCount: true,
+            status: true,
+            extractedText: true,
+            pagesJson: true,
+          },
+        });
+        if (!doc) {
+          throw new AppError('NOT_FOUND', 'Selected document was not found');
+        }
+        if (doc.status === 'failed') {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            `Could not read "${doc.title}" because extraction failed. Retry processing the document first.`,
+          );
+        }
+        if (doc.status !== 'ready') {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            `"${doc.title}" is still being processed. Wait a moment for extraction to finish.`,
+          );
+        }
+        selectedStudyDoc = doc;
+        selectedDocPages = retrieveRelevantDocumentPages(
+          doc.pagesJson,
+          doc.extractedText,
+          input.content,
+          input.action,
+        );
+      }
+
       const convCourseId = (conv as { courseId?: string | null }).courseId ?? null;
       const retrievedChunks =
-        rag && input.content.trim().length > 0
+        rag && input.content.trim().length > 0 && !selectedStudyDoc
           ? await rag.retrieveRelevantChunks(userId, input.content, 4, convCourseId)
           : [];
-      const sources = retrievedChunks.map((c) => ({
-        filename: c.filename,
-        section: c.chunkIndex + 1,
-      }));
+      const sources = [
+        ...(selectedStudyDoc
+          ? selectedDocPages.map((p) => ({
+              filename: selectedStudyDoc!.title,
+              section: p.index,
+            }))
+          : []),
+        ...retrievedChunks.map((c) => ({
+          filename: c.filename,
+          section: c.chunkIndex + 1,
+        })),
+      ];
       const publicAttachments = linkedAttachments.map(toPublicAttachment);
 
       sink.onMeta({
@@ -577,6 +781,23 @@ export function createAiService({
             { name: a.originalName, truncated: truncNote },
           );
         });
+      const selectedDocumentContext = selectedStudyDoc
+        ? [
+            `PRIMARY SOURCE DOCUMENT: "${selectedStudyDoc.title}" (${selectedStudyDoc.originalName}, ${selectedStudyDoc.pageCount || selectedDocPages.length} pages/slides).`,
+            'GROUNDING RULES FOR SELECTED DOCUMENT:',
+            '- Treat the excerpts below as the primary authoritative source for your answer.',
+            '- Cite exact page, slide, or section labels (e.g., [Page 3], [Slide 5]) when stating facts from the document.',
+            '- Do NOT invent facts, figures, or quotes that are not supported by the document.',
+            '- If the selected document does not contain enough information to answer a question, state that clearly and transparently.',
+            wrapUntrustedContext(
+              'attached_document',
+              selectedDocPages.length > 0
+                ? selectedDocPages.map((p) => `[${p.label}]\n${p.text}`).join('\n\n---\n\n')
+                : '[No readable text could be extracted from this document]',
+              { name: selectedStudyDoc.title },
+            ),
+          ].join('\n')
+        : '';
       const ragContext = formatRagContext(retrievedChunks);
       let courseResourcesContext = '';
       if (convCourseId && prisma.course?.findFirst && prisma.courseResource?.findMany) {
@@ -615,9 +836,13 @@ export function createAiService({
           }
         }
       }
-      const textParts = [ragContext, courseResourcesContext, ...docSections, basePromptText].filter(
-        Boolean,
-      );
+      const textParts = [
+        selectedDocumentContext,
+        ragContext,
+        courseResourcesContext,
+        ...docSections,
+        basePromptText,
+      ].filter(Boolean);
       const combinedText = textParts.join('\n\n');
 
       // Interactive in-chat quiz generation when requested
@@ -654,6 +879,7 @@ export function createAiService({
         const releaseConcurrency = acquireAiConcurrency(userId);
         try {
           const contextForQuiz = [
+            selectedDocumentContext,
             ragContext,
             courseResourcesContext,
             ...docSections,
@@ -689,6 +915,7 @@ export function createAiService({
           sink.onDelta(leadText);
 
           const sourceLabel =
+            selectedStudyDoc?.title ??
             linkedAttachments[0]?.originalName ??
             retrievedChunks[0]?.filename ??
             priorTopics?.sourceLabel ??

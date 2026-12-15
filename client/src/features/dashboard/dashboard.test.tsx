@@ -205,6 +205,7 @@ describe('Dashboard Redesign & Progress Analytics UI', () => {
     renderWithProviders(
       <Routes>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/assistant" element={<p>Navigated to Study Deck</p>} />
         <Route path="/study" element={<p>Navigated to Study Deck</p>} />
       </Routes>,
       ['/'],

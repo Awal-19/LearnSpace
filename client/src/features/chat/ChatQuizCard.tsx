@@ -391,7 +391,7 @@ export function ChatQuizCard({ quiz, onSendFollowUp }: ChatQuizCardProps) {
                 </span>
                 {wt.deckId ? (
                   <Link
-                    to={path('/study')}
+                    to={path(`/assistant?view=flashcards&deckId=${wt.deckId}`)}
                     className="text-primary-600 hover:underline dark:text-primary-400"
                   >
                     Practise
@@ -562,10 +562,10 @@ export function ChatQuizCard({ quiz, onSendFollowUp }: ChatQuizCardProps) {
           ) : null}
           {wrongCount > 0 ? (
             createdDeckId ? (
-              <Link to={path('/study')}>
+              <Link to={path(`/assistant?view=flashcards&deckId=${createdDeckId}`)}>
                 <Button size="sm" variant="yellow" pill>
                   <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                  Open flashcards in Study
+                  Open flashcards
                 </Button>
               </Link>
             ) : (

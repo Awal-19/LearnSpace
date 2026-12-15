@@ -219,15 +219,15 @@ function UniversityDashboardPage() {
 
   const quickTools = [
     {
-      to: '/chat',
-      label: 'AI Tutor',
-      desc: 'Ask questions & get step-by-step help',
+      to: '/assistant',
+      label: 'Assistant',
+      desc: 'Chat with AWAL, study docs & practice',
       icon: MessageSquare,
       accent: 'bg-highlightYellow text-onYellow shadow-sm',
       bright: true,
     },
     {
-      to: '/documents',
+      to: '/assistant?view=documents',
       label: 'Study from Docs',
       desc: 'Past questions, slides & practice sets',
       icon: FileText,
@@ -244,7 +244,7 @@ function UniversityDashboardPage() {
       bright: true,
     },
     {
-      to: '/study',
+      to: '/assistant?view=flashcards',
       label: 'Flashcards & Quiz',
       desc: 'Active recall & spaced practice',
       icon: GraduationCap,
@@ -330,10 +330,10 @@ function UniversityDashboardPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Link to={path('/chat')}>
+            <Link to={path('/assistant')}>
               <Button size="md" variant="yellow" className="rounded-full px-5">
                 <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                Ask AI Tutor
+                Open Assistant
               </Button>
             </Link>
             <Link to={path('/focus')}>
@@ -388,8 +388,12 @@ function UniversityDashboardPage() {
               [
                 ['Add a course', '/courses', Boolean(data.onboardingSteps?.hasCourse)],
                 ['Create your first note', '/notes', Boolean(data.onboardingSteps?.hasNote)],
-                ['Upload a document', '/documents', Boolean(data.onboardingSteps?.hasDocument)],
-                ['Ask AWAL a question', '/chat', Boolean(data.onboardingSteps?.hasChat)],
+                [
+                  'Upload a document',
+                  '/assistant?view=documents',
+                  Boolean(data.onboardingSteps?.hasDocument),
+                ],
+                ['Ask AWAL a question', '/assistant', Boolean(data.onboardingSteps?.hasChat)],
                 ['Plan a task', '/planner', Boolean(data.onboardingSteps?.hasTask)],
               ] as const
             ).map(([label, to, done]) => (
@@ -493,7 +497,7 @@ function UniversityDashboardPage() {
           {/* 3. Due flashcards = Sky Blue */}
           <StaggerItem className="flex">
             <Link
-              to={path('/study?tab=decks')}
+              to={path('/assistant?view=flashcards')}
               className="liquid-glass-subcard flex-1 rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-md"
             >
               <div className="flex items-center justify-between text-xs text-muted">
@@ -868,10 +872,10 @@ function UniversityDashboardPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-fg">Recent AI chats</h2>
             <Link
-              to={path('/chat')}
+              to={path('/assistant')}
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline dark:text-primary-400"
             >
-              Ask AI tutor
+              Open Assistant
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -882,7 +886,7 @@ function UniversityDashboardPage() {
                 No conversations yet. Ask AWAL anything about your courses!
               </p>
               <Link
-                to={path('/chat')}
+                to={path('/assistant')}
                 className="mt-2 inline-block text-xs font-semibold text-primary-600 hover:underline dark:text-primary-400"
               >
                 Start a conversation
@@ -893,7 +897,7 @@ function UniversityDashboardPage() {
               {data.recentConversations.map((c) => (
                 <Link
                   key={c.id}
-                  to={path(`/chat/${c.id}`)}
+                  to={path(`/assistant/${c.id}`)}
                   className="group -mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 text-sm transition-colors hover:bg-primary-50/45 hover:text-primary-600 dark:hover:bg-surface2/50"
                 >
                   <div className="flex min-w-0 items-center gap-3">

@@ -316,7 +316,11 @@ function FeedbackWidget() {
 export function AppLayout({ base = '' }: { base?: string }) {
   const { pathname } = useLocation();
   const relPath = base && pathname.startsWith(base) ? pathname.slice(base.length) : pathname;
-  const isChatRoute = relPath === '/chat' || relPath.startsWith('/chat/');
+  const isChatRoute =
+    relPath === '/assistant' ||
+    relPath.startsWith('/assistant/') ||
+    relPath === '/chat' ||
+    relPath.startsWith('/chat/');
 
   return (
     <div

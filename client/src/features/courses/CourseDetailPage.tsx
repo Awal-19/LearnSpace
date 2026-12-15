@@ -516,8 +516,8 @@ export function CourseDetailPage() {
               title="No documents linked yet"
               description="Upload past questions, slides, or notes and link them to this course."
               action={
-                <Link to={path('/documents')}>
-                  <Button size="sm">Open Documents</Button>
+                <Link to={path('/assistant?view=documents')}>
+                  <Button size="sm">Open in Assistant</Button>
                 </Link>
               }
             />
@@ -526,7 +526,7 @@ export function CourseDetailPage() {
               {documents.map((d) => (
                 <Link
                   key={d.id}
-                  to={path(`/documents/${d.id}`)}
+                  to={path(`/assistant?view=documents&doc=${d.id}`)}
                   className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-primary-600"
                 >
                   <div className="min-w-0">
@@ -584,10 +584,10 @@ export function CourseDetailPage() {
             <EmptyState
               icon={Layers}
               title="No flashcard decks linked"
-              description="Create or generate flashcard decks for this course inside Study."
+              description="Create or generate flashcard decks for this course inside Assistant."
               action={
-                <Link to={path('/study')}>
-                  <Button size="sm">Open Study</Button>
+                <Link to={path('/assistant?view=flashcards')}>
+                  <Button size="sm">Open Flashcards</Button>
                 </Link>
               }
             />
@@ -596,7 +596,7 @@ export function CourseDetailPage() {
               {decks.map((deck) => (
                 <Link
                   key={deck.id}
-                  to={path('/study')}
+                  to={path(`/assistant?view=flashcards&deckId=${deck.id}`)}
                   className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-primary-600"
                 >
                   <span className="truncate font-medium">{deck.title}</span>
@@ -612,10 +612,10 @@ export function CourseDetailPage() {
             <EmptyState
               icon={GraduationCap}
               title="No quizzes linked yet"
-              description="Generate course quizzes inside Study to track scores over time."
+              description="Generate course quizzes inside Assistant to track scores over time."
               action={
-                <Link to={path('/study')}>
-                  <Button size="sm">Open Study</Button>
+                <Link to={path('/assistant?view=quizzes')}>
+                  <Button size="sm">Open Quizzes</Button>
                 </Link>
               }
             />
@@ -624,7 +624,7 @@ export function CourseDetailPage() {
               {quizzes.map((q) => (
                 <Link
                   key={q.id}
-                  to={path('/study')}
+                  to={path('/assistant?view=quizzes')}
                   className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-primary-600"
                 >
                   <div className="min-w-0">

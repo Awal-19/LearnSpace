@@ -105,7 +105,7 @@ export function ProgressAnalyticsSection() {
           qc.invalidateQueries({ queryKey: ['courses'] }),
         ]);
         toast.show({ kind: 'success', title: `Created flashcards for "${item.topic}"` });
-        navigate(path(`/study?tab=decks&deckId=${deck.id}`));
+        navigate(path(`/assistant?view=flashcards&deckId=${deck.id}`));
       } else {
         await generateTopicQuiz({
           topic: item.topic,
@@ -117,7 +117,7 @@ export function ProgressAnalyticsSection() {
           qc.invalidateQueries({ queryKey: ['courses'] }),
         ]);
         toast.show({ kind: 'success', title: `Created practice quiz for "${item.topic}"` });
-        navigate(path('/study?tab=quizzes'));
+        navigate(path('/assistant?view=quizzes'));
       }
     } catch (err) {
       toast.show({

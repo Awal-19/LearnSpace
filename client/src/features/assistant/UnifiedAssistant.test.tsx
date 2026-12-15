@@ -1,0 +1,199 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthContext, type AuthContextValue } from '../../app/AuthContext';
+import { EXPERIENCE_CONFIG } from '../../app/experience';
+import { BOTTOM_NAV, MAIN_NAV, titleForPath } from '../../app/layouts/nav';
+import { ThemeProvider } from '../../app/ThemeProvider';
+import { AppMotionProvider, ToastProvider } from '../../design';
+import { setAccessToken } from '../../lib/apiClient';
+import { LegacyAssistantRedirect } from './LegacyAssistantRedirect';
+import { STUDY_TOOLS } from './StudyToolsPanel';
+import { UnifiedAssistantPage } from './UnifiedAssistantPage';
+
+function makeAuth(): AuthContextValue {
+  return {
+    status: 'authenticated',
+    user: {
+      id: 'u1',
+      email: 'student@ucc.edu.gh',
+      name: 'Ama Boateng',
+      emailVerified: true,
+      avatarUrl: null,
+    },
+    setSession: () => undefined,
+    updateUser: () => undefined,
+    clearSession: () => undefined,
+    logout: async () => undefined,
+    markEmailVerified: () => undefined,
+  };
+}
+
+function LocationEcho() {
+  const loc = useLocation();
+  return <div data-testid="location-echo">{`${loc.pathname}${loc.search}`}</div>;
+}
+
+describe('Unified Assistant Navigation & Workspace', () => {
+  let fetchSpy: { mockRestore: () => void } | null = null;
+
+  afterEach(() => {
+    fetchSpy?.mockRestore();
+    fetchSpy = null;
+    setAccessToken(null);
+  });
+
+  it('replaces separate AI Assistant, Documents, and Study nav tabs with a single Assistant item', () => {
+    for (const cfg of [EXPERIENCE_CONFIG.university, EXPERIENCE_CONFIG.shs]) {
+      const mainPaths = cfg.nav.mainNav.map((i) => i.to);
+      const bottomPaths = cfg.nav.bottomNav.map((i) => i.to);
+      expect(mainPaths).toContain('/assistant');
+      expect(mainPaths).not.toContain('/documents');
+      expect(mainPaths).not.toContain('/study');
+      expect(mainPaths).not.toContain('/chat');
+      expect(bottomPaths).toContain('/assistant');
+      expect(bottomPaths).not.toContain('/documents');
+      expect(bottomPaths).not.toContain('/study');
+    }
+    expect(MAIN_NAV.filter((i) => i.label === 'Assistant')).toHaveLength(1);
+    expect(BOTTOM_NAV.filter((i) => i.label === 'Assistant')).toHaveLength(1);
+    expect(titleForPath('/assistant', '')).toBe('Assistant');
+    expect(titleForPath('/documents/123', '')).toBe('Assistant');
+    expect(titleForPath('/study', '')).toBe('Assistant');
+  });
+
+  it('redirects legacy /documents, /study, and /chat routes cleanly into /assistant', () => {
+    const cases: Array<[string, string]> = [
+      ['/documents', '/assistant?view=documents'],
+      ['/documents/doc-42', '/assistant?view=documents&doc=doc-42'],
+      ['/study', '/assistant?view=flashcards'],
+      ['/study?tab=quizzes', '/assistant?view=quizzes'],
+      ['/study?tab=decks&deckId=deck-9', '/assistant?view=flashcards&deckId=deck-9'],
+      ['/chat/conv-7', '/assistant/conv-7'],
+    ];
+
+    for (const [start, expected] of cases) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[start]}>
+          <Routes>
+            <Route path="/assistant" element={<LocationEcho />} />
+            <Route path="/assistant/:conversationId" element={<LocationEcho />} />
+            <Route path="/documents" element={<LegacyAssistantRedirect target="documents" />} />
+            <Route
+              path="/documents/:documentId"
+              element={<LegacyAssistantRedirect target="documents" />}
+            />
+            <Route path="/study" element={<LegacyAssistantRedirect target="study" />} />
+            <Route path="/chat" element={<LegacyAssistantRedirect target="chat" />} />
+            <Route
+              path="/chat/:conversationId"
+              element={<LegacyAssistantRedirect target="chat" />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+      expect(screen.getByTestId('location-echo')).toHaveTextContent(expected);
+      unmount();
+    }
+  });
+
+  it('renders unified workspace welcome, 9 study tools, and automatic suggestions when a ready document is selected', async () => {
+    const user = userEvent.setup();
+    setAccessToken('test-token');
+
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/conversations')) {
+        return Response.json({ items: [], nextCursor: null });
+      }
+      if (url.includes('/documents')) {
+        return Response.json({
+          documents: [
+            {
+              id: 'doc-1',
+              title: 'Cell Biology Lecture Slides',
+              type: 'slides',
+              courseId: null,
+              originalName: 'cell-bio.pptx',
+              mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+              kind: 'document',
+              sizeBytes: 120000,
+              pageCount: 14,
+              truncated: false,
+              status: 'ready',
+              errorMessage: null,
+              contentUrl: '/api/v1/documents/doc-1/content',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 50,
+        });
+      }
+      if (url.includes('/decks/due-summary')) {
+        return Response.json({ dueTodayCount: 3, reviewedTodayCount: 0, streakDays: 2, decks: [] });
+      }
+      if (url.includes('/decks')) {
+        return Response.json({ items: [], nextCursor: null });
+      }
+      if (url.includes('/quizzes')) {
+        return Response.json({ items: [] });
+      }
+      if (url.includes('/courses')) {
+        return Response.json([]);
+      }
+      if (url.includes('/users/me/settings')) {
+        return Response.json({ aiResponseStyle: 'normal', aiShowReasoning: false });
+      }
+      return Response.json({});
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <AppMotionProvider>
+        <ThemeProvider>
+          <QueryClientProvider client={qc}>
+            <ToastProvider>
+              <AuthContext.Provider value={makeAuth()}>
+                <MemoryRouter initialEntries={['/assistant']}>
+                  <Routes>
+                    <Route path="/assistant" element={<UnifiedAssistantPage />} />
+                    <Route path="/assistant/:conversationId" element={<UnifiedAssistantPage />} />
+                  </Routes>
+                </MemoryRouter>
+              </AuthContext.Provider>
+            </ToastProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      </AppMotionProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'What would you like to learn today?' }),
+    ).toBeInTheDocument();
+
+    // Open Study Tools panel and confirm all 9 required tools exist
+    await user.click(screen.getByRole('button', { name: /Study Tools/i }));
+    expect(STUDY_TOOLS).toHaveLength(9);
+    for (const tool of STUDY_TOOLS) {
+      expect(screen.getByText(tool.label)).toBeInTheDocument();
+    }
+
+    // Switch sidebar to Docs tab and select the ready document -> automatic suggestions appear
+    await user.click(screen.getByRole('tab', { name: /Docs/i }));
+    await user.click(await screen.findByText('Cell Biology Lecture Slides'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Summarise this document')).toBeInTheDocument();
+      expect(screen.getByText('Explain this document in simple terms')).toBeInTheDocument();
+      expect(screen.getByText('Generate 20 MCQs')).toBeInTheDocument();
+      expect(screen.getByText('Generate flashcards')).toBeInTheDocument();
+      expect(screen.getByText('Create an examination')).toBeInTheDocument();
+      expect(screen.getByText('Ask questions about this document')).toBeInTheDocument();
+    });
+  });
+});

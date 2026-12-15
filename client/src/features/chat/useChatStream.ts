@@ -38,6 +38,7 @@ export interface SendStreamParams {
   responseStyle?: ResponseStyle;
   showReasoning?: boolean;
   attachmentIds?: string[];
+  studyDocumentId?: string | null;
   handlers: StreamHandlers;
 }
 
@@ -90,6 +91,7 @@ export function useChatStream() {
       responseStyle,
       showReasoning,
       attachmentIds = [],
+      studyDocumentId,
       handlers,
     }: SendStreamParams) => {
       abortRef.current?.abort();
@@ -113,6 +115,7 @@ export function useChatStream() {
             ...(responseStyle ? { responseStyle } : {}),
             ...(showReasoning !== undefined ? { showReasoning } : {}),
             ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+            ...(studyDocumentId ? { studyDocumentId } : {}),
           }),
           signal: controller.signal,
         });

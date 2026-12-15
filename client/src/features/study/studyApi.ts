@@ -181,6 +181,24 @@ export function uploadCardImage(cardId: string, file: File): Promise<CardItem> {
   return request<CardItem>(`/cards/${cardId}/image`, { method: 'POST', body: form });
 }
 
+export interface QuizSummary {
+  id: string;
+  title: string;
+  topic: string | null;
+  courseId: string | null;
+  questionCount: number;
+  attempts: number;
+  bestScore: number | null;
+  lastScore: number | null;
+}
+
+export function listQuizzes(courseId?: string): Promise<{ items: QuizSummary[] }> {
+  const sp = new URLSearchParams();
+  if (courseId) sp.set('courseId', courseId);
+  const qs = sp.toString();
+  return request<{ items: QuizSummary[] }>(qs ? `/quizzes?${qs}` : '/quizzes');
+}
+
 export function deleteCardImage(cardId: string): Promise<CardItem> {
   return request<CardItem>(`/cards/${cardId}/image`, { method: 'DELETE' });
 }

@@ -46,6 +46,7 @@ export const sendMessageSchema = z
       .max(5, 'Maximum 5 attachments per message')
       .optional()
       .default([]),
+    studyDocumentId: z.string().uuid().nullable().optional(),
   })
   .refine(
     (data) => data.content.length >= 1 || data.action !== null || data.attachmentIds.length > 0,

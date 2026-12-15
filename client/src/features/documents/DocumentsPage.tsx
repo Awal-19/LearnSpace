@@ -3,14 +3,15 @@ import {
   AlertCircle,
   ArrowLeft,
   Camera,
+  ClipboardList,
   FileQuestion,
   FileText,
   FileUp,
   Layers,
   Loader2,
+  MessageSquare,
   Presentation,
   RotateCcw,
-  Sparkles,
   Trash2,
   UploadCloud,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ import {
   deleteDocument,
   getDocumentDetail,
   listDocuments,
+  retryDocumentProcessing,
   updateDocumentMetadata,
   uploadDocument,
   type DocumentDetailResponse,
@@ -52,13 +54,36 @@ const STATUS_TONE: Record<StudyDoc['status'], 'neutral' | 'warning' | 'success' 
   failed: 'danger',
 };
 
-export function DocumentsPage() {
-  const { documentId } = useParams<{ documentId?: string }>();
+export interface DocumentsPageProps {
+  embedded?: boolean;
+  selectedDocumentId?: string | null;
+  onSelectDocumentId?: (id: string | null) => void;
+  onAskAssistantAboutDoc?: (doc: StudyDoc) => void;
+  onOpenFlashcardsDeck?: (deckId: string) => void;
+}
+
+export function DocumentsPage({
+  embedded = false,
+  selectedDocumentId,
+  onSelectDocumentId,
+  onAskAssistantAboutDoc,
+  onOpenFlashcardsDeck,
+}: DocumentsPageProps = {}) {
+  const { documentId: routeDocumentId } = useParams<{ documentId?: string }>();
+  const documentId = embedded ? (selectedDocumentId ?? undefined) : routeDocumentId;
   const navigate = useNavigate();
   const appPath = useAppPath();
   const exp = useExperience();
   const toast = useToast();
   const queryClient = useQueryClient();
+
+  const openDocument = (id: string | null) => {
+    if (embedded && onSelectDocumentId) {
+      onSelectDocumentId(id);
+      return;
+    }
+    navigate(appPath(id ? `/assistant?view=documents&doc=${id}` : '/assistant?view=documents'));
+  };
 
   const typeLabels: Record<DocumentType, string> = {
     past_question: TYPE_LABELS.past_question,
@@ -83,6 +108,7 @@ export function DocumentsPage() {
   // Active document detail mode
   const [activeMode, setActiveMode] = useState<'answer' | 'generate'>('answer');
   const [makingFlashcards, setMakingFlashcards] = useState(false);
+  const [retryingDoc, setRetryingDoc] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileCamRef = useRef<HTMLInputElement>(null);
@@ -276,7 +302,7 @@ export function DocumentsPage() {
       toast.show({ kind: 'success', title: 'Uploaded — processing document…' });
       await queryClient.invalidateQueries({ queryKey: ['documents', 'list'] });
       await queryClient.invalidateQueries({ queryKey: ['courses'] });
-      navigate(appPath(`/documents/${res.document.id}`));
+      openDocument(res.document.id);
     } catch (err) {
       toast.show({
         kind: 'error',
@@ -311,7 +337,7 @@ export function DocumentsPage() {
       await deleteDocument(id);
       toast.show({ kind: 'success', title: 'Document deleted' });
       if (documentId === id) {
-        navigate(appPath('/documents'));
+        openDocument(null);
       }
       await queryClient.invalidateQueries({ queryKey: ['documents', 'list'] });
     } catch (err) {
@@ -323,17 +349,47 @@ export function DocumentsPage() {
     }
   };
 
+  const handleRetryProcessing = async (id: string) => {
+    setRetryingDoc(true);
+    try {
+      await retryDocumentProcessing(id);
+      toast.show({ kind: 'info', title: 'Re-processing document…' });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['documents', 'list'] }),
+        detailQuery.refetch(),
+      ]);
+    } catch (err) {
+      toast.show({
+        kind: 'error',
+        title: 'Retry failed',
+        description: err instanceof ApiError ? err.message : 'Please try again.',
+      });
+    } finally {
+      setRetryingDoc(false);
+    }
+  };
+
   if (documentId) {
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate(appPath('/documents'))}>
+          <Button variant="ghost" size="sm" onClick={() => openDocument(null)}>
             <ArrowLeft className="mr-1.5 h-4 w-4" />
             All documents
           </Button>
 
           {detail ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {onAskAssistantAboutDoc && detail.document.status === 'ready' ? (
+                <Button
+                  size="sm"
+                  variant="yellow"
+                  onClick={() => onAskAssistantAboutDoc(detail.document)}
+                >
+                  <MessageSquare className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  Chat with this document
+                </Button>
+              ) : null}
               <Button
                 size="sm"
                 variant={activeMode === 'answer' ? 'primary' : 'secondary'}
@@ -347,7 +403,7 @@ export function DocumentsPage() {
                 variant={activeMode === 'generate' ? 'primary' : 'secondary'}
                 onClick={() => setActiveMode('generate')}
               >
-                <Sparkles className="mr-1.5 h-4 w-4" />
+                <ClipboardList className="mr-1.5 h-4 w-4" />
                 Generate Questions
               </Button>
             </div>
@@ -437,7 +493,11 @@ export function DocumentsPage() {
                             title: 'Flashcard deck created',
                             description: `${deck.cardCount} cards generated from this document.`,
                           });
-                          navigate(appPath(`/study?tab=decks&deckId=${deck.id}`));
+                          if (embedded && onOpenFlashcardsDeck) {
+                            onOpenFlashcardsDeck(deck.id);
+                          } else {
+                            navigate(appPath(`/assistant?view=flashcards&deckId=${deck.id}`));
+                          }
                         } catch (err) {
                           toast.show({
                             kind: 'error',
@@ -484,9 +544,20 @@ export function DocumentsPage() {
               ) : null}
 
               {detail.document.status === 'failed' ? (
-                <div className="mt-4 flex items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{detail.document.errorMessage ?? 'Document processing failed.'}</span>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{detail.document.errorMessage ?? 'Document processing failed.'}</span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={retryingDoc}
+                    onClick={() => void handleRetryProcessing(detail.document.id)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Retry processing
+                  </Button>
                 </div>
               ) : null}
 
@@ -753,20 +824,37 @@ export function DocumentsPage() {
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2">
+                {onAskAssistantAboutDoc && doc.status === 'ready' ? (
+                  <Button
+                    size="sm"
+                    variant="yellow"
+                    className="flex-1"
+                    onClick={() => onAskAssistantAboutDoc(doc)}
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                    Study in Chat
+                  </Button>
+                ) : null}
                 <Button
                   size="sm"
-                  className="flex-1"
-                  onClick={() => navigate(appPath(`/documents/${doc.id}`))}
+                  variant={
+                    onAskAssistantAboutDoc && doc.status === 'ready' ? 'secondary' : 'primary'
+                  }
+                  className={onAskAssistantAboutDoc && doc.status === 'ready' ? '' : 'flex-1'}
+                  onClick={() => openDocument(doc.id)}
                 >
-                  {doc.type === 'past_question' ? 'Answer Questions' : 'Open'}
+                  {doc.type === 'past_question' ? 'Past Questions' : 'Open Studio'}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => navigate(appPath(`/documents/${doc.id}`))}
-                >
-                  Generate
-                </Button>
+                {doc.status === 'failed' ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleRetryProcessing(doc.id)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Retry
+                  </Button>
+                ) : null}
               </div>
             </Card>
           ))}

@@ -8,6 +8,7 @@ import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SignupPage } from '../features/auth/SignupPage';
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage';
 import { WelcomePage } from '../features/auth/WelcomePage';
+import { LegacyAssistantRedirect } from '../features/assistant/LegacyAssistantRedirect';
 import { MorePage } from '../pages/MorePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { BasePathProvider } from './basePath';
@@ -21,8 +22,10 @@ const DesignGalleryPage = lazy(() => import('../pages/DesignGalleryPage'));
 const DashboardPage = lazy(() =>
   import('../features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 );
-const ChatPage = lazy(() =>
-  import('../features/chat/ChatPage').then((m) => ({ default: m.ChatPage })),
+const UnifiedAssistantPage = lazyWithRetry(() =>
+  import('../features/assistant/UnifiedAssistantPage').then((m) => ({
+    default: m.UnifiedAssistantPage,
+  })),
 );
 const NotesPage = lazy(() =>
   import('../features/notes/NotesPage').then((m) => ({ default: m.NotesPage })),
@@ -32,12 +35,6 @@ const PlannerPage = lazy(() =>
 );
 const FocusPage = lazy(() =>
   import('../features/focus/FocusPage').then((m) => ({ default: m.FocusPage })),
-);
-const StudyPage = lazy(() =>
-  import('../features/study/StudyPage').then((m) => ({ default: m.StudyPage })),
-);
-const DocumentsPage = lazy(() =>
-  import('../features/documents/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),
 );
 const CommunityHomePage = lazy(() =>
   import('../features/community/CommunityHomePage').then((m) => ({
@@ -212,12 +209,20 @@ export const appRoutes: RouteObject[] = [
     element: withSuspense(<TopicLessonPage />),
   },
   {
+    path: 'assistant',
+    element: withSuspense(<UnifiedAssistantPage />),
+  },
+  {
+    path: 'assistant/:conversationId',
+    element: withSuspense(<UnifiedAssistantPage />),
+  },
+  {
     path: 'chat',
-    element: withSuspense(<ChatPage />),
+    element: <LegacyAssistantRedirect target="chat" />,
   },
   {
     path: 'chat/:conversationId',
-    element: withSuspense(<ChatPage />),
+    element: <LegacyAssistantRedirect target="chat" />,
   },
   {
     path: 'notes',
@@ -245,11 +250,11 @@ export const appRoutes: RouteObject[] = [
   },
   {
     path: 'study',
-    element: withSuspense(<StudyPage />),
+    element: <LegacyAssistantRedirect target="study" />,
   },
   {
     path: 'study/*',
-    element: withSuspense(<StudyPage />),
+    element: <LegacyAssistantRedirect target="study" />,
   },
   {
     path: 'grades',
@@ -257,11 +262,11 @@ export const appRoutes: RouteObject[] = [
   },
   {
     path: 'documents',
-    element: withSuspense(<DocumentsPage />),
+    element: <LegacyAssistantRedirect target="documents" />,
   },
   {
     path: 'documents/:documentId',
-    element: withSuspense(<DocumentsPage />),
+    element: <LegacyAssistantRedirect target="documents" />,
   },
   {
     path: 'community',

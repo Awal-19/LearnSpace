@@ -157,6 +157,14 @@ export function deleteDocument(id: string): Promise<void> {
   return request<void>(`/documents/${id}`, { method: 'DELETE' });
 }
 
+export function retryDocumentProcessing(
+  id: string,
+): Promise<{ document: StudyDoc; job: DocumentJob }> {
+  return request<{ document: StudyDoc; job: DocumentJob }>(`/documents/${id}/retry`, {
+    method: 'POST',
+  });
+}
+
 export function uploadDocument(params: {
   file: File;
   type: DocumentType;

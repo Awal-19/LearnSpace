@@ -444,13 +444,13 @@ export function CourseRecommendedPanel({ courseId }: { courseId: string }) {
               ))}
             </ul>
             <div className="flex flex-wrap gap-2">
-              <Link to={path('/documents')}>
+              <Link to={path('/assistant?view=documents')}>
                 <Button size="sm">
                   <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                   Upload your own past questions
                 </Button>
               </Link>
-              <Link to={path('/documents')}>
+              <Link to={path('/assistant?view=documents')}>
                 <Button size="sm" variant="secondary">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   Generate practice questions from slides
