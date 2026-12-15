@@ -66,6 +66,7 @@ import { DecksTab } from '../study/DecksTab';
 import { QuizzesTab } from '../study/QuizzesTab';
 import { generateDeck, getDueSummary, listDecks, listQuizzes } from '../study/studyApi';
 import { AssistantSidebar, type SidebarTab } from './AssistantSidebar';
+import { AwalLiveOverlay } from './live/AwalLiveOverlay';
 import {
   PracticeExamModal,
   StudyToolsPanel,
@@ -131,6 +132,7 @@ function UnifiedAssistantView({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [examModalOpen, setExamModalOpen] = useState(false);
+  const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
 
   // Selected document (used for document-grounded AI chat & quick suggestions)
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(initialDocId);
@@ -1680,6 +1682,17 @@ function UnifiedAssistantView({
               onRetryAttachment={(localId) => void handleRetryAttachment(localId)}
               onSend={(content, action) => void handleSend(content, action)}
               onStop={stop}
+              onOpenLiveVoice={() => {
+                if (!user?.emailVerified) {
+                  toast.show({
+                    kind: 'error',
+                    title: 'Verify your email first',
+                    description: 'Verify your email address to start an AWAL Live voice session.',
+                  });
+                  return;
+                }
+                setLiveVoiceOpen(true);
+              }}
             />
           </>
         ) : null}
@@ -1775,6 +1788,37 @@ function UnifiedAssistantView({
         selectedDocument={selectedDocument}
         onClose={() => setExamModalOpen(false)}
         onStartExam={handleStartPracticeExam}
+      />
+
+      {/* AWAL Live Real-Time Voice Conversation */}
+      <AwalLiveOverlay
+        open={liveVoiceOpen}
+        conversationId={activeId}
+        studyDocument={selectedDocument}
+        courseId={activeCourseId || null}
+        onConversationResolved={(resolvedId) => {
+          if (resolvedId && resolvedId !== activeIdRef.current) {
+            manualBlankRef.current = false;
+            setActiveId(resolvedId);
+            pendingRouteTargetRef.current = resolvedId;
+            onSyncUrlRef.current?.({ conversationId: resolvedId, view: 'chat' });
+          }
+        }}
+        onSessionSaved={(savedConvId) => {
+          loadedConvIdRef.current = null;
+          void qc.invalidateQueries({ queryKey: ['conversations'] });
+          void qc.invalidateQueries({ queryKey: ['conversation', savedConvId] });
+        }}
+        onClose={(resolvedId) => {
+          setLiveVoiceOpen(false);
+          const targetConvId = resolvedId ?? activeIdRef.current;
+          if (targetConvId) {
+            loadedConvIdRef.current = null;
+            setActiveId(targetConvId);
+            void qc.invalidateQueries({ queryKey: ['conversations'] });
+            void qc.invalidateQueries({ queryKey: ['conversation', targetConvId] });
+          }
+        }}
       />
     </div>
   );

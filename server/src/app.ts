@@ -19,6 +19,7 @@ import { healthRouter, type HealthDeps } from './modules/health/health.routes';
 import type { PrismaClient } from '@prisma/client';
 import { aiRouter } from './modules/ai/ai.routes';
 import type { AiService } from './modules/ai/ai.service';
+import type { LiveVoiceService } from './modules/ai/liveVoice.service';
 import type { TranscribeService } from './modules/ai/transcribe.service';
 import { adminRouter, studentEngagementRouter } from './modules/admin/admin.routes';
 import type { AdminService } from './modules/admin/admin.service';
@@ -82,6 +83,7 @@ export interface AppDeps extends HealthDeps {
   ai?: {
     service: AiService;
     transcribe?: TranscribeService;
+    liveVoice?: LiveVoiceService;
     isEmailVerified: (userId: string) => Promise<boolean>;
   };
   notes?: { service: NotesService; isEmailVerified: (userId: string) => Promise<boolean> };
@@ -352,6 +354,7 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
       aiRouter({
         ai: deps.ai.service,
         transcribe: deps.ai.transcribe,
+        liveVoice: deps.ai.liveVoice,
         env,
         isEmailVerified: deps.ai.isEmailVerified,
       }),

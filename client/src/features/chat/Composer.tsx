@@ -1,5 +1,6 @@
 import {
   ArrowUp,
+  AudioLines,
   Camera,
   FileText,
   Image as ImageIcon,
@@ -51,6 +52,7 @@ interface ComposerProps {
   onRetryAttachment?: (localId: string) => void;
   onSend: (content: string, action: AiAction | null) => void;
   onStop: () => void;
+  onOpenLiveVoice?: () => void;
   responseStyle?: ResponseStyle;
   onResponseStyleChange?: (style: ResponseStyle) => void;
 }
@@ -155,6 +157,7 @@ export function Composer({
   onRetryAttachment,
   onSend,
   onStop,
+  onOpenLiveVoice,
 }: ComposerProps) {
   const exp = useExperience();
   const [text, setText] = useState('');
@@ -503,6 +506,20 @@ export function Composer({
 
             <div className="flex items-center gap-1.5">
               <DictationMicButton dictation={dictation} disabled={disabled || isStreaming} />
+
+              {onOpenLiveVoice && !isStreaming ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={onOpenLiveVoice}
+                  aria-label="Start AWAL Live voice conversation"
+                  title="AWAL Live voice conversation"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-900 px-3 text-xs font-bold text-highlightYellow shadow-sm transition-transform hover:scale-[1.02] hover:bg-primary-800 disabled:opacity-40 dark:bg-highlightYellow/20 dark:text-highlightYellow dark:hover:bg-highlightYellow/30"
+                >
+                  <AudioLines className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Live</span>
+                </button>
+              ) : null}
 
               {isStreaming ? (
                 <button

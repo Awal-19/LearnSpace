@@ -140,6 +140,16 @@ const schema = z.object({
   STT_HTTP_MODEL: z.string().trim().min(1).default('whisper-1'),
   AI_DAILY_TRANSCRIPTION_LIMIT: z.coerce.number().int().positive().default(60),
   AI_TRANSCRIPTION_COST_ALERT_USD: z.coerce.number().positive().default(5),
+  VOICE_LIVE_PROVIDER: z
+    .enum(['auto', 'openai_realtime', 'learnspace_live', 'disabled'])
+    .default('auto'),
+  OPENAI_API_KEY: optionalString,
+  OPENAI_REALTIME_MODEL: z.string().trim().min(1).default('gpt-4o-mini-realtime-preview'),
+  OPENAI_REALTIME_VOICE: z
+    .enum(['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'])
+    .default('coral'),
+  AI_DAILY_VOICE_SESSIONS: z.coerce.number().int().positive().default(20),
+  AI_MAX_VOICE_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
   AI_DAILY_TOKEN_LIMIT: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.coerce.number().int().positive().optional(),

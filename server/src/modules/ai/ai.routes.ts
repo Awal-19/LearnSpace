@@ -14,6 +14,7 @@ import {
   sendMessageSchema,
 } from './ai.schemas';
 import { AI_REQUESTS_PER_MINUTE, type AiService } from './ai.service';
+import type { LiveVoiceService } from './liveVoice.service';
 import { MAX_AUDIO_BYTES, type TranscribeService } from './transcribe.service';
 
 const audioUpload = multer({
@@ -51,11 +52,18 @@ function writeSse(res: Response, event: string, data: unknown): void {
 export interface AiRouterDeps {
   ai: AiService;
   transcribe?: TranscribeService;
+  liveVoice?: LiveVoiceService;
   env: Env;
   isEmailVerified: (userId: string) => Promise<boolean>;
 }
 
-export function aiRouter({ ai, transcribe, env, isEmailVerified }: AiRouterDeps): Router {
+export function aiRouter({
+  ai,
+  transcribe,
+  liveVoice,
+  env,
+  isEmailVerified,
+}: AiRouterDeps): Router {
   const router = Router();
   const auth = requireAuth(env.JWT_SECRET);
   const verified = requireVerifiedEmail(isEmailVerified);
@@ -72,6 +80,13 @@ export function aiRouter({ ai, transcribe, env, isEmailVerified }: AiRouterDeps)
     limit: 15,
     keyGenerator: (req) => req.user?.id ?? req.ip ?? 'unknown',
     skip: () => env.NODE_ENV === 'test' && process.env.ENABLE_TEST_RATE_LIMIT !== '1',
+  });
+
+  const liveSessionLimiter = createRateLimiter({
+    windowMs: 60_000,
+    limit: 8,
+    keyGenerator: (req) => req.user?.id ?? req.ip ?? 'unknown',
+    skip: () => env.NODE_ENV === 'test',
   });
 
   router.get(
@@ -334,6 +349,92 @@ export function aiRouter({ ai, transcribe, env, isEmailVerified }: AiRouterDeps)
     auth,
     asyncHandler(async (req, res) => {
       res.json(await ai.getWeakTopics(req.user!.id));
+    }),
+  );
+
+  // AWAL Live real-time voice conversation endpoints
+  const liveSessionSchema = z
+    .object({
+      conversationId: z.string().uuid().nullable().optional(),
+      studyDocumentId: z.string().uuid().nullable().optional(),
+      courseId: z.string().uuid().nullable().optional(),
+    })
+    .strict();
+
+  const liveDocContextSchema = z
+    .object({
+      studyDocumentId: z.string().uuid(),
+      query: z.string().trim().min(1).max(1000),
+    })
+    .strict();
+
+  const liveTranscriptSchema = z
+    .object({
+      conversationId: z.string().uuid(),
+      engine: z.enum(['openai_realtime', 'learnspace_live']),
+      durationSeconds: z.number().int().min(0).max(7200).optional(),
+      turns: z
+        .array(
+          z.object({
+            role: z.enum(['user', 'assistant']),
+            content: z.string().trim().min(1).max(8000),
+          }),
+        )
+        .max(200),
+    })
+    .strict();
+
+  router.post(
+    '/ai/live/session',
+    auth,
+    verified,
+    liveSessionLimiter,
+    validateBody(liveSessionSchema),
+    asyncHandler(async (req, res) => {
+      if (!liveVoice) {
+        throw new AppError(
+          'AI_UNAVAILABLE',
+          'AWAL Live voice service is not configured on this server.',
+        );
+      }
+      const session = await liveVoice.createSession(req.user!.id, req.body);
+      res.status(201).json(session);
+    }),
+  );
+
+  router.post(
+    '/ai/live/document-context',
+    auth,
+    verified,
+    aiRateLimiter,
+    validateBody(liveDocContextSchema),
+    asyncHandler(async (req, res) => {
+      if (!liveVoice) {
+        throw new AppError(
+          'AI_UNAVAILABLE',
+          'AWAL Live voice service is not configured on this server.',
+        );
+      }
+      const context = await liveVoice.retrieveDocumentContext(req.user!.id, req.body);
+      res.json(context);
+    }),
+  );
+
+  router.post(
+    '/ai/live/transcript',
+    auth,
+    verified,
+    aiRateLimiter,
+    validateBody(liveTranscriptSchema),
+    asyncHandler(async (req, res) => {
+      if (!liveVoice) {
+        throw new AppError(
+          'AI_UNAVAILABLE',
+          'AWAL Live voice service is not configured on this server.',
+        );
+      }
+      const saved = await liveVoice.saveTranscript(req.user!.id, req.body);
+      res.status(201).json(saved);
     }),
   );
 
