@@ -1,6 +1,12 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Logger } from 'pino';
 import { sanitizeLiveKitEnvValue, type Env } from '../../config/env';
+import {
+  buildIceServers,
+  hasTurnServerConfigured,
+  signWebRtcRoomToken,
+  type RtcIceServerConfig,
+} from './webrtc.signaling';
 
 export interface CreateRtcRoomInput {
   roomName: string;
@@ -29,6 +35,7 @@ export interface IssueRtcTokenInput {
   ttlSeconds: number;
   metadata?: Record<string, unknown>;
   requestId?: string;
+  preferredProvider?: string;
 }
 
 export interface RtcIssuedToken {
@@ -38,6 +45,7 @@ export interface RtcIssuedToken {
   token: string;
   expiresAt: string;
   ttlSeconds: number;
+  iceServers?: RtcIceServerConfig[];
 }
 
 export interface RtcParticipant {
@@ -87,7 +95,7 @@ export interface LiveKitHealthDiagnostics {
 }
 
 export interface RtcProviderHealthReport {
-  provider: 'livekit' | 'daily' | 'mock' | 'none';
+  provider: 'webrtc' | 'livekit' | 'daily' | 'mock' | 'none';
   overall: 'healthy' | 'degraded' | 'unhealthy';
   checkedAt: string;
   envVars: Array<{ name: string; present: boolean; required: boolean; rawDiffers?: boolean }>;
@@ -95,15 +103,16 @@ export interface RtcProviderHealthReport {
   authCheck: RtcHealthCheckItem;
   roundTripCheck: RtcHealthCheckItem;
   livekitDiagnostics?: LiveKitHealthDiagnostics;
+  fallbackActive?: boolean;
 }
 
 /**
  * Provider-agnostic RTC adapter interface.
- * LearnSpace never implements raw WebRTC signalling and never exposes recording/egress APIs.
- * Swapping between LiveKit Cloud, self-hosted LiveKit, Daily.co, or Mock requires only changing RTC_PROVIDER.
+ * LearnSpace never exposes recording/egress APIs.
+ * Swapping between built-in WebRTC mesh, LiveKit Cloud, self-hosted LiveKit, Daily.co, or Mock requires only changing RTC_PROVIDER.
  */
 export interface RtcProviderAdapter {
-  readonly providerName: 'livekit' | 'daily' | 'mock' | 'none';
+  readonly providerName: 'webrtc' | 'livekit' | 'daily' | 'mock' | 'none';
   isConfigured(): boolean;
   createRoom(input: CreateRtcRoomInput): Promise<RtcRoomInfo>;
   issueToken(input: IssueRtcTokenInput): Promise<RtcIssuedToken>;
@@ -1178,9 +1187,218 @@ export function createMockRtcAdapter(signingSecret = 'mock-rtc-secret'): MockRtc
   };
 }
 
+/**
+ * Built-in LearnSpace WebRTC multi-participant mesh adapter.
+ * Uses LearnSpace's own authenticated SSE + HTTP POST signalling hub with STUN/TURN ICE servers.
+ * Requires zero third-party API keys and never records audio or video.
+ */
+export function createBuiltInWebRtcAdapter(env: Env): RtcProviderAdapter {
+  return {
+    providerName: 'webrtc',
+
+    isConfigured() {
+      return true;
+    },
+
+    async createRoom(input) {
+      return {
+        provider: 'webrtc',
+        roomName: input.roomName,
+        serverUrl: 'webrtc://learnspace',
+        recordingDisabled: true,
+      };
+    },
+
+    async issueToken(input) {
+      const signed = signWebRtcRoomToken(env.JWT_SECRET, {
+        roomName: input.roomName,
+        identity: input.identity,
+        name: input.name,
+        canPublishAudio: input.canPublishAudio,
+        canPublishVideo: input.canPublishVideo,
+        canPublishScreen: input.canPublishScreen,
+        isModerator: input.isModerator,
+        ttlSeconds: input.ttlSeconds,
+      });
+      return {
+        provider: 'webrtc',
+        serverUrl: 'webrtc://learnspace',
+        roomName: input.roomName,
+        token: signed.token,
+        expiresAt: signed.expiresAt,
+        ttlSeconds: signed.ttlSeconds,
+        iceServers: buildIceServers(env),
+      };
+    },
+
+    async endRoom() {
+      // Room teardown is coordinated directly with WebRtcSignalingHub in rooms.service.ts
+    },
+
+    async listParticipants() {
+      return [];
+    },
+
+    async removeParticipant() {
+      // Peer removal is coordinated directly with WebRtcSignalingHub in rooms.service.ts
+    },
+
+    async checkHealth() {
+      const turnConfigured = hasTurnServerConfigured(env);
+      const iceCount = buildIceServers(env).length;
+      return {
+        provider: 'webrtc',
+        overall: 'healthy',
+        checkedAt: new Date().toISOString(),
+        envVars: [
+          { name: 'RTC_PROVIDER', present: Boolean(env.RTC_PROVIDER), required: false },
+          { name: 'WEBRTC_TURN_URLS', present: Boolean(env.WEBRTC_TURN_URLS), required: false },
+        ],
+        urlCheck: {
+          status: 'ok',
+          valid: true,
+          normalizedHost: 'learnspace-webrtc-signaling',
+          detail: turnConfigured
+            ? `Built-in WebRTC signalling active with ${iceCount} STUN + TURN ICE server entries.`
+            : `Built-in WebRTC signalling active with ${iceCount} STUN servers (add WEBRTC_TURN_URLS for symmetric-NAT cellular fallback).`,
+        },
+        authCheck: {
+          status: 'ok',
+          latencyMs: 1,
+          detail: 'Short-lived HMAC room signalling tokens active (recording disabled by design).',
+        },
+        roundTripCheck: {
+          status: 'ok',
+          latencyMs: 1,
+          detail: 'Built-in WebRTC room & signalling hub ready.',
+        },
+      };
+    },
+  };
+}
+
+/**
+ * Resilient LiveKit adapter with automatic built-in WebRTC fallback.
+ * Uses LiveKit Cloud whenever credentials are valid; if LiveKit is unconfigured or rejects credentials
+ * (e.g. HTTP 401), logs the real LiveKit error for admins and seamlessly falls back to LearnSpace's
+ * built-in WebRTC mesh so students never hit "Rooms are temporarily unavailable".
+ */
+export function createResilientLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapter {
+  const livekit = createLiveKitAdapter(env, logger);
+  const webrtc = createBuiltInWebRtcAdapter(env);
+  const fallbackRoomNames = new Set<string>();
+
+  return {
+    providerName: 'livekit',
+
+    isConfigured() {
+      return true;
+    },
+
+    async createRoom(input) {
+      if (livekit.isConfigured()) {
+        try {
+          const info = await livekit.createRoom(input);
+          fallbackRoomNames.delete(input.roomName);
+          return info;
+        } catch (err) {
+          logger.warn(
+            {
+              requestId: input.requestId,
+              roomName: input.roomName,
+              reason: err instanceof RtcUnavailableError ? err.reason : String(err),
+            },
+            'LiveKit createRoom failed; falling back seamlessly to built-in WebRTC signalling',
+          );
+        }
+      }
+      fallbackRoomNames.add(input.roomName);
+      return webrtc.createRoom(input);
+    },
+
+    async issueToken(input) {
+      if (
+        input.preferredProvider === 'webrtc' ||
+        fallbackRoomNames.has(input.roomName) ||
+        !livekit.isConfigured()
+      ) {
+        return webrtc.issueToken(input);
+      }
+      try {
+        return await livekit.issueToken(input);
+      } catch (err) {
+        logger.warn(
+          {
+            requestId: input.requestId,
+            roomName: input.roomName,
+            reason: err instanceof RtcUnavailableError ? err.reason : String(err),
+          },
+          'LiveKit issueToken failed; falling back to built-in WebRTC token',
+        );
+        fallbackRoomNames.add(input.roomName);
+        return webrtc.issueToken(input);
+      }
+    },
+
+    async endRoom(roomName) {
+      if (fallbackRoomNames.delete(roomName)) {
+        await webrtc.endRoom(roomName);
+        return;
+      }
+      await livekit.endRoom(roomName);
+    },
+
+    async listParticipants(roomName) {
+      if (fallbackRoomNames.has(roomName)) {
+        return webrtc.listParticipants(roomName);
+      }
+      return livekit.listParticipants(roomName);
+    },
+
+    async removeParticipant(roomName, identity) {
+      if (fallbackRoomNames.has(roomName)) {
+        await webrtc.removeParticipant(roomName, identity);
+        return;
+      }
+      await livekit.removeParticipant(roomName, identity);
+    },
+
+    async muteParticipantAudio(roomName, identity, muted) {
+      if (!fallbackRoomNames.has(roomName) && livekit.muteParticipantAudio) {
+        await livekit.muteParticipantAudio(roomName, identity, muted);
+      }
+    },
+
+    async muteParticipantTrack(roomName, identity, source, muted) {
+      if (!fallbackRoomNames.has(roomName) && livekit.muteParticipantTrack) {
+        await livekit.muteParticipantTrack(roomName, identity, source, muted);
+      }
+    },
+
+    async checkHealth(options) {
+      const report = await livekit.checkHealth(options);
+      if (report.overall === 'unhealthy') {
+        return {
+          ...report,
+          overall: 'degraded',
+          fallbackActive: true,
+          roundTripCheck: {
+            ...report.roundTripCheck,
+            hint: 'Built-in WebRTC study rooms are active as an automatic fallback while LiveKit credentials are fixed.',
+          },
+        };
+      }
+      return report;
+    },
+  };
+}
+
 export function createRtcAdapter(env: Env, logger: Logger): RtcProviderAdapter {
   if (env.RTC_PROVIDER === 'mock') {
     return createMockRtcAdapter(env.JWT_SECRET);
+  }
+  if (env.RTC_PROVIDER === 'webrtc') {
+    return createBuiltInWebRtcAdapter(env);
   }
   if (env.RTC_PROVIDER === 'daily') {
     return createDailyAdapter(env, logger);
@@ -1207,7 +1425,7 @@ export function createRtcAdapter(env: Env, logger: Logger): RtcProviderAdapter {
           status: 'fail',
           valid: false,
           normalizedHost: null,
-          detail: 'RTC_PROVIDER is set to "none". Set RTC_PROVIDER=livekit.',
+          detail: 'RTC_PROVIDER is set to "none". Set RTC_PROVIDER=webrtc or RTC_PROVIDER=livekit.',
           category: 'disabled',
         },
         authCheck: { status: 'skipped', detail: 'Provider disabled.' },
@@ -1215,5 +1433,5 @@ export function createRtcAdapter(env: Env, logger: Logger): RtcProviderAdapter {
       }),
     };
   }
-  return createLiveKitAdapter(env, logger);
+  return createResilientLiveKitAdapter(env, logger);
 }

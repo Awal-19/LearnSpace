@@ -53,6 +53,7 @@ export interface RtcClientSession {
   setScreenShareEnabled(enabled: boolean): Promise<void>;
   setDataSaver(enabled: boolean): Promise<void>;
   setTileVisibility(identity: string, visible: boolean): void;
+  updateToken?(token: string): void;
   disconnect(): Promise<void>;
 }
 
@@ -184,8 +185,10 @@ export function classifyMediaError(
  */
 export async function connectRtcSession(params: {
   provider: string;
+  roomId?: string;
   serverUrl: string;
   token: string;
+  iceServers?: Array<{ urls: string | string[]; username?: string; credential?: string }>;
   localIdentity: string;
   localName: string;
   initialMicEnabled?: boolean;
@@ -197,8 +200,10 @@ export async function connectRtcSession(params: {
 }): Promise<RtcClientSession> {
   const {
     provider,
+    roomId,
     serverUrl,
     token,
+    iceServers = [],
     localIdentity,
     localName,
     initialMicEnabled = false,
@@ -208,6 +213,26 @@ export async function connectRtcSession(params: {
     speakerDeviceId,
     callbacks,
   } = params;
+
+  if (provider === 'webrtc') {
+    if (!roomId) {
+      throw new Error('Missing study room ID for WebRTC signalling.');
+    }
+    const { connectBuiltInWebRtcSession } = await import('./webrtcMeshClient');
+    return connectBuiltInWebRtcSession({
+      roomId,
+      token,
+      iceServers,
+      localIdentity,
+      localName,
+      initialMicEnabled,
+      initialCameraEnabled,
+      micDeviceId,
+      cameraDeviceId,
+      speakerDeviceId,
+      callbacks,
+    });
+  }
 
   if (provider === 'mock') {
     let micOn = initialMicEnabled;

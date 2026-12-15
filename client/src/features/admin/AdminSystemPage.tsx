@@ -158,6 +158,9 @@ export function AdminSystemPage() {
                   <Badge tone={checkTone(roomHealth.overall)}>{roomHealth.overall}</Badge>
                 ) : null}
                 {roomHealth ? <Badge tone="neutral">Provider: {roomHealth.provider}</Badge> : null}
+                {roomHealth?.fallbackActive ? (
+                  <Badge tone="success">WebRTC Fallback Active</Badge>
+                ) : null}
               </div>
               <p className="text-xs font-medium text-muted">
                 Verifies feature switches, environment variables (presence only, never secrets),

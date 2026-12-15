@@ -202,6 +202,7 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
     limit: Math.min(env.RATE_LIMIT_GLOBAL_PER_MIN, 120),
     skip: (req) =>
       isHealthPath(req.path) ||
+      req.path.endsWith('/signals') ||
       req.method === 'GET' ||
       req.method === 'HEAD' ||
       req.method === 'OPTIONS',

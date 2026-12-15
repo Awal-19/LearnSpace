@@ -17,12 +17,20 @@ import {
   type RtcProviderAdapter,
   type RtcTrackModerationSource,
 } from './rtc.adapter';
+import {
+  buildIceServers,
+  createWebRtcSignalingHub,
+  verifyWebRtcRoomToken,
+  type RtcIceServerConfig,
+  type WebRtcSignalingHub,
+} from './webrtc.signaling';
 import type {
   AdminUpdateRoomSettingsInput,
   CreateRoomSessionInput,
   HeartbeatRoomInput,
   JoinRoomInput,
   RefreshTokenInput,
+  WebRtcSignalInput,
 } from './rooms.schemas';
 
 export const ROOM_PRIVACY_NOTE =
@@ -132,17 +140,27 @@ export interface JoinRoomResult {
   maxVideoParticipants: number;
   activeCameraCount: number;
   participants: RoomParticipantSummary[];
+  iceServers: RtcIceServerConfig[];
 }
 
 export interface RoomsServiceDeps {
   prisma: PrismaClient;
   rtc: RtcProviderAdapter;
   realtime: CommunityRealtimeHub;
+  signaling?: WebRtcSignalingHub;
   env: Env;
   logger: Logger;
 }
 
-export function createRoomsService({ prisma, rtc, realtime, env, logger }: RoomsServiceDeps) {
+export function createRoomsService({
+  prisma,
+  rtc,
+  realtime,
+  signaling: providedSignaling,
+  env,
+  logger,
+}: RoomsServiceDeps) {
+  const signaling = providedSignaling ?? createWebRtcSignalingHub();
   async function loadUserOrThrow(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -872,8 +890,9 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         }
 
         const providerRoomName = generateUnguessableRoomName();
+        let createdProvider: string = rtc.providerName;
         try {
-          await rtc.createRoom({
+          const createdInfo = await rtc.createRoom({
             roomName: providerRoomName,
             maxParticipants,
             emptyTimeoutSeconds: 300,
@@ -884,6 +903,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
               recordingEnabled: false,
             },
           });
+          createdProvider = createdInfo.provider;
         } catch (err) {
           if (err instanceof RtcUnavailableError) {
             const detail = `[${rtc.providerName}:${err.category}] ${err.reason}`;
@@ -915,7 +935,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
             groupId,
             providerRoomName,
             learnerScope: group.community.learnerScope,
-            provider: rtc.providerName,
+            provider: createdProvider,
             status: 'active',
             mode: effectiveMode,
             isLocked: false,
@@ -966,6 +986,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           isModerator,
           ttlSeconds: env.RTC_TOKEN_TTL_SECONDS,
           requestId,
+          preferredProvider: room.provider,
           metadata: {
             role: membership.role,
             avatarUrl: user.avatarUrl,
@@ -1072,6 +1093,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         maxVideoParticipants: settings.roomMaxVideoParticipants,
         activeCameraCount: participants.filter((p) => p.cameraEnabled).length,
         participants,
+        iceServers: issued.iceServers ?? buildIceServers(env),
       };
     },
 
@@ -1158,6 +1180,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           isModerator,
           ttlSeconds: env.RTC_TOKEN_TTL_SECONDS,
           requestId,
+          preferredProvider: room.provider,
           metadata: {
             role: membership.role,
             avatarUrl: user.avatarUrl,
@@ -1185,7 +1208,54 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         canUseVideo: videoQuota.canUseVideo,
         videoBlockedReason: videoQuota.videoBlockedReason,
         canScreenShare: policy.screenShareAllowed,
+        iceServers: issued.iceServers ?? buildIceServers(env),
       };
+    },
+
+    async authorizeSignalingStream(roomId: string, token: string) {
+      if (!token) {
+        throw new AppError('UNAUTHENTICATED', 'Missing room signalling token');
+      }
+      const verified = verifyWebRtcRoomToken(env.JWT_SECRET, token);
+      if (!verified.valid || !verified.payload) {
+        throw new AppError(
+          'UNAUTHENTICATED',
+          verified.expired ? 'Room signalling token expired' : 'Invalid room signalling token',
+        );
+      }
+      const room = await prisma.studyRoom.findUnique({ where: { id: roomId } });
+      if (!room || room.status !== 'active' || room.providerRoomName !== verified.payload.room) {
+        throw new AppError('NOT_FOUND', 'Study room has ended or does not exist');
+      }
+      const user = await loadUserOrThrow(verified.payload.sub);
+      const { group } = await loadGroupAndMembership(user.id, room.groupId);
+      const moderatorIds = group.members
+        .filter((m) => m.role === 'owner' || m.role === 'moderator')
+        .map((m) => m.userId);
+      await assertNotBannedOrBlocked(user.id, room.groupId, moderatorIds);
+
+      return {
+        roomId: room.id,
+        userId: user.id,
+        name: user.name,
+        signaling,
+      };
+    },
+
+    async relayWebRtcSignal(userId: string, roomId: string, input: WebRtcSignalInput) {
+      const room = await prisma.studyRoom.findUnique({ where: { id: roomId } });
+      if (!room || room.status !== 'active') {
+        throw new AppError('NOT_FOUND', 'Study room has ended');
+      }
+      const openLog = await prisma.studyRoomParticipantLog.findFirst({
+        where: { roomId, userId, leftAt: null },
+      });
+      if (!openLog) {
+        throw new AppError('FORBIDDEN', 'You are not currently in this study room');
+      }
+      const user = await loadUserOrThrow(userId);
+      const result = signaling.relaySignal(roomId, userId, user.name, input);
+      return { ok: true, ...result };
     },
 
     async heartbeatRoom(userId: string, roomId: string, input: HeartbeatRoomInput) {
@@ -1343,12 +1413,15 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       });
       const participants = group ? await listActiveParticipantsForRoom(room.id, group.members) : [];
 
+      signaling.disconnectPeer(roomId, userId, 'Left study room');
+
       if (participants.length === 0 && room.status === 'active') {
         await prisma.studyRoom.update({
           where: { id: room.id },
           data: { status: 'ended', activeCount: 0, endedAt: now, endReason: 'empty' },
         });
         await rtc.endRoom(room.providerRoomName).catch(() => undefined);
+        signaling.endRoom(roomId, 'Room empty');
       } else {
         await prisma.studyRoom.update({
           where: { id: room.id },
@@ -1467,6 +1540,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       }
 
       await rtc.removeParticipant(room.providerRoomName, targetUserId);
+      signaling.disconnectPeer(roomId, targetUserId, reason ?? 'Removed by room moderator');
 
       const now = new Date();
       await prisma.studyRoomParticipantLog.updateMany({
@@ -1557,6 +1631,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
 
       const now = new Date();
       await rtc.endRoom(room.providerRoomName).catch(() => undefined);
+      signaling.endRoom(roomId, reason ?? 'Ended by moderator');
       await prisma.studyRoomParticipantLog.updateMany({
         where: { roomId, leftAt: null },
         data: { leftAt: now },
@@ -2071,6 +2146,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
 
       const now = new Date();
       await rtc.endRoom(room.providerRoomName).catch(() => undefined);
+      signaling.endRoom(roomId, 'Ended by LearnSpace moderator');
       await prisma.studyRoomParticipantLog.updateMany({
         where: { roomId, leftAt: null },
         data: { leftAt: now },
@@ -2133,6 +2209,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           await rtc
             .removeParticipant(log.room.providerRoomName, targetUserId)
             .catch(() => undefined);
+          signaling.disconnectPeer(log.room.id, targetUserId, 'Suspended from live study rooms');
           await prisma.studyRoomParticipantLog.update({
             where: { id: log.id },
             data: { leftAt: now },
@@ -2238,6 +2315,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         overall,
         checkedAt: providerHealth.checkedAt,
         provider: providerHealth.provider,
+        ...(providerHealth.fallbackActive ? { fallbackActive: true } : {}),
         switchesCheck,
         envVars: providerHealth.envVars,
         urlCheck: providerHealth.urlCheck,

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import type { Response } from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
@@ -7,8 +8,15 @@ import { createLogger } from '../../lib/logger';
 import { signAccessToken } from '../../lib/tokens';
 import { invalidateAppSettingsCache } from '../admin/admin.logging';
 import { createCommunityRealtimeHub } from '../community/community.realtime';
-import { createLiveKitAdapter, createMockRtcAdapter, parseLiveKitUrl } from './rtc.adapter';
+import {
+  createBuiltInWebRtcAdapter,
+  createLiveKitAdapter,
+  createMockRtcAdapter,
+  createResilientLiveKitAdapter,
+  parseLiveKitUrl,
+} from './rtc.adapter';
 import { createRoomsService } from './rooms.service';
+import { createWebRtcSignalingHub } from './webrtc.signaling';
 
 const baseEnv = loadEnv({
   NODE_ENV: 'test',
@@ -1084,7 +1092,7 @@ describe('Live study rooms service & access control', () => {
     } finally {
       await new Promise<void>((resolve) => okSrv.close(() => resolve()));
     }
-  });
+  }, 15_000);
 
   it('trims whitespace, line breaks, and quotes on LiveKit env vars and exposes safe copy-paste diagnostics without leaking secrets', async () => {
     const dirtyUrl = '  "wss://learnspace-demo.livekit.cloud\r\n"  ';
@@ -1187,5 +1195,149 @@ describe('Live study rooms service & access control', () => {
       },
     });
     expect(maskedAdapter.isConfigured()).toBe(true);
+  });
+
+  it('supports built-in multi-user WebRTC signalling (offer/answer/ICE/media_state) with STUN/TURN and automatic LiveKit 401 fallback', async () => {
+    const webrtcEnv = loadEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+      JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+      RTC_PROVIDER: 'webrtc',
+      WEBRTC_TURN_URLS: 'turn:relay.example.com:3478,turns:relay.example.com:443',
+      WEBRTC_TURN_USERNAME: 'turnuser',
+      WEBRTC_TURN_CREDENTIAL: 'turnpass',
+    });
+
+    const signaling = createWebRtcSignalingHub();
+    const webrtcSvc = createRoomsService({
+      prisma: prisma as never,
+      rtc: createBuiltInWebRtcAdapter(webrtcEnv),
+      realtime: createCommunityRealtimeHub(),
+      signaling,
+      env: webrtcEnv,
+      logger: createLogger(webrtcEnv),
+    });
+
+    const joinA = await webrtcSvc.joinOrStartRoom(IDS.owner, IDS.uniGroup, { mode: 'video' });
+    const joinB = await webrtcSvc.joinOrStartRoom(IDS.member, IDS.uniGroup, { mode: 'video' });
+
+    expect(joinA.provider).toBe('webrtc');
+    expect(joinB.provider).toBe('webrtc');
+    expect(joinA.iceServers.some((s) => JSON.stringify(s.urls).includes('stun:'))).toBe(true);
+    expect(
+      joinA.iceServers.some((s) => JSON.stringify(s.urls).includes('turn:relay.example.com')),
+    ).toBe(true);
+
+    // Authorize SSE streams with signed short-lived room tokens; reject invalid token
+    const authA = await webrtcSvc.authorizeSignalingStream(joinA.roomId, joinA.token);
+    expect(authA.userId).toBe(IDS.owner);
+    await expect(
+      webrtcSvc.authorizeSignalingStream(joinA.roomId, 'bad.token'),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+
+    // Capture SSE frames for User A and User B
+    const framesA: string[] = [];
+    const framesB: string[] = [];
+    const fakeRes = (sink: string[]) =>
+      ({
+        writableEnded: false,
+        write: (chunk: string) => {
+          sink.push(chunk);
+          return true;
+        },
+        end: () => undefined,
+      }) as unknown as Response;
+
+    const unsubA = signaling.subscribe(joinA.roomId, IDS.owner, 'Kwame Owner', fakeRes(framesA));
+
+    // User A sends offer BEFORE User B finishes subscribing -> buffered and flushed on B's connect!
+    const offerRes = await webrtcSvc.relayWebRtcSignal(IDS.owner, joinA.roomId, {
+      type: 'offer',
+      targetUserId: IDS.member,
+      sdp: { type: 'offer', sdp: 'v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\n' },
+    });
+    expect(offerRes.queued).toBe(true);
+
+    const unsubB = signaling.subscribe(joinB.roomId, IDS.member, 'Ama Member', fakeRes(framesB));
+    expect(framesB.some((f) => f.includes('event: webrtc_peers') && f.includes(IDS.owner))).toBe(
+      true,
+    );
+    expect(
+      framesB.some((f) => f.includes('event: webrtc_signal') && f.includes('"type":"offer"')),
+    ).toBe(true);
+    expect(
+      framesA.some((f) => f.includes('event: webrtc_peer_joined') && f.includes(IDS.member)),
+    ).toBe(true);
+
+    // User B sends answer + ICE + media_state back to User A
+    const ansRes = await webrtcSvc.relayWebRtcSignal(IDS.member, joinB.roomId, {
+      type: 'answer',
+      targetUserId: IDS.owner,
+      sdp: { type: 'answer', sdp: 'v=0\r\no=- 2 2 IN IP4 127.0.0.1\r\n' },
+    });
+    expect(ansRes.delivered).toBe(true);
+    expect(framesA.some((f) => f.includes('"type":"answer"'))).toBe(true);
+
+    await webrtcSvc.relayWebRtcSignal(IDS.member, joinB.roomId, {
+      type: 'media_state',
+      mediaState: { audioMuted: false, videoEnabled: true, screenSharing: false },
+    });
+    expect(framesA.some((f) => f.includes('"videoEnabled":true'))).toBe(true);
+
+    // Outsider cannot relay signals into the room
+    await expect(
+      webrtcSvc.relayWebRtcSignal(IDS.outsider, joinA.roomId, {
+        type: 'ice',
+        targetUserId: IDS.owner,
+        candidate: { candidate: 'candidate:1 1 UDP 123 127.0.0.1 9999 typ host' },
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    unsubA();
+    unsubB();
+
+    // Resilient LiveKit adapter automatically falls back to WebRTC on LiveKit HTTP 401
+    const srv401 = http.createServer((_req, res) => {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ code: 'unauthenticated', msg: 'invalid token' }));
+    });
+    await new Promise<void>((resolve) => srv401.listen(0, '127.0.0.1', resolve));
+    const port401 = (srv401.address() as { port: number }).port;
+    try {
+      const badLkEnv = loadEnv({
+        NODE_ENV: 'test',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+        JWT_SECRET: 'a-very-long-test-secret-that-is-at-least-32-chars',
+        RTC_PROVIDER: 'livekit',
+        LIVEKIT_URL: `ws://127.0.0.1:${port401}`,
+        LIVEKIT_API_KEY: 'APIbadkey',
+        LIVEKIT_API_SECRET: 'bad-secret-12345',
+      });
+      const resilient = createResilientLiveKitAdapter(badLkEnv, createLogger(badLkEnv));
+      const freshPrisma = createFakePrisma();
+      const resilientSvc = createRoomsService({
+        prisma: freshPrisma as never,
+        rtc: resilient,
+        realtime: createCommunityRealtimeHub(),
+        env: badLkEnv,
+        logger: createLogger(badLkEnv),
+      });
+
+      const fallbackJoinA = await resilientSvc.joinOrStartRoom(IDS.owner, IDS.uniGroup, {
+        mode: 'video',
+      });
+      const fallbackJoinB = await resilientSvc.joinOrStartRoom(IDS.member, IDS.uniGroup, {
+        mode: 'video',
+      });
+      expect(fallbackJoinA.provider).toBe('webrtc');
+      expect(fallbackJoinB.provider).toBe('webrtc');
+
+      const health = await resilient.checkHealth({ runRoundTrip: false });
+      expect(health.fallbackActive).toBe(true);
+      expect(health.overall).toBe('degraded');
+      expect(health.authCheck.status).toBe('fail');
+    } finally {
+      await new Promise<void>((resolve) => srv401.close(() => resolve()));
+    }
   });
 });

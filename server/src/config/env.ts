@@ -151,17 +151,21 @@ const schema = z.object({
   MALWARE_SCANNER_URL: optionalString,
   SENTRY_DSN: optionalString,
 
-  // Real-time study rooms (LiveKit Cloud / self-hosted LiveKit, or Daily / mock for tests)
+  // Real-time study rooms (built-in WebRTC mesh, LiveKit Cloud / self-hosted LiveKit, Daily, or mock for tests)
   RTC_PROVIDER: z.preprocess(
     (value) => {
       const cleaned = cleanOptionalEnv(value);
       return typeof cleaned === 'string' ? cleaned.toLowerCase() : cleaned;
     },
-    z.enum(['livekit', 'daily', 'mock', 'none']).default('livekit'),
+    z.enum(['webrtc', 'livekit', 'daily', 'mock', 'none']).default('webrtc'),
   ),
   LIVEKIT_URL: optionalString,
   LIVEKIT_API_KEY: optionalString,
   LIVEKIT_API_SECRET: optionalString,
+  WEBRTC_TURN_URLS: optionalString,
+  WEBRTC_TURN_USERNAME: optionalString,
+  WEBRTC_TURN_CREDENTIAL: optionalString,
+  WEBRTC_ICE_SERVERS_JSON: optionalString,
   DAILY_API_KEY: optionalString,
   DAILY_DOMAIN: optionalString,
   RTC_TOKEN_TTL_SECONDS: z.coerce.number().int().min(120).max(600).default(420),

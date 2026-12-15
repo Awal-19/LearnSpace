@@ -68,6 +68,7 @@ export interface JoinRoomResponse {
   maxVideoParticipants: number;
   activeCameraCount: number;
   participants: RoomParticipantSummary[];
+  iceServers?: Array<{ urls: string | string[]; username?: string; credential?: string }>;
 }
 
 export interface ScheduledRoomSession {

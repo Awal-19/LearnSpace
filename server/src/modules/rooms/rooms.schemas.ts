@@ -140,8 +140,38 @@ export const adminUnsuspendRoomUserSchema = z
   })
   .strict();
 
+export const webrtcSignalBodySchema = z
+  .object({
+    type: z.enum(['offer', 'answer', 'ice', 'media_state', 'renegotiate']),
+    targetUserId: z.string().uuid('Invalid target participant id').optional(),
+    sdp: z
+      .object({
+        type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
+        sdp: z.string().max(65_536).optional(),
+      })
+      .optional(),
+    candidate: z
+      .object({
+        candidate: z.string().max(4_096).optional(),
+        sdpMid: z.string().max(128).nullable().optional(),
+        sdpMLineIndex: z.number().int().min(0).max(128).nullable().optional(),
+        usernameFragment: z.string().max(256).nullable().optional(),
+      })
+      .optional(),
+    mediaState: z
+      .object({
+        audioMuted: z.boolean(),
+        videoEnabled: z.boolean(),
+        screenSharing: z.boolean(),
+        screenStreamId: z.string().max(128).nullable().optional(),
+      })
+      .optional(),
+  })
+  .strict();
+
 export type JoinRoomInput = z.infer<typeof joinRoomBodySchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenBodySchema>;
 export type HeartbeatRoomInput = z.infer<typeof heartbeatRoomBodySchema>;
 export type CreateRoomSessionInput = z.infer<typeof createRoomSessionSchema>;
 export type AdminUpdateRoomSettingsInput = z.infer<typeof adminUpdateRoomSettingsSchema>;
+export type WebRtcSignalInput = z.infer<typeof webrtcSignalBodySchema>;

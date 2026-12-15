@@ -17,6 +17,7 @@ import {
   roomRemoveParticipantSchema,
   roomReportBodySchema,
   sessionIdParamSchema,
+  webrtcSignalBodySchema,
 } from './rooms.schemas';
 import type { RoomsService } from './rooms.service';
 
@@ -46,6 +47,13 @@ export function roomsRouter({ rooms, env, isEmailVerified }: RoomsRouterDeps): R
     windowMs: 60_000,
     limit: 40,
     keyGenerator: (req) => `room-action:${req.user?.id ?? req.ip ?? 'unknown'}`,
+    skip: () => env.NODE_ENV === 'test',
+  });
+
+  const signalLimiter = createRateLimiter({
+    windowMs: 60_000,
+    limit: 300,
+    keyGenerator: (req) => `room-signal:${req.user?.id ?? req.ip ?? 'unknown'}`,
     skip: () => env.NODE_ENV === 'test',
   });
 
@@ -113,6 +121,51 @@ export function roomsRouter({ rooms, env, isEmailVerified }: RoomsRouterDeps): R
     asyncHandler(async (req, res) => {
       const { roomId } = req.params as { roomId: string };
       const result = await rooms.leaveRoom(req.user!.id, roomId);
+      res.json(result);
+    }),
+  );
+
+  // Authenticated WebRTC signalling SSE stream (uses short-lived HMAC room token)
+  router.get(
+    '/community/rooms/:roomId/signals/stream',
+    validate({ params: roomIdParamSchema }),
+    asyncHandler(async (req, res) => {
+      const { roomId } = req.params as { roomId: string };
+      const queryToken = typeof req.query.token === 'string' ? req.query.token : '';
+      const bearer = req.header('authorization')?.startsWith('Bearer ')
+        ? req.header('authorization')!.slice(7).trim()
+        : '';
+      const token = queryToken || bearer;
+      const authorized = await rooms.authorizeSignalingStream(roomId, token);
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders?.();
+
+      const unsubscribe = authorized.signaling.subscribe(
+        authorized.roomId,
+        authorized.userId,
+        authorized.name,
+        res,
+      );
+      req.on('close', () => {
+        unsubscribe();
+      });
+    }),
+  );
+
+  // Authenticated WebRTC signal relay (SDP offers/answers, ICE candidates, media state)
+  router.post(
+    '/community/rooms/:roomId/signals',
+    auth,
+    verified,
+    signalLimiter,
+    validate({ params: roomIdParamSchema, body: webrtcSignalBodySchema }),
+    asyncHandler(async (req, res) => {
+      const { roomId } = req.params as { roomId: string };
+      const result = await rooms.relayWebRtcSignal(req.user!.id, roomId, req.body);
       res.json(result);
     }),
   );

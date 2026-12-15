@@ -267,6 +267,9 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
     const refresh = window.setInterval(() => {
       void refreshStudyRoomToken(roomId, cameraOnRef.current ? 'video' : 'audio')
         .then((res) => {
+          if (res.token) {
+            sessionRef.current?.updateToken?.(res.token);
+          }
           if (typeof res.canUseVideo === 'boolean') {
             setActiveRoom((prev) =>
               prev
@@ -331,8 +334,10 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
 
         const rtc = await connectRtcSession({
           provider: joined.provider,
+          roomId: joined.roomId,
           serverUrl: joined.serverUrl,
           token: joined.token,
+          iceServers: joined.iceServers,
           localIdentity: user.id,
           localName: user.name,
           initialMicEnabled,

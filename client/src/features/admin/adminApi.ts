@@ -1204,7 +1204,8 @@ export interface AdminLiveKitDiagnostics {
 export interface AdminLiveRoomsHealthResponse {
   overall: 'healthy' | 'degraded' | 'unhealthy';
   checkedAt: string;
-  provider: 'livekit' | 'daily' | 'mock' | 'none';
+  provider: 'webrtc' | 'livekit' | 'daily' | 'mock' | 'none';
+  fallbackActive?: boolean;
   switchesCheck: {
     status: 'ok' | 'warn';
     detail: string;
