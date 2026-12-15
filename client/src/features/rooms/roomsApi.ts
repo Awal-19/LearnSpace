@@ -7,6 +7,8 @@ export interface RoomParticipantSummary {
   role: 'owner' | 'moderator' | 'member';
   joinedAt: string;
   usedVideo: boolean;
+  cameraEnabled: boolean;
+  screenSharing: boolean;
   handRaised: boolean;
   mutedByMod: boolean;
 }
@@ -16,6 +18,7 @@ export interface GroupRoomStatus {
   unavailableReason: string | null;
   voiceAllowed: boolean;
   videoAllowed: boolean;
+  videoBlockedReason: string | null;
   screenShareAllowed: boolean;
   rulesAccepted: boolean;
   rules: string[];
@@ -23,6 +26,8 @@ export interface GroupRoomStatus {
   logRetentionDays: number;
   maxAudioParticipants: number;
   maxVideoParticipants: number;
+  activeCameraCount: number;
+  dailyVideoMinutesRemaining: number;
   userRole: 'owner' | 'moderator' | 'member';
   isModerator: boolean;
   learnerScope: 'university' | 'shs';
@@ -33,6 +38,7 @@ export interface GroupRoomStatus {
     isLocked: boolean;
     recordingEnabled: false;
     activeCount: number;
+    activeCameraCount: number;
     startedAt: string;
     participants: RoomParticipantSummary[];
   } | null;
@@ -53,11 +59,14 @@ export interface JoinRoomResponse {
   isLocked: boolean;
   isModerator: boolean;
   canUseVideo: boolean;
+  videoBlockedReason: string | null;
   canScreenShare: boolean;
   recordingEnabled: false;
   privacyNote: string;
   logRetentionDays: number;
   maxParticipants: number;
+  maxVideoParticipants: number;
+  activeCameraCount: number;
   participants: RoomParticipantSummary[];
 }
 
@@ -101,7 +110,15 @@ export function joinOrStartGroupRoom(
 export function refreshStudyRoomToken(
   roomId: string,
   mode?: 'audio' | 'video',
-): Promise<{ token: string; expiresAt: string; ttlSeconds: number; serverUrl: string }> {
+): Promise<{
+  token: string;
+  expiresAt: string;
+  ttlSeconds: number;
+  serverUrl: string;
+  canUseVideo?: boolean;
+  videoBlockedReason?: string | null;
+  canScreenShare?: boolean;
+}> {
   return request(`/community/rooms/${roomId}/token`, {
     method: 'POST',
     body: mode ? { mode } : {},
@@ -110,8 +127,18 @@ export function refreshStudyRoomToken(
 
 export function heartbeatStudyRoom(
   roomId: string,
-  body: { usedVideo?: boolean; handRaised?: boolean },
-): Promise<{ ok: boolean; durationMinutes: number }> {
+  body: {
+    usedVideo?: boolean;
+    cameraEnabled?: boolean;
+    screenSharing?: boolean;
+    handRaised?: boolean;
+  },
+): Promise<{
+  ok: boolean;
+  durationMinutes: number;
+  videoAllowed?: boolean;
+  videoBlockedReason?: string | null;
+}> {
   return request(`/community/rooms/${roomId}/heartbeat`, {
     method: 'POST',
     body,
@@ -132,6 +159,18 @@ export function moderateMuteRoomParticipant(
   return request(`/community/rooms/${roomId}/mute`, {
     method: 'POST',
     body: { userId, muted },
+  });
+}
+
+export function moderateRoomParticipantMedia(
+  roomId: string,
+  userId: string,
+  source: 'audio' | 'camera' | 'screen_share',
+  muted = true,
+): Promise<{ ok: boolean }> {
+  return request(`/community/rooms/${roomId}/moderate-media`, {
+    method: 'POST',
+    body: { userId, source, muted },
   });
 }
 

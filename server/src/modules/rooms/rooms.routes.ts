@@ -12,6 +12,7 @@ import {
   roomEndBodySchema,
   roomIdParamSchema,
   roomLockBodySchema,
+  roomModerateMediaSchema,
   roomMuteParticipantSchema,
   roomRemoveParticipantSchema,
   roomReportBodySchema,
@@ -116,7 +117,7 @@ export function roomsRouter({ rooms, env, isEmailVerified }: RoomsRouterDeps): R
     }),
   );
 
-  // Moderator: mute/unmute participant
+  // Moderator: mute/unmute participant audio
   router.post(
     '/community/rooms/:roomId/mute',
     auth,
@@ -127,6 +128,31 @@ export function roomsRouter({ rooms, env, isEmailVerified }: RoomsRouterDeps): R
       const { roomId } = req.params as { roomId: string };
       const { userId, muted } = req.body as { userId: string; muted: boolean };
       const result = await rooms.moderateMuteParticipant(req.user!.id, roomId, userId, muted);
+      res.json(result);
+    }),
+  );
+
+  // Moderator: turn off a participant's microphone, camera, or screen share
+  router.post(
+    '/community/rooms/:roomId/moderate-media',
+    auth,
+    verified,
+    actionLimiter,
+    validate({ params: roomIdParamSchema, body: roomModerateMediaSchema }),
+    asyncHandler(async (req, res) => {
+      const { roomId } = req.params as { roomId: string };
+      const { userId, source, muted } = req.body as {
+        userId: string;
+        source: 'audio' | 'camera' | 'screen_share';
+        muted: boolean;
+      };
+      const result = await rooms.moderateParticipantMedia(
+        req.user!.id,
+        roomId,
+        userId,
+        source,
+        muted,
+      );
       res.json(result);
     }),
   );

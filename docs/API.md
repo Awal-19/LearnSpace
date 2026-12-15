@@ -522,9 +522,10 @@ All room endpoints require authentication (`Authorization: Bearer <token>`), a v
 - `GET /api/v1/community/groups/:groupId/room` — Returns room availability, active room metadata & participants, feature switches for this group's scope, community rules & privacy notice, and whether the user has accepted room rules.
 - `POST /api/v1/community/groups/:groupId/room/join` — Starts or joins the group's study room (`{ mode?: "audio" | "video", acceptRules?: boolean }`) and returns a short-lived RTC token (`RTC_TOKEN_TTL_SECONDS`, default 7 min) plus unguessable room ID (`lr_<36-hex>`). Always returns `recordingEnabled: false`.
 - `POST /api/v1/community/rooms/:roomId/token` — Refreshes a short-lived room token after re-checking membership, bans, switches, and quotas.
-- `POST /api/v1/community/rooms/:roomId/heartbeat` — Updates presence, `handRaised`, and participant-minute usage (`usedVideo`) every 30s.
+- `POST /api/v1/community/rooms/:roomId/heartbeat` — Updates presence, `handRaised`, `cameraEnabled`, `screenSharing` (enforcing single screen sharer and 8 active cameras), and split audio/video minute usage every 30s.
 - `POST /api/v1/community/rooms/:roomId/leave` — Closes the user's attendance log entry and ends the room automatically if empty.
-- `POST /api/v1/community/rooms/:roomId/mute` — Group owner/moderator mutes a participant (`{ userId, muted }`).
+- `POST /api/v1/community/rooms/:roomId/mute` — Group owner/moderator mutes a participant's microphone (`{ userId, muted }`).
+- `POST /api/v1/community/rooms/:roomId/moderate-media` — Group owner/moderator mutes a participant's microphone, turns off their camera, or stops their screen share (`{ userId, source: "audio" | "camera" | "screen_share", muted }`).
 - `POST /api/v1/community/rooms/:roomId/remove` — Group owner/moderator removes and optionally bans a participant (`{ userId, reason?, ban }`); banned users cannot rejoin.
 - `POST /api/v1/community/rooms/:roomId/lock` — Group owner/moderator locks or unlocks the room (`{ locked }`).
 - `POST /api/v1/community/rooms/:roomId/end` — Group owner/moderator ends the room for everyone (`{ reason? }`).
@@ -536,6 +537,6 @@ All room endpoints require authentication (`Authorization: Bearer <token>`), a v
 ### Admin (`/api/admin/live-rooms/*`, `can_moderate_content`, all actions audit-logged)
 
 - `GET /api/admin/live-rooms` — Active rooms, participant lists, monthly audio/video minutes & estimated USD cost, 80% cap alert status, open room reports, suspended room users, and feature switches.
-- `PATCH /api/admin/live-rooms/settings` — Updates University & SHS voice/video switches (`featureUniVoiceRooms`, `featureUniVideoRooms`, `featureShsVoiceRooms`, `featureShsVideoRooms`), participant caps, daily user cap, monthly cap, and log retention window.
+- `PATCH /api/admin/live-rooms/settings` — Updates University switches (`featureUniVoiceRooms`, `featureUniVideoRooms`, `featureUniScreenShare`), SHS switches (`featureShsVoiceRooms`, `featureShsVideoRooms`), participant caps (`roomMaxAudioParticipants`, `roomMaxVideoParticipants`), daily user limits (`roomDailyUserMinutes`, `roomDailyUserVideoMinutes`), monthly caps (`roomMonthlyMinutesCap`, `roomMonthlyVideoMinutesCap`), and log retention window.
 - `POST /api/admin/live-rooms/:roomId/end` — Immediately ends an active room (`{ reason }`) and logs to `audit_logs`.
 - `POST /api/admin/live-rooms/suspend-user` & `POST /api/admin/live-rooms/unsuspend-user` — Suspends or restores a user's live room access (`{ userId, durationHours, reason }`), disconnects them from active rooms, and logs to `audit_logs`.

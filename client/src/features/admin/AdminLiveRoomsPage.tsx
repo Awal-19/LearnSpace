@@ -77,6 +77,7 @@ export function AdminLiveRoomsPage() {
     key:
       | 'featureUniVoiceRooms'
       | 'featureUniVideoRooms'
+      | 'featureUniScreenShare'
       | 'featureShsVoiceRooms'
       | 'featureShsVideoRooms',
     nextVal: boolean,
@@ -220,14 +221,15 @@ export function AdminLiveRoomsPage() {
 
         <Card className="p-4">
           <p className="text-xs font-bold uppercase tracking-wide text-muted">
-            Minutes Used ({data.usage.month})
+            Audio & Video Minutes ({data.usage.month})
           </p>
           <p className="mt-1 font-display text-2xl font-bold text-fg">
             {data.usage.totalMinutes.toLocaleString()} / {data.usage.monthlyCap.toLocaleString()}
           </p>
           <p className="mt-0.5 text-xs font-medium text-muted">
             Audio: {data.usage.audioMinutes.toLocaleString()}m · Video:{' '}
-            {data.usage.videoMinutes.toLocaleString()}m ({data.usage.percentUsed}%)
+            {data.usage.videoMinutes.toLocaleString()} /{' '}
+            {data.usage.monthlyVideoCap.toLocaleString()}m ({data.usage.videoPercentUsed}%)
           </p>
         </Card>
 
@@ -237,7 +239,11 @@ export function AdminLiveRoomsPage() {
             ${data.usage.estimatedCostUsd.toFixed(2)}
           </p>
           <p className="mt-0.5 text-xs font-medium text-muted">
-            {data.usage.alert80Sent ? '80% cap alert dispatched' : 'Auto-pauses rooms at 100% cap'}
+            {data.usage.videoAutoPaused
+              ? 'Video auto-paused (monthly cap hit) · Voice active'
+              : data.usage.videoAlert80Sent
+                ? '80% video cap alert sent'
+                : 'Auto-pauses video at 100% cap (voice stays on)'}
           </p>
         </Card>
 
@@ -267,25 +273,32 @@ export function AdminLiveRoomsPage() {
           </div>
           <Badge tone="neutral">
             Limits: {data.settings.roomMaxAudioParticipants} audio /{' '}
-            {data.settings.roomMaxVideoParticipants} video · {data.settings.roomDailyUserMinutes}{' '}
-            min/day/user · {data.settings.roomLogRetentionDays}d logs
+            {data.settings.roomMaxVideoParticipants} cameras ·{' '}
+            {data.settings.roomDailyUserVideoMinutes}m video/day/user ·{' '}
+            {data.settings.roomLogRetentionDays}d logs
           </Badge>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {(
             [
               {
                 key: 'featureUniVoiceRooms',
                 label: 'University — Voice Rooms',
-                desc: 'Audio-only study rooms inside University study groups.',
+                desc: 'Audio study rooms inside University study groups.',
                 value: data.settings.featureUniVoiceRooms,
               },
               {
                 key: 'featureUniVideoRooms',
-                label: 'University — Video & Screen Share',
-                desc: 'Optional 360p camera and screen sharing for University groups only.',
+                label: 'University — Video (Cameras)',
+                desc: 'Optional 360p (720p Wi-Fi) camera tiles for University groups. Turn off anytime for cost or safety.',
                 value: data.settings.featureUniVideoRooms,
+              },
+              {
+                key: 'featureUniScreenShare',
+                label: 'University — Screen Share',
+                desc: 'Separate switch for screen sharing slides or notes (University groups only).',
+                value: data.settings.featureUniScreenShare,
               },
               {
                 key: 'featureShsVoiceRooms',
@@ -296,7 +309,7 @@ export function AdminLiveRoomsPage() {
               {
                 key: 'featureShsVideoRooms',
                 label: 'SHS — Video (Off by default)',
-                desc: 'Screen sharing is permanently disabled for SHS. Keep off unless safeguarding review is complete.',
+                desc: 'Independent of University settings. Screen sharing is permanently disabled for SHS.',
                 value: data.settings.featureShsVideoRooms,
               },
             ] as const

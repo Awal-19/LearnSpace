@@ -45,7 +45,10 @@ export interface RtcParticipant {
   isSpeaking?: boolean;
   audioMuted?: boolean;
   videoEnabled?: boolean;
+  screenSharing?: boolean;
 }
+
+export type RtcTrackModerationSource = 'audio' | 'camera' | 'screen_share';
 
 /**
  * Provider-agnostic RTC adapter interface.
@@ -61,6 +64,12 @@ export interface RtcProviderAdapter {
   listParticipants(roomName: string): Promise<RtcParticipant[]>;
   removeParticipant(roomName: string, identity: string): Promise<void>;
   muteParticipantAudio?(roomName: string, identity: string, muted: boolean): Promise<void>;
+  muteParticipantTrack?(
+    roomName: string,
+    identity: string,
+    source: RtcTrackModerationSource,
+    muted: boolean,
+  ): Promise<void>;
 }
 
 export class RtcUnavailableError extends Error {
@@ -222,18 +231,32 @@ export function createLiveKitAdapter(env: Env, logger: Logger): RtcProviderAdapt
     },
 
     async muteParticipantAudio(roomName, identity, muted) {
+      if (this.muteParticipantTrack) {
+        await this.muteParticipantTrack(roomName, identity, 'audio', muted);
+      }
+    },
+
+    async muteParticipantTrack(roomName, identity, source, muted) {
       if (!this.isConfigured()) return;
       try {
-        const { RoomServiceClient, TrackType } = await loadSdk();
+        const { RoomServiceClient, TrackSource, TrackType } = await loadSdk();
         const client = new RoomServiceClient(toHttpHost(wsUrl), apiKey, apiSecret);
         const participant = await client.getParticipant(roomName, identity);
         for (const track of participant.tracks ?? []) {
-          if (track.type === TrackType.AUDIO && track.sid) {
+          if (!track.sid) continue;
+          const isMatch =
+            (source === 'audio' &&
+              (track.source === TrackSource.MICROPHONE || track.type === TrackType.AUDIO)) ||
+            (source === 'camera' && track.source === TrackSource.CAMERA) ||
+            (source === 'screen_share' &&
+              (track.source === TrackSource.SCREEN_SHARE ||
+                track.source === TrackSource.SCREEN_SHARE_AUDIO));
+          if (isMatch) {
             await client.mutePublishedTrack(roomName, identity, track.sid, muted);
           }
         }
       } catch (err) {
-        logger.warn({ err, roomName, identity }, 'LiveKit muteParticipantAudio failed');
+        logger.warn({ err, roomName, identity, source }, 'LiveKit muteParticipantTrack failed');
       }
     },
   };
@@ -482,6 +505,15 @@ export function createMockRtcAdapter(signingSecret = 'mock-rtc-secret'): MockRtc
       const room = rooms.get(roomName);
       const p = room?.participants.get(identity);
       if (p) p.audioMuted = muted;
+    },
+
+    async muteParticipantTrack(roomName, identity, source, muted) {
+      const room = rooms.get(roomName);
+      const p = room?.participants.get(identity);
+      if (!p) return;
+      if (source === 'audio') p.audioMuted = muted;
+      if (source === 'camera') p.videoEnabled = !muted;
+      if (source === 'screen_share') p.screenSharing = !muted;
     },
 
     verifyMockToken(token: string) {

@@ -38,7 +38,12 @@ vi.mock('./roomsApi', () => ({
   fetchGroupRoomStatus: (...args: unknown[]) => fetchStatusMock(...args),
   joinOrStartGroupRoom: (...args: unknown[]) => joinRoomApiMock(...args),
   leaveStudyRoom: (...args: unknown[]) => leaveRoomApiMock(...args),
-  heartbeatStudyRoom: vi.fn(async () => ({ ok: true, durationMinutes: 1 })),
+  heartbeatStudyRoom: vi.fn(async () => ({
+    ok: true,
+    durationMinutes: 1,
+    videoAllowed: true,
+    videoBlockedReason: null,
+  })),
   refreshStudyRoomToken: vi.fn(async () => ({
     token: 't2',
     expiresAt: new Date(Date.now() + 300_000).toISOString(),
@@ -48,6 +53,7 @@ vi.mock('./roomsApi', () => ({
   moderateEndRoom: vi.fn(),
   moderateLockRoom: vi.fn(),
   moderateMuteRoomParticipant: vi.fn(),
+  moderateRoomParticipantMedia: vi.fn(),
   moderateRemoveRoomParticipant: vi.fn(),
   reportRoomParticipant: vi.fn(),
 }));
@@ -73,6 +79,7 @@ function renderPanel() {
             groupPath="/community/groups/group-1"
             focusRemainingSec={0}
             onStartFocus={async () => undefined}
+            onFocusChat={() => undefined}
           />
         </StudyRoomProvider>
       </MemoryRouter>
@@ -80,27 +87,35 @@ function renderPanel() {
   );
 }
 
-describe('StudyRoomPanel & media failure handling', () => {
+describe('StudyRoomPanel video, pre-join & media failure handling', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it('classifies denied microphone permissions with iPhone Safari, Android Chrome, and Desktop instructions', () => {
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
     Object.defineProperty(navigator, 'mediaDevices', {
-      value: { getUserMedia: vi.fn() },
+      value: {
+        getUserMedia: vi.fn(),
+        enumerateDevices: vi.fn(async () => []),
+      },
       configurable: true,
     });
+  });
 
-    const err = new Error('Permission denied');
-    err.name = 'NotAllowedError';
-    const info = classifyMediaError(err, 'microphone');
-    expect(info.kind).toBe('permission_denied');
-    expect(info.steps?.map((s) => s.platform)).toEqual([
+  it('classifies denied permissions and camera-in-use errors with device recovery instructions', () => {
+    const denied = new Error('Permission denied');
+    denied.name = 'NotAllowedError';
+    const deniedInfo = classifyMediaError(denied, 'camera');
+    expect(deniedInfo.kind).toBe('permission_denied');
+    expect(deniedInfo.steps?.map((s) => s.platform)).toEqual([
       'iPhone Safari',
       'Android Chrome',
       'Desktop Chrome / Edge',
     ]);
+
+    const busy = new Error('Could not start video source');
+    busy.name = 'NotReadableError';
+    const busyInfo = classifyMediaError(busy, 'camera');
+    expect(busyInfo.kind).toBe('device_in_use');
+    expect(busyInfo.title).toContain('in use by another app');
   });
 
   it('shows friendly unavailable message without crashing when RTC provider is down', async () => {
@@ -109,6 +124,7 @@ describe('StudyRoomPanel & media failure handling', () => {
       unavailableReason: 'Rooms are temporarily unavailable',
       voiceAllowed: true,
       videoAllowed: true,
+      videoBlockedReason: null,
       screenShareAllowed: true,
       rulesAccepted: true,
       rules: [],
@@ -116,6 +132,8 @@ describe('StudyRoomPanel & media failure handling', () => {
       logRetentionDays: 30,
       maxAudioParticipants: 20,
       maxVideoParticipants: 8,
+      activeCameraCount: 0,
+      dailyVideoMinutesRemaining: 45,
       userRole: 'member',
       isModerator: false,
       learnerScope: 'university',
@@ -124,23 +142,125 @@ describe('StudyRoomPanel & media failure handling', () => {
 
     renderPanel();
     expect(await screen.findByText('Rooms are temporarily unavailable')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /voice room/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /start study room/i })).toBeDisabled();
   });
 
-  it('shows first-join rules, joins muted, handles permission denial, and shows reconnect banner', async () => {
+  it('disables camera button when admin video switch is off while keeping voice open', async () => {
+    const user = userEvent.setup();
+    fetchStatusMock.mockResolvedValue({
+      available: true,
+      unavailableReason: null,
+      voiceAllowed: true,
+      videoAllowed: false,
+      videoBlockedReason:
+        'Video is currently turned off by administrators — voice rooms remain available.',
+      screenShareAllowed: false,
+      rulesAccepted: true,
+      rules: [],
+      privacyNote: 'This room is not recorded.',
+      logRetentionDays: 30,
+      maxAudioParticipants: 20,
+      maxVideoParticipants: 8,
+      activeCameraCount: 0,
+      dailyVideoMinutesRemaining: 45,
+      userRole: 'member',
+      isModerator: false,
+      learnerScope: 'university',
+      room: null,
+    });
+
+    joinRoomApiMock.mockResolvedValue({
+      roomId: 'room-1',
+      groupId: 'group-1',
+      groupName: 'CS 201 Study Circle',
+      learnerScope: 'university',
+      provider: 'mock',
+      serverUrl: 'wss://mock',
+      roomName: 'lr_abc',
+      token: 'tok',
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      ttlSeconds: 300,
+      mode: 'audio',
+      isLocked: false,
+      isModerator: false,
+      canUseVideo: false,
+      videoBlockedReason:
+        'Video is currently turned off by administrators — voice rooms remain available.',
+      canScreenShare: false,
+      recordingEnabled: false,
+      privacyNote: 'This room is not recorded.',
+      logRetentionDays: 30,
+      maxParticipants: 20,
+      maxVideoParticipants: 8,
+      activeCameraCount: 0,
+      participants: [
+        {
+          userId: 'user-1',
+          name: 'Kwame Student',
+          avatarUrl: null,
+          role: 'member',
+          joinedAt: new Date().toISOString(),
+          usedVideo: false,
+          cameraEnabled: false,
+          screenSharing: false,
+          handRaised: false,
+          mutedByMod: false,
+        },
+      ],
+    });
+
+    connectRtcMock.mockImplementation(async ({ callbacks }) => {
+      callbacks.onConnectionStateChanged('connected');
+      return {
+        setMicEnabled: vi.fn(),
+        setCameraEnabled: vi.fn(),
+        switchCameraFacing: vi.fn(),
+        switchAudioOutput: vi.fn(),
+        setScreenShareEnabled: vi.fn(),
+        setDataSaver: vi.fn(),
+        setTileVisibility: vi.fn(),
+        disconnect: vi.fn(async () => undefined),
+      };
+    });
+
+    renderPanel();
+    await user.click(await screen.findByRole('button', { name: /start study room/i }));
+
+    // Pre-join shows camera disabled & Wi-Fi hint
+    expect(
+      await screen.findByText(/Video uses more data\. Use Wi-Fi if you can\./i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /camera off/i })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /^join room$/i }));
+
+    // Inside room: camera button is disabled, voice unmute works
+    const camButtons = await screen.findAllByRole('button', { name: /^camera$/i });
+    expect(camButtons[0]).toBeDisabled();
+    const unmuteButtons = screen.getAllByRole('button', { name: /unmute/i });
+    expect(unmuteButtons[0]).not.toBeDisabled();
+  });
+
+  it('shows first-join rules, pre-join preview, unified tiles, permission recovery, and reconnect alert', async () => {
     const user = userEvent.setup();
     fetchStatusMock.mockResolvedValue({
       available: true,
       unavailableReason: null,
       voiceAllowed: true,
       videoAllowed: true,
+      videoBlockedReason: null,
       screenShareAllowed: true,
       rulesAccepted: false,
-      rules: ['Be respectful and stay focused on studying together.'],
+      rules: [
+        'Be respectful and stay focused on studying together.',
+        'Camera use is always optional.',
+      ],
       privacyNote: 'This room is not recorded.',
       logRetentionDays: 30,
       maxAudioParticipants: 20,
       maxVideoParticipants: 8,
+      activeCameraCount: 0,
+      dailyVideoMinutesRemaining: 45,
       userRole: 'owner',
       isModerator: true,
       learnerScope: 'university',
@@ -162,11 +282,14 @@ describe('StudyRoomPanel & media failure handling', () => {
       isLocked: false,
       isModerator: true,
       canUseVideo: true,
+      videoBlockedReason: null,
       canScreenShare: true,
       recordingEnabled: false,
       privacyNote: 'This room is not recorded.',
       logRetentionDays: 30,
       maxParticipants: 20,
+      maxVideoParticipants: 8,
+      activeCameraCount: 0,
       participants: [
         {
           userId: 'user-1',
@@ -175,6 +298,8 @@ describe('StudyRoomPanel & media failure handling', () => {
           role: 'owner',
           joinedAt: new Date().toISOString(),
           usedVideo: false,
+          cameraEnabled: false,
+          screenSharing: false,
           handRaised: false,
           mutedByMod: false,
         },
@@ -197,25 +322,34 @@ describe('StudyRoomPanel & media failure handling', () => {
           throw denied;
         }),
         setCameraEnabled: vi.fn(),
+        switchCameraFacing: vi.fn(),
+        switchAudioOutput: vi.fn(),
         setScreenShareEnabled: vi.fn(),
         setDataSaver: vi.fn(),
+        setTileVisibility: vi.fn(),
         disconnect: vi.fn(async () => undefined),
       };
     });
 
     renderPanel();
 
-    const joinBtn = await screen.findByRole('button', { name: /voice room/i });
-    await user.click(joinBtn);
+    await user.click(await screen.findByRole('button', { name: /start study room/i }));
 
-    // Community rules modal appears on first join
-    expect(await screen.findByText(/Community rules for CS 201 Study Circle/i)).toBeInTheDocument();
+    // Community rules modal includes optional camera note
+    expect(await screen.findByText(/Camera use is always optional/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /I agree/i }));
 
-    // Joined muted with non-recording notice visible
+    // Pre-join preview modal appears with mic/cam off by default
+    expect(
+      await screen.findByText(/Video uses more data\. Use Wi-Fi if you can\./i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^join room$/i }));
+
+    // Unified participant tile & no-recording notice rendered
+    expect((await screen.findAllByTestId('room-tile-user-1')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText(/This room is not recorded/i)).length).toBeGreaterThan(0);
 
-    // Attempt to unmute -> triggers permission denied recovery steps
+    // Attempt to unmute -> permission denied steps
     const unmuteButtons = screen.getAllByRole('button', { name: /unmute/i });
     await user.click(unmuteButtons[0]!);
 
@@ -224,7 +358,7 @@ describe('StudyRoomPanel & media failure handling', () => {
     ).toBeGreaterThan(0);
     expect((await screen.findAllByText(/iPhone Safari/i)).length).toBeGreaterThan(0);
 
-    // Simulate dropped connection -> shows reconnect alert
+    // Simulate dropped connection -> reconnect banner
     capturedCallbacks!.onConnectionStateChanged('reconnecting');
     await waitFor(() => {
       expect(screen.getAllByText(/Connection dropped/i).length).toBeGreaterThan(0);

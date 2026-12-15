@@ -1072,12 +1072,15 @@ export interface AdminLiveRoomsOverview {
   settings: {
     featureUniVoiceRooms: boolean;
     featureUniVideoRooms: boolean;
+    featureUniScreenShare: boolean;
     featureShsVoiceRooms: boolean;
     featureShsVideoRooms: boolean;
     roomMaxAudioParticipants: number;
     roomMaxVideoParticipants: number;
     roomDailyUserMinutes: number;
+    roomDailyUserVideoMinutes: number;
     roomMonthlyMinutesCap: number;
+    roomMonthlyVideoMinutesCap: number;
     roomLogRetentionDays: number;
   };
   usage: {
@@ -1086,8 +1089,12 @@ export interface AdminLiveRoomsOverview {
     videoMinutes: number;
     totalMinutes: number;
     monthlyCap: number;
+    monthlyVideoCap: number;
     percentUsed: number;
+    videoPercentUsed: number;
     alert80Sent: boolean;
+    videoAlert80Sent: boolean;
+    videoAutoPaused: boolean;
     estimatedCostUsd: number;
   };
   activeRooms: Array<{

@@ -28,6 +28,8 @@ export const refreshTokenBodySchema = z
 export const heartbeatRoomBodySchema = z
   .object({
     usedVideo: z.boolean().optional(),
+    cameraEnabled: z.boolean().optional(),
+    screenSharing: z.boolean().optional(),
     handRaised: z.boolean().optional(),
   })
   .strict();
@@ -35,6 +37,14 @@ export const heartbeatRoomBodySchema = z
 export const roomMuteParticipantSchema = z
   .object({
     userId: z.string().uuid('Invalid participant user id'),
+    muted: z.boolean().default(true),
+  })
+  .strict();
+
+export const roomModerateMediaSchema = z
+  .object({
+    userId: z.string().uuid('Invalid participant user id'),
+    source: z.enum(['audio', 'camera', 'screen_share']),
     muted: z.boolean().default(true),
   })
   .strict();
@@ -91,12 +101,15 @@ export const adminUpdateRoomSettingsSchema = z
   .object({
     featureUniVoiceRooms: z.boolean().optional(),
     featureUniVideoRooms: z.boolean().optional(),
+    featureUniScreenShare: z.boolean().optional(),
     featureShsVoiceRooms: z.boolean().optional(),
     featureShsVideoRooms: z.boolean().optional(),
     roomMaxAudioParticipants: z.coerce.number().int().min(2).max(50).optional(),
     roomMaxVideoParticipants: z.coerce.number().int().min(2).max(20).optional(),
     roomDailyUserMinutes: z.coerce.number().int().min(15).max(600).optional(),
+    roomDailyUserVideoMinutes: z.coerce.number().int().min(5).max(360).optional(),
     roomMonthlyMinutesCap: z.coerce.number().int().min(500).max(2_000_000).optional(),
+    roomMonthlyVideoMinutesCap: z.coerce.number().int().min(100).max(1_000_000).optional(),
     roomLogRetentionDays: z.coerce.number().int().min(7).max(90).optional(),
   })
   .strict();

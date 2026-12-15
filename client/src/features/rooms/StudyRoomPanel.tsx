@@ -1,22 +1,28 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  ChevronDown,
-  ChevronUp,
   Flag,
   Hand,
   Headphones,
   LayoutGrid,
   Lock,
+  Maximize2,
+  MessageSquare,
   Mic,
   MicOff,
+  Minimize2,
+  MonitorOff,
   MonitorUp,
   PhoneOff,
+  Pin,
+  PinOff,
+  RefreshCcw,
   Shield,
   ShieldAlert,
   Timer,
   Unlock,
   UserMinus,
+  Users,
   UserSquare2,
   Video,
   VideoOff,
@@ -25,24 +31,28 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../../app/AuthContext';
 import { Avatar, Badge, Button, Card, Modal, Textarea, cn, useToast } from '../../design';
 import { ApiError } from '../../lib/apiClient';
 import { blockCommunityUser } from '../community/communityApi';
+import { PreJoinScreen, type PreJoinSelection } from './PreJoinScreen';
 import {
   fetchGroupRoomStatus,
   moderateEndRoom,
   moderateLockRoom,
-  moderateMuteRoomParticipant,
   moderateRemoveRoomParticipant,
+  moderateRoomParticipantMedia,
   reportRoomParticipant,
   type RoomReportReason,
 } from './roomsApi';
+import { isScreenShareSupported } from './rtcClient';
 import { useStudyRoom, type MergedRoomParticipant } from './StudyRoomContext';
 
 function VideoTrackView({
   track,
   label,
   mirrored = false,
+  contain = false,
 }: {
   track?: {
     attach: (el: HTMLMediaElement) => HTMLMediaElement;
@@ -50,6 +60,7 @@ function VideoTrackView({
   };
   label: string;
   mirrored?: boolean;
+  contain?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -70,10 +81,240 @@ function VideoTrackView({
       muted
       aria-label={label}
       className={cn(
-        'h-full w-full rounded-xl bg-black/80 object-cover',
+        'h-full w-full bg-black/90',
+        contain ? 'object-contain' : 'object-cover',
         mirrored && '-scale-x-100',
       )}
     />
+  );
+}
+
+function ParticipantTile({
+  participant,
+  isPinned,
+  isModerator,
+  dataSaver,
+  compact = false,
+  busyAction,
+  onPinToggle,
+  onMinimizeSelf,
+  onVisibilityChange,
+  onReport,
+  onModMedia,
+  onModRemove,
+}: {
+  participant: MergedRoomParticipant;
+  isPinned: boolean;
+  isModerator: boolean;
+  dataSaver: boolean;
+  compact?: boolean;
+  busyAction: string | null;
+  onPinToggle: () => void;
+  onMinimizeSelf?: () => void;
+  onVisibilityChange: (visible: boolean) => void;
+  onReport: () => void;
+  onModMedia: (source: 'audio' | 'camera' | 'screen_share') => void;
+  onModRemove: () => void;
+}) {
+  const tileRef = useRef<HTMLDivElement | null>(null);
+
+  // Pause remote camera subscription automatically when a tile scrolls off-screen
+  useEffect(() => {
+    const el = tileRef.current;
+    if (!el || participant.isLocal || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) onVisibilityChange(entry.isIntersecting);
+      },
+      { threshold: 0.1 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [participant.isLocal, onVisibilityChange]);
+
+  const showLiveVideo = Boolean(
+    participant.videoEnabled && participant.videoElementTrack && !dataSaver,
+  );
+
+  return (
+    <div
+      ref={tileRef}
+      data-testid={`room-tile-${participant.userId}`}
+      className={cn(
+        'group relative flex aspect-video w-full flex-col justify-between overflow-hidden rounded-2xl border transition',
+        participant.isSpeaking
+          ? 'border-2 border-success shadow-md ring-2 ring-success/35'
+          : 'border-line/80 bg-surface2/80',
+        compact && 'min-w-[160px] shrink-0 snap-start',
+      )}
+    >
+      {showLiveVideo ? (
+        <VideoTrackView
+          track={participant.videoElementTrack}
+          label={`${participant.name} live camera`}
+          mirrored={participant.isLocal}
+        />
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface2/70 p-3">
+          <div
+            className={cn(
+              'rounded-full p-1 transition',
+              participant.isSpeaking && 'ring-4 ring-success/70',
+            )}
+          >
+            <Avatar
+              name={participant.name}
+              src={participant.avatarUrl}
+              size={compact ? 'md' : 'lg'}
+            />
+          </div>
+          {!compact ? (
+            <span className="text-[11px] font-semibold text-muted">
+              {dataSaver && participant.videoEnabled
+                ? 'Video paused (Data saver)'
+                : participant.isSpeaking
+                  ? 'Speaking…'
+                  : 'Camera off'}
+            </span>
+          ) : null}
+        </div>
+      )}
+
+      {/* Top overlay: badges & quick tile controls */}
+      <div className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
+          {participant.role === 'owner' || participant.role === 'moderator' ? (
+            <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
+              {participant.role === 'owner' ? 'Host' : 'Mod'}
+            </span>
+          ) : null}
+          {participant.handRaised ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-warning px-2 py-0.5 text-[10px] font-bold text-black">
+              <Hand className="h-3 w-3" aria-hidden="true" /> Hand up
+            </span>
+          ) : null}
+          {isPinned ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary-600 px-2 py-0.5 text-[10px] font-bold text-white">
+              <Pin className="h-3 w-3" aria-hidden="true" /> Pinned
+            </span>
+          ) : null}
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onPinToggle}
+            aria-label={isPinned ? `Unpin ${participant.name}` : `Pin ${participant.name}`}
+            title={isPinned ? 'Unpin tile' : 'Pin tile'}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            {isPinned ? (
+              <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+
+          {participant.isLocal && onMinimizeSelf ? (
+            <button
+              type="button"
+              onClick={onMinimizeSelf}
+              aria-label="Minimize self view"
+              title="Minimize self view"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
+            >
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+
+          {!participant.isLocal ? (
+            <>
+              {isModerator ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busyAction === `audio:${participant.userId}`}
+                    onClick={() => onModMedia('audio')}
+                    aria-label={`Mute ${participant.name}`}
+                    title={`Mute ${participant.name}`}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
+                  >
+                    <MicOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  {participant.videoEnabled ? (
+                    <button
+                      type="button"
+                      disabled={busyAction === `camera:${participant.userId}`}
+                      onClick={() => onModMedia('camera')}
+                      aria-label={`Turn off ${participant.name}'s camera`}
+                      title="Turn off camera"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
+                    >
+                      <VideoOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {participant.screenSharing ? (
+                    <button
+                      type="button"
+                      disabled={busyAction === `screen_share:${participant.userId}`}
+                      onClick={() => onModMedia('screen_share')}
+                      aria-label={`Stop ${participant.name}'s screen share`}
+                      title="Stop screen share"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-danger/90 text-white transition hover:bg-danger"
+                    >
+                      <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {participant.role !== 'owner' ? (
+                    <button
+                      type="button"
+                      disabled={busyAction === `remove:${participant.userId}`}
+                      onClick={onModRemove}
+                      aria-label={`Remove ${participant.name}`}
+                      title="Remove from room"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-danger/85 text-white transition hover:bg-danger"
+                    >
+                      <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={onReport}
+                aria-label={`Report or block ${participant.name}`}
+                title={`Report or block ${participant.name}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-danger"
+              >
+                <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Bottom overlay: name + mic status */}
+      <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
+        <span className="inline-flex max-w-[80%] items-center gap-1.5 truncate rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">
+          {participant.audioMuted ? (
+            <MicOff className="h-3.5 w-3.5 shrink-0 text-danger" aria-hidden="true" />
+          ) : (
+            <Mic
+              className={cn(
+                'h-3.5 w-3.5 shrink-0',
+                participant.isSpeaking ? 'text-success' : 'text-white',
+              )}
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate">
+            {participant.name}
+            {participant.isLocal ? ' (You)' : ''}
+          </span>
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -93,6 +334,7 @@ export interface StudyRoomPanelProps {
   focusTitle?: string | null;
   focusRemainingSec: number;
   onStartFocus: () => Promise<void>;
+  onFocusChat?: () => void;
   autoOpenJoin?: boolean;
 }
 
@@ -103,8 +345,10 @@ export function StudyRoomPanel({
   focusTitle,
   focusRemainingSec,
   onStartFocus,
+  onFocusChat,
   autoOpenJoin = false,
 }: StudyRoomPanelProps) {
+  const { user } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
   const {
@@ -117,23 +361,33 @@ export function StudyRoomPanel({
     handRaised,
     dataSaver,
     viewMode,
+    pinnedUserId,
+    selfViewMinimized,
+    weakConnectionPausedVideo,
     mediaError,
     pendingMobileVideoConfirm,
     joinRoom,
     leaveRoom,
     toggleMic,
     toggleCamera,
+    flipCamera,
     cancelMobileVideoConfirm,
     toggleScreenShare,
     toggleHandRaised,
     toggleDataSaver,
+    switchToAudioOnly,
     setViewMode,
+    setPinnedUserId,
+    setSelfViewMinimized,
+    setTileVisibility,
     clearMediaError,
+    dismissWeakConnectionNotice,
   } = useStudyRoom();
 
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
-  const [pendingMode, setPendingMode] = useState<'audio' | 'video'>('audio');
-  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(true);
+  const [preJoinOpen, setPreJoinOpen] = useState(false);
+  const [mobileFullscreen, setMobileFullscreen] = useState(true);
+  const [peopleDrawerOpen, setPeopleDrawerOpen] = useState(false);
   const [privacyExpanded, setPrivacyExpanded] = useState(false);
   const [reportTarget, setReportTarget] = useState<MergedRoomParticipant | null>(null);
   const [reportReason, setReportReason] = useState<RoomReportReason>('harassment');
@@ -141,7 +395,7 @@ export function StudyRoomPanel({
   const [reportAlsoBlock, setReportAlsoBlock] = useState(false);
   const [submittingReport, setSubmittingReport] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const autoJoinedRef = useRef(false);
+  const autoOpenedRef = useRef(false);
 
   const statusQuery = useQuery({
     queryKey: ['community', 'group-room', groupId],
@@ -152,23 +406,39 @@ export function StudyRoomPanel({
 
   const status = statusQuery.data;
   const isConnectedHere = activeRoom?.groupId === groupId;
+  const screenShareCapable = isScreenShareSupported();
 
-  const initiateJoin = async (mode: 'audio' | 'video' = 'audio', acceptRules?: boolean) => {
-    if (status && !status.rulesAccepted && !acceptRules) {
-      setPendingMode(mode);
+  const openJoinFlow = () => {
+    if (status && !status.rulesAccepted) {
       setRulesModalOpen(true);
       return;
     }
+    setPreJoinOpen(true);
+  };
+
+  const executeJoin = async (selection: PreJoinSelection, acceptRules?: boolean) => {
     try {
-      await joinRoom({ groupId, groupPath, mode, acceptRules });
+      await joinRoom({
+        groupId,
+        groupPath,
+        mode: selection.cameraEnabled ? 'video' : 'audio',
+        acceptRules,
+        initialMicEnabled: selection.micEnabled,
+        initialCameraEnabled: selection.cameraEnabled,
+        audioOnlyMode: selection.audioOnlyMode,
+        micDeviceId: selection.micDeviceId,
+        cameraDeviceId: selection.cameraDeviceId,
+        speakerDeviceId: selection.speakerDeviceId,
+      });
+      setPreJoinOpen(false);
       setRulesModalOpen(false);
-      setMobileSheetExpanded(true);
+      setMobileFullscreen(true);
       void statusQuery.refetch();
     } catch (err) {
       if (err instanceof ApiError) {
         const details = err.details as { reason?: string } | undefined;
         if (details?.reason === 'ROOM_RULES_REQUIRED') {
-          setPendingMode(mode);
+          setPreJoinOpen(false);
           setRulesModalOpen(true);
           return;
         }
@@ -182,11 +452,12 @@ export function StudyRoomPanel({
   };
 
   useEffect(() => {
-    if (autoOpenJoin && status?.available && !isConnectedHere && !autoJoinedRef.current) {
-      autoJoinedRef.current = true;
-      void initiateJoin('audio');
+    if (autoOpenJoin && status?.available && !isConnectedHere && !autoOpenedRef.current) {
+      autoOpenedRef.current = true;
+      if (!status.rulesAccepted) setRulesModalOpen(true);
+      else setPreJoinOpen(true);
     }
-  }, [autoOpenJoin, status?.available, isConnectedHere]);
+  }, [autoOpenJoin, status?.available, status?.rulesAccepted, isConnectedHere]);
 
   const handleReportSubmit = async () => {
     if (!activeRoom || !reportTarget) return;
@@ -202,8 +473,8 @@ export function StudyRoomPanel({
         kind: 'success',
         title: 'Report submitted',
         description: reportAlsoBlock
-          ? `Moderators have been notified and ${reportTarget.name} has been blocked.`
-          : 'LearnSpace moderators have received the room context and will review promptly.',
+          ? `Moderators notified and ${reportTarget.name} has been blocked.`
+          : 'LearnSpace moderators received the room context (no video stored).',
       });
       setReportTarget(null);
       setReportNote('');
@@ -225,7 +496,7 @@ export function StudyRoomPanel({
       toast.show({
         kind: 'success',
         title: `${p.name} blocked`,
-        description: 'They will not be able to interact with you or join rooms you moderate.',
+        description: 'They cannot interact with you or join rooms you moderate.',
       });
     } catch (err) {
       toast.show({
@@ -236,16 +507,27 @@ export function StudyRoomPanel({
     }
   };
 
-  const handleModMute = async (p: MergedRoomParticipant) => {
+  const handleModMedia = async (
+    p: MergedRoomParticipant,
+    source: 'audio' | 'camera' | 'screen_share',
+  ) => {
     if (!activeRoom) return;
-    setBusyAction(`mute:${p.userId}`);
+    setBusyAction(`${source}:${p.userId}`);
     try {
-      await moderateMuteRoomParticipant(activeRoom.roomId, p.userId, true);
-      toast.show({ kind: 'success', title: `Muted ${p.name}` });
+      await moderateRoomParticipantMedia(activeRoom.roomId, p.userId, source, true);
+      toast.show({
+        kind: 'success',
+        title:
+          source === 'audio'
+            ? `Muted ${p.name}`
+            : source === 'camera'
+              ? `Turned off ${p.name}'s camera`
+              : `Stopped ${p.name}'s screen share`,
+      });
     } catch (err) {
       toast.show({
         kind: 'error',
-        title: 'Mute failed',
+        title: 'Moderation action failed',
         description: err instanceof ApiError ? err.message : 'Try again.',
       });
     } finally {
@@ -285,10 +567,7 @@ export function StudyRoomPanel({
     setBusyAction('lock');
     try {
       const res = await moderateLockRoom(activeRoom.roomId, !activeRoom.isLocked);
-      toast.show({
-        kind: 'success',
-        title: res.isLocked ? 'Room locked' : 'Room unlocked',
-      });
+      toast.show({ kind: 'success', title: res.isLocked ? 'Room locked' : 'Room unlocked' });
       void statusQuery.refetch();
       void qc.invalidateQueries({ queryKey: ['community', 'group-room', groupId] });
     } catch (err) {
@@ -321,15 +600,10 @@ export function StudyRoomPanel({
     }
   };
 
-  const videoParticipants = participants.filter((p) => p.videoEnabled || p.screenSharing);
-  const activeSpeaker =
-    videoParticipants.find((p) => p.screenSharing) ??
-    videoParticipants.find((p) => p.isSpeaking) ??
-    videoParticipants[0];
-
-  // Compact launcher card when not connected to this group's room
+  // Launcher card when not connected to this group's room
   if (!isConnectedHere) {
     const activeCount = status?.room?.activeCount ?? 0;
+    const activeCamCount = status?.activeCameraCount ?? 0;
     return (
       <>
         <Card className="p-4">
@@ -343,15 +617,25 @@ export function StudyRoomPanel({
                     : 'bg-primary-500/15 text-primary-600 dark:text-primary-400',
                 )}
               >
-                <Headphones className="h-5 w-5" aria-hidden="true" />
+                {status?.videoAllowed ? (
+                  <Video className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <Headphones className="h-5 w-5" aria-hidden="true" />
+                )}
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-sm font-bold text-fg">Live Voice Study Room</h2>
+                  <h2 className="font-display text-sm font-bold text-fg">
+                    {status?.videoAllowed ? 'Live Voice & Video Room' : 'Live Voice Study Room'}
+                  </h2>
                   {activeCount > 0 ? (
-                    <Badge tone="success">{activeCount} studying live</Badge>
+                    <Badge tone="success">
+                      {activeCount} live{activeCamCount > 0 ? ` · ${activeCamCount} cam` : ''}
+                    </Badge>
                   ) : (
-                    <Badge tone="neutral">Audio first</Badge>
+                    <Badge tone="neutral">
+                      {status?.videoAllowed ? 'Voice & Video' : 'Voice only'}
+                    </Badge>
                   )}
                   <Badge tone="neutral" className="text-[11px]">
                     Not recorded
@@ -360,9 +644,10 @@ export function StudyRoomPanel({
                 <p className="mt-0.5 text-xs font-medium text-muted">
                   {status?.unavailableReason
                     ? status.unavailableReason
-                    : activeCount > 0
-                      ? 'Join with your microphone muted by default. Group chat stays right beside you.'
-                      : 'Start a live voice room for group members. Audio-only by default to save mobile data.'}
+                    : status?.videoAllowed
+                      ? 'Preview your camera and mic before joining (both off by default). Chat stays right beside you.'
+                      : (status?.videoBlockedReason ??
+                        'Join with your microphone muted by default. Group chat stays right beside you.')}
                 </p>
               </div>
             </div>
@@ -376,21 +661,21 @@ export function StudyRoomPanel({
                   statusQuery.isLoading || !status?.available || connectionState === 'joining'
                 }
                 loading={connectionState === 'joining'}
-                onClick={() => void initiateJoin('audio')}
-                className="min-h-[44px] px-4"
+                onClick={openJoinFlow}
+                className="min-h-[44px] px-4 font-bold"
               >
-                <Headphones className="h-4 w-4" aria-hidden="true" />
-                {activeCount > 0 ? 'Join voice room' : 'Voice room'}
+                {status?.videoAllowed ? (
+                  <Video className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Headphones className="h-4 w-4" aria-hidden="true" />
+                )}
+                {activeCount > 0 ? 'Join study room' : 'Start study room'}
               </Button>
             </div>
           </div>
 
           {mediaError ? (
-            <MediaErrorBox
-              error={mediaError}
-              onDismiss={clearMediaError}
-              onRetry={() => void initiateJoin('audio')}
-            />
+            <MediaErrorBox error={mediaError} onDismiss={clearMediaError} onRetry={openJoinFlow} />
           ) : null}
         </Card>
 
@@ -401,16 +686,75 @@ export function StudyRoomPanel({
           retentionDays={status?.logRetentionDays ?? 30}
           groupName={groupName}
           onClose={() => setRulesModalOpen(false)}
-          onAccept={() => void initiateJoin(pendingMode, true)}
+          onAccept={() => {
+            setRulesModalOpen(false);
+            setPreJoinOpen(true);
+          }}
+        />
+
+        <PreJoinScreen
+          open={preJoinOpen}
+          groupName={groupName}
+          userName={user?.name ?? 'Student'}
+          userAvatarUrl={user?.avatarUrl}
+          videoAllowed={Boolean(status?.videoAllowed)}
+          videoBlockedReason={status?.videoBlockedReason}
+          activeCount={activeCount}
+          activeCameraCount={activeCamCount}
+          maxVideoParticipants={status?.maxVideoParticipants ?? 8}
+          joining={connectionState === 'joining'}
+          onClose={() => setPreJoinOpen(false)}
+          onJoin={(sel) => void executeJoin(sel, !status?.rulesAccepted)}
         />
       </>
     );
   }
 
-  // Active room UI (desktop full panel + phone bottom sheet with 44px+ Mute & Leave buttons)
-  const roomContent = (
-    <div className="flex flex-col gap-3">
-      {/* Header */}
+  // Active Room Stage Calculations
+  const screenSharer = participants.find((p) => p.screenSharing && p.screenElementTrack);
+  const pinnedParticipant = pinnedUserId
+    ? participants.find((p) => p.userId === pinnedUserId)
+    : undefined;
+  const featuredSpeaker =
+    pinnedParticipant ??
+    participants.find((p) => p.isSpeaking) ??
+    participants.find((p) => p.videoEnabled) ??
+    participants[0];
+
+  const selfParticipant = participants.find((p) => p.isLocal);
+  const visibleGridParticipants = selfViewMinimized
+    ? participants.filter((p) => !p.isLocal)
+    : participants;
+
+  // On mobile grid, show up to 4 visible tiles and put extras in a swipeable strip
+  const primaryMobileTiles = visibleGridParticipants.slice(0, 4);
+  const overflowMobileTiles = visibleGridParticipants.slice(4);
+
+  const renderTile = (p: MergedRoomParticipant, compact = false) => (
+    <ParticipantTile
+      key={p.userId}
+      participant={p}
+      compact={compact}
+      isPinned={pinnedUserId === p.userId}
+      isModerator={activeRoom.isModerator}
+      dataSaver={dataSaver}
+      busyAction={busyAction}
+      onPinToggle={() => {
+        const nextPin = pinnedUserId === p.userId ? null : p.userId;
+        setPinnedUserId(nextPin);
+        if (nextPin) setViewMode('speaker');
+      }}
+      onMinimizeSelf={p.isLocal ? () => setSelfViewMinimized(true) : undefined}
+      onVisibilityChange={(vis) => setTileVisibility(p.userId, vis)}
+      onReport={() => setReportTarget(p)}
+      onModMedia={(src) => void handleModMedia(p, src)}
+      onModRemove={() => void handleModRemove(p)}
+    />
+  );
+
+  const roomInner = (
+    <div className="flex h-full flex-col gap-3">
+      {/* Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <span
@@ -426,7 +770,7 @@ export function StudyRoomPanel({
             ) : (
               <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            {connectionState === 'reconnecting' ? 'Reconnecting…' : 'Live Voice Room'}
+            {connectionState === 'reconnecting' ? 'Reconnecting…' : 'Live Study Room'}
           </span>
 
           <Badge tone="neutral" className="font-semibold">
@@ -442,19 +786,73 @@ export function StudyRoomPanel({
               className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400"
               aria-hidden="true"
             />
-            This room is not recorded
+            This room is not recorded · Do not record without consent
           </button>
 
           {activeRoom.isLocked ? (
             <Badge tone="warning" className="inline-flex items-center gap-1">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              Locked
+              <Lock className="h-3 w-3" aria-hidden="true" /> Locked
             </Badge>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Shared focus timer ("Study together") */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* Layout switcher (Grid / Speaker) */}
+          <div className="inline-flex rounded-full border border-line bg-surface p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('grid');
+                setPinnedUserId(null);
+              }}
+              aria-pressed={viewMode === 'grid'}
+              className={cn(
+                'inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition',
+                viewMode === 'grid' ? 'bg-primary-600 text-onPrimary' : 'text-fg hover:bg-surface2',
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('speaker')}
+              aria-pressed={viewMode === 'speaker'}
+              className={cn(
+                'inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition',
+                viewMode === 'speaker'
+                  ? 'bg-primary-600 text-onPrimary'
+                  : 'text-fg hover:bg-surface2',
+              )}
+            >
+              <UserSquare2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Speaker
+            </button>
+          </div>
+
+          <Button
+            size="sm"
+            variant={dataSaver ? 'primary' : 'secondary'}
+            pill
+            onClick={() => void toggleDataSaver()}
+            aria-pressed={dataSaver}
+            className="min-h-[36px]"
+          >
+            Data saver: {dataSaver ? 'On' : 'Off'}
+          </Button>
+
+          {!dataSaver ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              pill
+              onClick={() => void switchToAudioOnly()}
+              className="min-h-[36px]"
+            >
+              Audio only
+            </Button>
+          ) : null}
+
           {focusRemainingSec > 0 ? (
             <Badge tone="success" className="inline-flex items-center gap-1.5 px-3 py-1 font-bold">
               <Timer className="h-3.5 w-3.5" aria-hidden="true" />
@@ -467,7 +865,7 @@ export function StudyRoomPanel({
               variant="secondary"
               pill
               onClick={() => void onStartFocus()}
-              className="min-h-[38px]"
+              className="min-h-[36px]"
             >
               <Timer className="h-3.5 w-3.5" aria-hidden="true" />
               Study together (25m)
@@ -482,14 +880,14 @@ export function StudyRoomPanel({
                 pill
                 disabled={busyAction === 'lock'}
                 onClick={() => void handleToggleLock()}
-                className="min-h-[38px]"
+                className="min-h-[36px]"
               >
                 {activeRoom.isLocked ? (
                   <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
                 ) : (
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                {activeRoom.isLocked ? 'Unlock' : 'Lock room'}
+                {activeRoom.isLocked ? 'Unlock' : 'Lock'}
               </Button>
               <Button
                 size="sm"
@@ -497,7 +895,7 @@ export function StudyRoomPanel({
                 pill
                 disabled={busyAction === 'end'}
                 onClick={() => void handleEndRoom()}
-                className="min-h-[38px]"
+                className="min-h-[36px]"
               >
                 End room
               </Button>
@@ -506,14 +904,61 @@ export function StudyRoomPanel({
         </div>
       </div>
 
-      {/* Expandable plain-language privacy note */}
+      {/* Expandable privacy notice */}
       {privacyExpanded ? (
         <div className="rounded-xl border border-line bg-surface2/80 p-3 text-xs font-medium text-fg">
           <p>{activeRoom.privacyNote}</p>
           <p className="mt-1 text-muted">
-            Attendance log retention: {activeRoom.logRetentionDays} days. Audio and video streams
-            are never recorded or transcribed.
+            Attendance log retention: {activeRoom.logRetentionDays} days. Never record or screenshot
+            without consent.
           </p>
+        </div>
+      ) : null}
+
+      {/* Screen sharing active banner */}
+      {screenSharing ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary-500/40 bg-primary-600/15 px-3.5 py-2 text-xs font-bold text-fg"
+        >
+          <span className="inline-flex items-center gap-2">
+            <MonitorUp
+              className="h-4 w-4 text-primary-600 dark:text-primary-400"
+              aria-hidden="true"
+            />
+            You are sharing your screen
+          </span>
+          <Button size="sm" variant="danger" pill onClick={() => void toggleScreenShare()}>
+            <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
+            Stop sharing
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Weak connection auto-fallback notice */}
+      {weakConnectionPausedVideo ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/15 px-3.5 py-2 text-xs font-semibold text-fg"
+        >
+          <span>Your connection is weak, video paused. Voice stays active.</span>
+          <button
+            type="button"
+            onClick={dismissWeakConnectionNotice}
+            className="rounded px-2 py-0.5 text-xs underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
+      {/* Video cap / switch banner (voice still active) */}
+      {!activeRoom.canUseVideo && activeRoom.videoBlockedReason ? (
+        <div
+          role="status"
+          className="rounded-xl border border-line bg-surface2/70 px-3.5 py-2 text-xs font-semibold text-fg"
+        >
+          {activeRoom.videoBlockedReason}
         </div>
       ) : null}
 
@@ -527,7 +972,12 @@ export function StudyRoomPanel({
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => void initiateJoin(cameraOn ? 'video' : 'audio', true)}
+            onClick={() =>
+              void executeJoin(
+                { micEnabled: !micMuted, cameraEnabled: cameraOn, audioOnlyMode: dataSaver },
+                true,
+              )
+            }
           >
             Reconnect now
           </Button>
@@ -538,205 +988,138 @@ export function StudyRoomPanel({
         <MediaErrorBox
           error={mediaError}
           onDismiss={clearMediaError}
-          onRetry={() => void toggleMic()}
+          onRetry={() => void toggleCamera(false)}
         />
       ) : null}
 
-      {/* Phase 2 Video & Screen Share Stage (University groups only when video tracks exist) */}
-      {videoParticipants.length > 0 && !dataSaver ? (
-        <div className="space-y-2 rounded-2xl border border-line/70 bg-surface2/50 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-fg">Video Stage · 360p Adaptive</span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                aria-pressed={viewMode === 'grid'}
-                className={cn(
-                  'inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition',
-                  viewMode === 'grid'
-                    ? 'bg-primary-600 text-onPrimary'
-                    : 'bg-surface text-fg hover:bg-surface2',
-                )}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                Grid
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('speaker')}
-                aria-pressed={viewMode === 'speaker'}
-                className={cn(
-                  'inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition',
-                  viewMode === 'speaker'
-                    ? 'bg-primary-600 text-onPrimary'
-                    : 'bg-surface text-fg hover:bg-surface2',
-                )}
-              >
-                <UserSquare2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Speaker
-              </button>
+      {/* Main Stage: Screen Share OR Speaker View OR Unified Participant Tile Grid */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {screenSharer ? (
+          <div className="grid gap-3 lg:grid-cols-4">
+            <div className="relative aspect-video overflow-hidden rounded-2xl border border-line bg-black lg:col-span-3">
+              <VideoTrackView
+                track={screenSharer.screenElementTrack}
+                label={`${screenSharer.name} shared screen`}
+                contain
+              />
+              <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
+                <span className="rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-white">
+                  {screenSharer.name} is sharing their screen
+                </span>
+                {activeRoom.isModerator && !screenSharer.isLocal ? (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    pill
+                    onClick={() => void handleModMedia(screenSharer, 'screen_share')}
+                  >
+                    Stop share
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
+              {visibleGridParticipants.map((p) => renderTile(p, true))}
             </div>
           </div>
+        ) : viewMode === 'speaker' && featuredSpeaker ? (
+          <div className="grid gap-3 lg:grid-cols-4">
+            <div className="lg:col-span-3">{renderTile(featuredSpeaker, false)}</div>
+            <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
+              {visibleGridParticipants
+                .filter((p) => p.userId !== featuredSpeaker.userId)
+                .map((p) => renderTile(p, true))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {/* Desktop unified tile grid */}
+            <div
+              className={cn(
+                'hidden gap-3 md:grid',
+                visibleGridParticipants.length <= 1
+                  ? 'mx-auto max-w-xl grid-cols-1'
+                  : visibleGridParticipants.length <= 4
+                    ? 'grid-cols-2'
+                    : 'grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+              )}
+            >
+              {visibleGridParticipants.map((p) => renderTile(p, false))}
+            </div>
 
-          {viewMode === 'speaker' && activeSpeaker ? (
-            <div className="space-y-2">
-              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-line bg-black">
-                <VideoTrackView
-                  track={activeSpeaker.screenElementTrack ?? activeSpeaker.videoElementTrack}
-                  label={`${activeSpeaker.name} ${activeSpeaker.screenSharing ? 'screen share' : 'camera'}`}
-                  mirrored={activeSpeaker.isLocal && !activeSpeaker.screenSharing}
-                />
-                <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2.5 py-0.5 text-xs font-semibold text-white">
-                  {activeSpeaker.name}
-                  {activeSpeaker.screenSharing ? ' (Sharing screen)' : ''}
-                </span>
+            {/* Mobile grid: up to 4 visible tiles + swipeable strip for extras */}
+            <div className="space-y-2.5 md:hidden">
+              <div
+                className={cn(
+                  'grid gap-2',
+                  primaryMobileTiles.length <= 1 ? 'grid-cols-1' : 'grid-cols-2',
+                )}
+              >
+                {primaryMobileTiles.map((p) => renderTile(p, false))}
               </div>
-              {videoParticipants.length > 1 ? (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {videoParticipants
-                    .filter((p) => p.userId !== activeSpeaker.userId)
-                    .map((p) => (
-                      <div
-                        key={p.userId}
-                        className="relative aspect-video overflow-hidden rounded-lg border border-line bg-black"
-                      >
-                        <VideoTrackView
-                          track={p.videoElementTrack}
-                          label={`${p.name} camera`}
-                          mirrored={p.isLocal}
-                        />
-                        <span className="absolute bottom-1 left-1 truncate rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                          {p.name}
-                        </span>
-                      </div>
-                    ))}
+              {overflowMobileTiles.length > 0 ? (
+                <div
+                  aria-label="More participants"
+                  className="flex snap-x gap-2 overflow-x-auto pb-1"
+                >
+                  {overflowMobileTiles.map((p) => renderTile(p, true))}
                 </div>
               ) : null}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {videoParticipants.map((p) => (
-                <div
-                  key={p.userId}
-                  className={cn(
-                    'relative aspect-video overflow-hidden rounded-xl border bg-black',
-                    p.isSpeaking ? 'border-2 border-success' : 'border-line',
-                  )}
-                >
-                  <VideoTrackView
-                    track={p.screenElementTrack ?? p.videoElementTrack}
-                    label={`${p.name} video`}
-                    mirrored={p.isLocal && !p.screenSharing}
-                  />
-                  <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2.5 py-0.5 text-xs font-semibold text-white">
-                    {p.name}
-                    {p.screenSharing ? ' (Screen)' : ''}
-                  </span>
+          </div>
+        )}
+
+        {/* Minimized Self-View restore pill */}
+        {selfViewMinimized && selfParticipant ? (
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setSelfViewMinimized(false)}
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-line bg-surface px-3 text-xs font-bold text-fg shadow-sm hover:bg-surface2"
+            >
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Show self view ({cameraOn ? 'Camera on' : 'Camera off'})
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Collapsible People Drawer */}
+      {peopleDrawerOpen ? (
+        <div className="rounded-xl border border-line bg-surface2/70 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-bold text-fg">Participants ({participants.length})</span>
+            <button
+              type="button"
+              onClick={() => setPeopleDrawerOpen(false)}
+              aria-label="Close participants list"
+              className="rounded p-1 text-muted hover:text-fg"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="max-h-40 space-y-1.5 overflow-y-auto text-xs">
+            {participants.map((p) => (
+              <div
+                key={p.userId}
+                className="flex items-center justify-between gap-2 rounded-lg bg-surface px-2.5 py-1.5"
+              >
+                <span className="font-semibold text-fg">
+                  {p.name}
+                  {p.isLocal ? ' (You)' : ''}
+                </span>
+                <div className="flex items-center gap-1.5 text-[11px] text-muted">
+                  <span>{p.audioMuted ? 'Muted' : 'Mic on'}</span>
+                  <span>·</span>
+                  <span>{p.videoEnabled ? 'Cam on' : 'Cam off'}</span>
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
 
-      {/* Participants List */}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {participants.map((p) => (
-          <div
-            key={p.userId}
-            className={cn(
-              'flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition',
-              p.isSpeaking
-                ? 'border-success bg-success/10 shadow-sm'
-                : 'border-line/70 bg-surface/80',
-            )}
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div
-                className={cn('relative rounded-full p-0.5', p.isSpeaking && 'ring-2 ring-success')}
-              >
-                <Avatar name={p.name} src={p.avatarUrl} size="sm" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-bold text-fg">
-                    {p.name}
-                    {p.isLocal ? ' (You)' : ''}
-                  </span>
-                  {p.role === 'owner' || p.role === 'moderator' ? (
-                    <Badge tone="neutral" className="text-[10px]">
-                      {p.role === 'owner' ? 'Host' : 'Mod'}
-                    </Badge>
-                  ) : null}
-                </div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-muted">
-                  {p.audioMuted ? (
-                    <span className="inline-flex items-center gap-0.5">
-                      <MicOff className="h-3 w-3" aria-hidden="true" /> Muted
-                    </span>
-                  ) : p.isSpeaking ? (
-                    <span className="inline-flex items-center gap-0.5 font-semibold text-success">
-                      <Mic className="h-3 w-3" aria-hidden="true" /> Speaking
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-0.5">
-                      <Mic className="h-3 w-3" aria-hidden="true" /> Mic on
-                    </span>
-                  )}
-                  {p.handRaised ? (
-                    <span className="inline-flex items-center gap-0.5 font-semibold text-warning">
-                      · <Hand className="h-3 w-3" aria-hidden="true" /> Hand up
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
-            {!p.isLocal ? (
-              <div className="flex shrink-0 items-center gap-1">
-                {activeRoom.isModerator ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void handleModMute(p)}
-                      disabled={busyAction === `mute:${p.userId}`}
-                      aria-label={`Mute ${p.name}`}
-                      title={`Mute ${p.name}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-fg transition hover:bg-surface2"
-                    >
-                      <MicOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    {p.role !== 'owner' ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleModRemove(p)}
-                        disabled={busyAction === `remove:${p.userId}`}
-                        aria-label={`Remove and ban ${p.name}`}
-                        title={`Remove ${p.name} from room`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-danger/40 bg-danger/10 text-danger transition hover:bg-danger/20"
-                      >
-                        <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setReportTarget(p)}
-                  aria-label={`Report or block ${p.name}`}
-                  title={`Report or block ${p.name}`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-muted transition hover:bg-surface2 hover:text-danger"
-                >
-                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ))}
-      </div>
-
-      {/* Controls Bar (all 44px+ tap targets) */}
+      {/* Bottom Thumb-Friendly Controls Bar (Icons + Labels, 44px+ targets) */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -744,7 +1127,7 @@ export function StudyRoomPanel({
             pill
             onClick={() => void toggleMic()}
             aria-pressed={!micMuted}
-            className="min-h-[44px] px-4 font-bold"
+            className="min-h-[44px] px-3.5 font-bold"
           >
             {micMuted ? (
               <MicOff className="h-4 w-4" aria-hidden="true" />
@@ -755,55 +1138,88 @@ export function StudyRoomPanel({
           </Button>
 
           <Button
-            variant={handRaised ? 'primary' : 'secondary'}
+            variant={cameraOn ? 'primary' : 'secondary'}
             pill
-            onClick={() => void toggleHandRaised()}
-            aria-pressed={handRaised}
-            className="min-h-[44px] px-4"
+            disabled={!activeRoom.canUseVideo && !cameraOn}
+            title={activeRoom.videoBlockedReason ?? undefined}
+            onClick={() => void toggleCamera(false)}
+            aria-pressed={cameraOn}
+            className="min-h-[44px] px-3.5 font-bold"
           >
-            <Hand className="h-4 w-4" aria-hidden="true" />
-            {handRaised ? 'Lower hand' : 'Raise hand'}
+            {cameraOn ? (
+              <Video className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <VideoOff className="h-4 w-4" aria-hidden="true" />
+            )}
+            {cameraOn ? 'Camera on' : 'Camera'}
           </Button>
 
-          {activeRoom.canUseVideo ? (
+          {cameraOn ? (
             <Button
-              variant={cameraOn ? 'primary' : 'secondary'}
+              variant="secondary"
               pill
-              onClick={() => void toggleCamera(false)}
-              aria-pressed={cameraOn}
-              className="min-h-[44px] px-4"
+              onClick={() => void flipCamera()}
+              aria-label="Switch front or back camera"
+              className="min-h-[44px] px-3 md:hidden"
             >
-              {cameraOn ? (
-                <Video className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <VideoOff className="h-4 w-4" aria-hidden="true" />
-              )}
-              {cameraOn ? 'Camera on' : 'Camera'}
+              <RefreshCcw className="h-4 w-4" aria-hidden="true" />
+              Flip
             </Button>
           ) : null}
 
-          {activeRoom.canScreenShare ? (
+          {activeRoom.canScreenShare && screenShareCapable ? (
             <Button
               variant={screenSharing ? 'primary' : 'secondary'}
               pill
               onClick={() => void toggleScreenShare()}
               aria-pressed={screenSharing}
-              className="min-h-[44px] px-4"
+              className="min-h-[44px] px-3.5"
             >
-              <MonitorUp className="h-4 w-4" aria-hidden="true" />
-              {screenSharing ? 'Stop sharing' : 'Share screen'}
+              {screenSharing ? (
+                <MonitorOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <MonitorUp className="h-4 w-4" aria-hidden="true" />
+              )}
+              {screenSharing ? 'Stop share' : 'Share screen'}
             </Button>
           ) : null}
 
           <Button
-            variant={dataSaver ? 'primary' : 'secondary'}
+            variant={handRaised ? 'primary' : 'secondary'}
             pill
-            onClick={() => void toggleDataSaver()}
-            aria-pressed={dataSaver}
-            className="min-h-[44px] px-4"
+            onClick={() => void toggleHandRaised()}
+            aria-pressed={handRaised}
+            className="min-h-[44px] px-3.5"
           >
-            Data saver: {dataSaver ? 'On' : 'Off'}
+            <Hand className="h-4 w-4" aria-hidden="true" />
+            {handRaised ? 'Lower hand' : 'Raise hand'}
           </Button>
+
+          <Button
+            variant={peopleDrawerOpen ? 'primary' : 'secondary'}
+            pill
+            onClick={() => setPeopleDrawerOpen((v) => !v)}
+            aria-pressed={peopleDrawerOpen}
+            className="min-h-[44px] px-3.5"
+          >
+            <Users className="h-4 w-4" aria-hidden="true" />
+            People ({participants.length})
+          </Button>
+
+          {onFocusChat ? (
+            <Button
+              variant="secondary"
+              pill
+              onClick={() => {
+                setMobileFullscreen(false);
+                onFocusChat();
+              }}
+              className="min-h-[44px] px-3.5"
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Chat
+            </Button>
+          ) : null}
         </div>
 
         <Button
@@ -813,7 +1229,7 @@ export function StudyRoomPanel({
           className="min-h-[44px] px-5 font-bold"
         >
           <PhoneOff className="h-4 w-4" aria-hidden="true" />
-          Leave room
+          Leave
         </Button>
       </div>
     </div>
@@ -821,62 +1237,49 @@ export function StudyRoomPanel({
 
   return (
     <>
-      {/* Desktop: inline full glass card alongside/above group chat */}
-      <Card className="hidden p-4 sm:p-5 md:block">{roomContent}</Card>
+      {/* Desktop: inline glass panel alongside/above chat */}
+      <Card className="hidden p-4 sm:p-5 md:block">{roomInner}</Card>
 
-      {/* Mobile: sticky bottom sheet with big 44px+ Mute & Leave controls */}
+      {/* Mobile: full-screen room with minimize to chat toggle */}
       <div className="md:hidden">
-        <Card className="p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden="true" />
-              <span className="text-xs font-bold text-fg">
-                Live Voice Room · {participants.length} in room
-              </span>
+        {!mobileFullscreen ? (
+          <Card className="p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden="true" />
+                <span className="text-xs font-bold text-fg">
+                  Live Room · {participants.length} in room
+                </span>
+              </div>
+              <Button size="sm" variant="primary" pill onClick={() => setMobileFullscreen(true)}>
+                Open room
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={() => setMobileSheetExpanded((v) => !v)}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-fg"
-            >
-              {mobileSheetExpanded ? (
-                <>
-                  Hide sheet <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                </>
-              ) : (
-                <>
-                  Open room <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                </>
-              )}
-            </button>
-          </div>
-        </Card>
-
-        {mobileSheetExpanded ? (
+          </Card>
+        ) : (
           <div
-            role="region"
-            aria-label="Mobile live study room sheet"
-            className="glass-card fixed inset-x-2 bottom-[74px] z-40 max-h-[72vh] overflow-y-auto rounded-2xl border border-line p-4 shadow-2xl"
+            role="dialog"
+            aria-label={`${groupName} live study room`}
+            className="glass-card fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface/95 p-3 pb-5"
           >
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wide text-muted">
-                {groupName} · Live Room
-              </span>
+              <span className="truncate text-sm font-bold text-fg">{groupName}</span>
               <button
                 type="button"
-                aria-label="Minimize room sheet"
-                onClick={() => setMobileSheetExpanded(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-fg"
+                aria-label="Minimize to group chat"
+                onClick={() => setMobileFullscreen(false)}
+                className="inline-flex h-10 items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-fg"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Chat
               </button>
             </div>
-            {roomContent}
+            <div className="min-h-0 flex-1">{roomInner}</div>
           </div>
-        ) : null}
+        )}
       </div>
 
-      {/* Mobile Data Video Warning Modal */}
+      {/* Mobile Data Video Confirmation Modal */}
       <Modal
         open={pendingMobileVideoConfirm}
         onClose={cancelMobileVideoConfirm}
@@ -884,8 +1287,8 @@ export function StudyRoomPanel({
       >
         <div className="space-y-4 text-sm text-fg">
           <p>
-            You appear to be on a mobile or limited data connection. Video is capped at{' '}
-            <strong>360p</strong> to save data, but voice-only uses much less bandwidth.
+            <strong>Video uses more data. Use Wi-Fi if you can.</strong> Video on mobile data is
+            capped at <strong>360p (15 fps)</strong> to save bandwidth, or you can stay audio-only.
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" pill onClick={cancelMobileVideoConfirm}>
@@ -907,8 +1310,8 @@ export function StudyRoomPanel({
         {reportTarget ? (
           <div className="space-y-4">
             <p className="text-xs font-medium text-muted">
-              Your report goes straight to the LearnSpace moderation queue with room context (group,
-              time, and participant list).
+              Reports go to the admin moderation queue with group, timestamp, and participants. No
+              video or audio content is stored.
             </p>
             <div className="space-y-1.5">
               <label htmlFor="room-report-reason" className="block text-xs font-bold text-fg">
@@ -1007,6 +1410,7 @@ function RulesModal({
             ? rules
             : [
                 'Be respectful and stay focused on studying together.',
+                'Camera use is always optional — never pressure anyone to turn on their camera.',
                 'No harassment, hate speech, bullying, or disruptive behaviour.',
                 'No recording, screen-capturing, or screenshots without clear consent.',
                 'Do not share private personal details (phone numbers, addresses, passwords).',
@@ -1034,7 +1438,7 @@ function RulesModal({
             Cancel
           </Button>
           <Button variant="primary" pill onClick={onAccept} className="min-h-[44px] px-5">
-            I agree · Join muted
+            I agree · Continue to preview
           </Button>
         </div>
       </div>

@@ -12,7 +12,11 @@ import {
 } from '../admin/admin.logging';
 import type { CommunityRealtimeHub } from '../community/community.realtime';
 import { sanitizeCommunityText } from '../community/community.safety';
-import { RtcUnavailableError, type RtcProviderAdapter } from './rtc.adapter';
+import {
+  RtcUnavailableError,
+  type RtcProviderAdapter,
+  type RtcTrackModerationSource,
+} from './rtc.adapter';
 import type {
   AdminUpdateRoomSettingsInput,
   CreateRoomSessionInput,
@@ -26,6 +30,7 @@ export const ROOM_PRIVACY_NOTE =
 
 export const ROOM_COMMUNITY_RULES = [
   'Be respectful and stay focused on studying together.',
+  'Camera use is always optional — never pressure anyone to turn on their camera.',
   'No harassment, hate speech, bullying, or disruptive behaviour.',
   'No recording, screen-capturing, or taking screenshots of other members without their clear consent.',
   'Do not share private personal details (phone numbers, home addresses, passwords, or financial info).',
@@ -66,6 +71,8 @@ export interface RoomParticipantSummary {
   role: StudyGroupMemberRole;
   joinedAt: string;
   usedVideo: boolean;
+  cameraEnabled: boolean;
+  screenSharing: boolean;
   handRaised: boolean;
   mutedByMod: boolean;
 }
@@ -75,6 +82,7 @@ export interface GroupRoomStatus {
   unavailableReason: string | null;
   voiceAllowed: boolean;
   videoAllowed: boolean;
+  videoBlockedReason: string | null;
   screenShareAllowed: boolean;
   rulesAccepted: boolean;
   rules: string[];
@@ -82,6 +90,8 @@ export interface GroupRoomStatus {
   logRetentionDays: number;
   maxAudioParticipants: number;
   maxVideoParticipants: number;
+  activeCameraCount: number;
+  dailyVideoMinutesRemaining: number;
   userRole: StudyGroupMemberRole;
   isModerator: boolean;
   learnerScope: LearnerType;
@@ -92,6 +102,7 @@ export interface GroupRoomStatus {
     isLocked: boolean;
     recordingEnabled: false;
     activeCount: number;
+    activeCameraCount: number;
     startedAt: string;
     participants: RoomParticipantSummary[];
   } | null;
@@ -112,11 +123,14 @@ export interface JoinRoomResult {
   isLocked: boolean;
   isModerator: boolean;
   canUseVideo: boolean;
+  videoBlockedReason: string | null;
   canScreenShare: boolean;
   recordingEnabled: false;
   privacyNote: string;
   logRetentionDays: number;
   maxParticipants: number;
+  maxVideoParticipants: number;
+  activeCameraCount: number;
   participants: RoomParticipantSummary[];
 }
 
@@ -390,6 +404,50 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       settings.roomMonthlyMinutesCap,
       settings.roomMonthlyAlertSentMonth,
     );
+    await maybeSendMonthlyVideoCap80Alert(
+      monthly.videoMinutes,
+      settings.roomMonthlyVideoMinutesCap,
+      settings.roomMonthlyVideoAlertSentMonth,
+    );
+  }
+
+  async function maybeSendMonthlyVideoCap80Alert(
+    videoMinutes: number,
+    videoCap: number,
+    sentMonth: string | null,
+  ) {
+    const currentMonth = monthKey();
+    if (videoCap <= 0 || sentMonth === currentMonth) return;
+    if (videoMinutes < Math.floor(videoCap * 0.8)) return;
+
+    try {
+      await prisma.appSettings.update({
+        where: { id: 'global' },
+        data: { roomMonthlyVideoAlertSentMonth: currentMonth },
+      });
+      invalidateAppSettingsCache();
+
+      const admins = await prisma.user.findMany({
+        where: { role: { in: ['admin', 'super_admin'] }, status: 'active' },
+        select: { id: true },
+      });
+      for (const adm of admins) {
+        await prisma.notification
+          .create({
+            data: {
+              userId: adm.id,
+              type: 'system',
+              title: 'Live study room video reached 80% of monthly cap',
+              body: `Monthly video usage is at ${videoMinutes.toLocaleString()} / ${videoCap.toLocaleString()} participant-minutes. New video will auto-pause at 100% while voice remains active.`,
+              occurrenceKey: `room-video-cap-80:${currentMonth}`,
+              actionUrl: '/admin/live-rooms',
+            },
+          })
+          .catch(() => undefined);
+      }
+    } catch (err) {
+      logger.warn({ err }, 'Failed to dispatch 80% monthly video cap alert');
+    }
   }
 
   async function listActiveParticipantsForRoom(
@@ -413,6 +471,8 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         role: roleMap.get(l.userId) ?? 'member',
         joinedAt: l.joinedAt.toISOString(),
         usedVideo: l.usedVideo,
+        cameraEnabled: Boolean(l.cameraEnabled),
+        screenSharing: Boolean(l.screenSharing),
         handRaised: l.handRaised,
         mutedByMod: l.mutedByMod,
       });
@@ -514,21 +574,63 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       };
     }
     const videoAllowed = Boolean(settings.featureUniVideoRooms);
+    const screenShareAllowed = Boolean(settings.featureUniScreenShare);
     if (requestedMode === 'video' && !videoAllowed) {
       return {
         voiceAllowed: true,
         videoAllowed: false,
-        screenShareAllowed: false,
-        blockReason:
-          'Video is currently disabled by administrators. You can still join with voice.',
+        screenShareAllowed,
+        blockReason: null,
       };
     }
     return {
       voiceAllowed: true,
       videoAllowed,
-      screenShareAllowed: videoAllowed,
+      screenShareAllowed,
       blockReason: null,
     };
+  }
+
+  function evaluateVideoQuota(params: {
+    videoAllowedByPolicy: boolean;
+    learnerScope: LearnerType;
+    monthlyVideoMinutes: number;
+    monthlyVideoCap: number;
+    userDailyVideoMinutes: number;
+    userDailyVideoCap: number;
+    activeCameraCount: number;
+    maxVideoParticipants: number;
+    alreadyCameraOn: boolean;
+  }): { canUseVideo: boolean; videoBlockedReason: string | null } {
+    if (!params.videoAllowedByPolicy) {
+      return {
+        canUseVideo: false,
+        videoBlockedReason:
+          params.learnerScope === 'shs'
+            ? 'Video is disabled for SHS study rooms.'
+            : 'Video is currently turned off by administrators — voice rooms remain available.',
+      };
+    }
+    if (params.monthlyVideoCap > 0 && params.monthlyVideoMinutes >= params.monthlyVideoCap) {
+      return {
+        canUseVideo: false,
+        videoBlockedReason:
+          'Monthly video allowance reached — voice rooms are still open while video is paused.',
+      };
+    }
+    if (params.userDailyVideoCap > 0 && params.userDailyVideoMinutes >= params.userDailyVideoCap) {
+      return {
+        canUseVideo: false,
+        videoBlockedReason: `You reached your daily video limit (${params.userDailyVideoCap} min). Voice stays open.`,
+      };
+    }
+    if (!params.alreadyCameraOn && params.activeCameraCount >= params.maxVideoParticipants) {
+      return {
+        canUseVideo: false,
+        videoBlockedReason: `Camera limit reached (${params.maxVideoParticipants} active cameras). You can study in audio-only mode.`,
+      };
+    }
+    return { canUseVideo: true, videoBlockedReason: null };
   }
 
   return {
@@ -559,6 +661,23 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       const monthly = await getMonthlyMinutesUsed();
       const monthlyCapHit = monthly.totalMinutes >= settings.roomMonthlyMinutesCap;
       const providerReady = rtc.isConfigured();
+      const today = utcDayDate();
+      const userDaily = await prisma.studyRoomUsageDaily.findUnique({
+        where: { userId_day: { userId, day: today } },
+      });
+      const activeCameraCount = participants.filter((p) => p.cameraEnabled).length;
+      const alreadyCameraOn = participants.some((p) => p.userId === userId && p.cameraEnabled);
+      const videoQuota = evaluateVideoQuota({
+        videoAllowedByPolicy: policy.videoAllowed,
+        learnerScope: group.community.learnerScope,
+        monthlyVideoMinutes: monthly.videoMinutes,
+        monthlyVideoCap: settings.roomMonthlyVideoMinutesCap,
+        userDailyVideoMinutes: userDaily?.videoMinutes ?? 0,
+        userDailyVideoCap: settings.roomDailyUserVideoMinutes,
+        activeCameraCount,
+        maxVideoParticipants: settings.roomMaxVideoParticipants,
+        alreadyCameraOn,
+      });
 
       let unavailableReason: string | null = policy.blockReason;
       if (!providerReady) {
@@ -572,7 +691,8 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         available: providerReady && !monthlyCapHit && policy.voiceAllowed,
         unavailableReason,
         voiceAllowed: policy.voiceAllowed,
-        videoAllowed: policy.videoAllowed,
+        videoAllowed: videoQuota.canUseVideo,
+        videoBlockedReason: videoQuota.videoBlockedReason,
         screenShareAllowed: policy.screenShareAllowed,
         rulesAccepted: Boolean(user.roomRulesAcceptedAt),
         rules: ROOM_COMMUNITY_RULES,
@@ -580,6 +700,11 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         logRetentionDays: settings.roomLogRetentionDays,
         maxAudioParticipants: settings.roomMaxAudioParticipants,
         maxVideoParticipants: settings.roomMaxVideoParticipants,
+        activeCameraCount,
+        dailyVideoMinutesRemaining: Math.max(
+          0,
+          settings.roomDailyUserVideoMinutes - (userDaily?.videoMinutes ?? 0),
+        ),
         userRole: membership.role,
         isModerator: membership.role === 'owner' || membership.role === 'moderator',
         learnerScope: group.community.learnerScope,
@@ -591,6 +716,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
               isLocked: activeRoom.isLocked,
               recordingEnabled: false,
               activeCount: participants.length,
+              activeCameraCount,
               startedAt: activeRoom.startedAt.toISOString(),
               participants,
             }
@@ -698,12 +824,24 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       }
 
       const alreadyInRoom = participants.some((p) => p.userId === userId);
+      const activeCameraCount = participants.filter((p) => p.cameraEnabled).length;
+      const alreadyCameraOn = participants.some((p) => p.userId === userId && p.cameraEnabled);
+      const videoQuota = evaluateVideoQuota({
+        videoAllowedByPolicy: policy.videoAllowed,
+        learnerScope: group.community.learnerScope,
+        monthlyVideoMinutes: monthly.videoMinutes,
+        monthlyVideoCap: settings.roomMonthlyVideoMinutesCap,
+        userDailyVideoMinutes: userDaily?.videoMinutes ?? 0,
+        userDailyVideoCap: settings.roomDailyUserVideoMinutes,
+        activeCameraCount,
+        maxVideoParticipants: settings.roomMaxVideoParticipants,
+        alreadyCameraOn,
+      });
+
       const effectiveMode: 'audio' | 'video' =
-        input.mode === 'video' && policy.videoAllowed ? 'video' : (room?.mode ?? 'audio');
-      const maxParticipants =
-        effectiveMode === 'video'
-          ? settings.roomMaxVideoParticipants
-          : settings.roomMaxAudioParticipants;
+        input.mode === 'video' && videoQuota.canUseVideo ? 'video' : (room?.mode ?? 'audio');
+      // Rooms always admit up to maxAudioParticipants (20); camera publishing is capped at maxVideoParticipants (8)
+      const maxParticipants = settings.roomMaxAudioParticipants;
 
       if (!room) {
         // Rate limits on creating new rooms per group & per user per day
@@ -778,12 +916,6 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           );
         }
         if (effectiveMode === 'video' && room.mode !== 'video') {
-          if (participants.length + (alreadyInRoom ? 0 : 1) > settings.roomMaxVideoParticipants) {
-            throw new AppError(
-              'ROOM_LIMIT_EXCEEDED',
-              `Video mode is limited to ${settings.roomMaxVideoParticipants} participants.`,
-            );
-          }
           room = await prisma.studyRoom.update({
             where: { id: room.id },
             data: { mode: 'video' },
@@ -799,7 +931,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           identity: user.id,
           name: user.name,
           canPublishAudio: true,
-          canPublishVideo: policy.videoAllowed,
+          canPublishVideo: videoQuota.canUseVideo,
           canPublishScreen: policy.screenShareAllowed,
           canSubscribe: true,
           isModerator,
@@ -882,12 +1014,15 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         mode: room.mode,
         isLocked: room.isLocked,
         isModerator,
-        canUseVideo: policy.videoAllowed,
+        canUseVideo: videoQuota.canUseVideo,
+        videoBlockedReason: videoQuota.videoBlockedReason,
         canScreenShare: policy.screenShareAllowed,
         recordingEnabled: false,
         privacyNote: ROOM_PRIVACY_NOTE,
         logRetentionDays: settings.roomLogRetentionDays,
         maxParticipants,
+        maxVideoParticipants: settings.roomMaxVideoParticipants,
+        activeCameraCount: participants.filter((p) => p.cameraEnabled).length,
         participants,
       };
     },
@@ -938,12 +1073,26 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       }
 
       const isModerator = membership.role === 'owner' || membership.role === 'moderator';
+      const activeCameraCount = participants.filter((p) => p.cameraEnabled).length;
+      const alreadyCameraOn = participants.some((p) => p.userId === userId && p.cameraEnabled);
+      const videoQuota = evaluateVideoQuota({
+        videoAllowedByPolicy: policy.videoAllowed,
+        learnerScope: group.community.learnerScope,
+        monthlyVideoMinutes: monthly.videoMinutes,
+        monthlyVideoCap: settings.roomMonthlyVideoMinutesCap,
+        userDailyVideoMinutes: userDaily?.videoMinutes ?? 0,
+        userDailyVideoCap: settings.roomDailyUserVideoMinutes,
+        activeCameraCount,
+        maxVideoParticipants: settings.roomMaxVideoParticipants,
+        alreadyCameraOn,
+      });
+
       const issued = await rtc.issueToken({
         roomName: room.providerRoomName,
         identity: user.id,
         name: user.name,
         canPublishAudio: true,
-        canPublishVideo: policy.videoAllowed,
+        canPublishVideo: videoQuota.canUseVideo,
         canPublishScreen: policy.screenShareAllowed,
         canSubscribe: true,
         isModerator,
@@ -960,6 +1109,9 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         expiresAt: issued.expiresAt,
         ttlSeconds: issued.ttlSeconds,
         serverUrl: issued.serverUrl,
+        canUseVideo: videoQuota.canUseVideo,
+        videoBlockedReason: videoQuota.videoBlockedReason,
+        canScreenShare: policy.screenShareAllowed,
       };
     },
 
@@ -983,23 +1135,84 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         Math.floor((now.getTime() - openLog.joinedAt.getTime()) / 60_000),
       );
       const delta = Math.max(0, elapsedMinutes - openLog.durationMinutes);
-      const nextUsedVideo = Boolean(openLog.usedVideo || input.usedVideo);
+      const isVideoActive = Boolean(input.cameraEnabled || input.usedVideo || input.screenSharing);
+      const nextUsedVideo = Boolean(openLog.usedVideo || isVideoActive);
+      const settings = await getAppSettings(prisma);
+
+      // Enforce single screen sharer at a time
+      if (input.screenSharing === true && !openLog.screenSharing) {
+        const existingSharer = await prisma.studyRoomParticipantLog.findFirst({
+          where: { roomId, leftAt: null, screenSharing: true },
+        });
+        if (existingSharer && existingSharer.userId !== userId) {
+          throw new AppError(
+            'CONFLICT',
+            'Another participant is currently sharing their screen. Ask them to stop first.',
+          );
+        }
+      }
+
+      // Enforce simultaneous active camera cap (8) & video quotas when turning camera on
+      let videoBlockedReason: string | null = null;
+      let effectiveCameraEnabled =
+        typeof input.cameraEnabled === 'boolean' ? input.cameraEnabled : openLog.cameraEnabled;
+
+      if (input.cameraEnabled === true && !openLog.cameraEnabled) {
+        const monthly = await getMonthlyMinutesUsed();
+        const today = utcDayDate();
+        const userDaily = await prisma.studyRoomUsageDaily.findUnique({
+          where: { userId_day: { userId, day: today } },
+        });
+        const currentCameras = await prisma.studyRoomParticipantLog.count({
+          where: { roomId, leftAt: null, cameraEnabled: true },
+        });
+        const check = evaluateVideoQuota({
+          videoAllowedByPolicy:
+            room.learnerScope === 'shs'
+              ? settings.featureShsVideoRooms
+              : settings.featureUniVideoRooms,
+          learnerScope: room.learnerScope,
+          monthlyVideoMinutes: monthly.videoMinutes,
+          monthlyVideoCap: settings.roomMonthlyVideoMinutesCap,
+          userDailyVideoMinutes: userDaily?.videoMinutes ?? 0,
+          userDailyVideoCap: settings.roomDailyUserVideoMinutes,
+          activeCameraCount: currentCameras,
+          maxVideoParticipants: settings.roomMaxVideoParticipants,
+          alreadyCameraOn: false,
+        });
+        if (!check.canUseVideo) {
+          effectiveCameraEnabled = false;
+          videoBlockedReason = check.videoBlockedReason;
+          if (rtc.muteParticipantTrack) {
+            await rtc.muteParticipantTrack(room.providerRoomName, userId, 'camera', true);
+          }
+        }
+      }
 
       await prisma.studyRoomParticipantLog.update({
         where: { id: openLog.id },
         data: {
           lastHeartbeatAt: now,
           usedVideo: nextUsedVideo,
+          cameraEnabled: effectiveCameraEnabled,
+          ...(typeof input.screenSharing === 'boolean'
+            ? { screenSharing: input.screenSharing }
+            : {}),
           ...(typeof input.handRaised === 'boolean' ? { handRaised: input.handRaised } : {}),
           durationMinutes: Math.max(openLog.durationMinutes, elapsedMinutes),
         },
       });
 
       if (delta > 0) {
-        await recordMinutesUsage(userId, roomId, delta, Boolean(input.usedVideo));
+        await recordMinutesUsage(userId, roomId, delta, isVideoActive);
       }
 
-      if (typeof input.handRaised === 'boolean' && input.handRaised !== openLog.handRaised) {
+      const stateChanged =
+        (typeof input.handRaised === 'boolean' && input.handRaised !== openLog.handRaised) ||
+        effectiveCameraEnabled !== openLog.cameraEnabled ||
+        (typeof input.screenSharing === 'boolean' && input.screenSharing !== openLog.screenSharing);
+
+      if (stateChanged) {
         const group = await prisma.studyGroup.findUnique({
           where: { id: room.groupId },
           include: { members: { select: { userId: true, role: true } } },
@@ -1012,13 +1225,23 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
             mode: room.mode,
             isLocked: room.isLocked,
             participants,
-            event: input.handRaised ? 'hand_raised' : 'hand_lowered',
+            event:
+              typeof input.handRaised === 'boolean' && input.handRaised !== openLog.handRaised
+                ? input.handRaised
+                  ? 'hand_raised'
+                  : 'hand_lowered'
+                : 'media_updated',
             actorId: userId,
           });
         }
       }
 
-      return { ok: true, durationMinutes: Math.max(openLog.durationMinutes, elapsedMinutes) };
+      return {
+        ok: true,
+        durationMinutes: Math.max(openLog.durationMinutes, elapsedMinutes),
+        videoAllowed: !videoBlockedReason,
+        videoBlockedReason,
+      };
     },
 
     async leaveRoom(userId: string, roomId: string) {
@@ -1079,29 +1302,70 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
       targetUserId: string,
       muted: boolean,
     ) {
+      return this.moderateParticipantMedia(actorId, roomId, targetUserId, 'audio', muted);
+    },
+
+    async moderateParticipantMedia(
+      actorId: string,
+      roomId: string,
+      targetUserId: string,
+      source: RtcTrackModerationSource,
+      muted: boolean,
+    ) {
       const room = await prisma.studyRoom.findUnique({ where: { id: roomId } });
       if (!room || room.status !== 'active')
         throw new AppError('NOT_FOUND', 'Study room not found');
       const { group, membership } = await loadGroupAndMembership(actorId, room.groupId);
       if (membership.role !== 'owner' && membership.role !== 'moderator') {
-        throw new AppError('FORBIDDEN', 'Only group owners and moderators can mute participants');
+        throw new AppError(
+          'FORBIDDEN',
+          'Only group owners and moderators can moderate participant media',
+        );
       }
 
-      if (rtc.muteParticipantAudio) {
+      if (rtc.muteParticipantTrack) {
+        await rtc.muteParticipantTrack(room.providerRoomName, targetUserId, source, muted);
+      } else if (source === 'audio' && rtc.muteParticipantAudio) {
         await rtc.muteParticipantAudio(room.providerRoomName, targetUserId, muted);
       }
-      await prisma.studyRoomParticipantLog.updateMany({
-        where: { roomId, userId: targetUserId, leftAt: null },
-        data: { mutedByMod: muted },
-      });
+
+      const logPatch: Record<string, boolean> = {};
+      if (source === 'audio') logPatch.mutedByMod = muted;
+      if (source === 'camera' && muted) logPatch.cameraEnabled = false;
+      if (source === 'screen_share' && muted) logPatch.screenSharing = false;
+
+      if (Object.keys(logPatch).length > 0) {
+        await prisma.studyRoomParticipantLog.updateMany({
+          where: { roomId, userId: targetUserId, leftAt: null },
+          data: logPatch,
+        });
+      }
 
       const participants = await listActiveParticipantsForRoom(room.id, group.members);
-      realtime.publish(room.groupId, 'room_participant_muted', {
+      realtime.publish(room.groupId, 'room_participant_media_moderated', {
         roomId,
         targetUserId,
+        source,
         muted,
         byUserId: actorId,
         participants,
+      });
+      if (source === 'audio') {
+        realtime.publish(room.groupId, 'room_participant_muted', {
+          roomId,
+          targetUserId,
+          muted,
+          byUserId: actorId,
+          participants,
+        });
+      }
+
+      await recordAuditLog(prisma, {
+        actorId,
+        action: `room.participant_${source}_${muted ? 'muted' : 'unmuted'}`,
+        targetType: 'study_room',
+        targetId: roomId,
+        metadata: { groupId: room.groupId, targetUserId, source, muted },
       });
 
       return { ok: true };
@@ -1605,12 +1869,15 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         settings: {
           featureUniVoiceRooms: settings.featureUniVoiceRooms,
           featureUniVideoRooms: settings.featureUniVideoRooms,
+          featureUniScreenShare: settings.featureUniScreenShare,
           featureShsVoiceRooms: settings.featureShsVoiceRooms,
           featureShsVideoRooms: settings.featureShsVideoRooms,
           roomMaxAudioParticipants: settings.roomMaxAudioParticipants,
           roomMaxVideoParticipants: settings.roomMaxVideoParticipants,
           roomDailyUserMinutes: settings.roomDailyUserMinutes,
+          roomDailyUserVideoMinutes: settings.roomDailyUserVideoMinutes,
           roomMonthlyMinutesCap: settings.roomMonthlyMinutesCap,
+          roomMonthlyVideoMinutesCap: settings.roomMonthlyVideoMinutesCap,
           roomLogRetentionDays: settings.roomLogRetentionDays,
         },
         usage: {
@@ -1619,6 +1886,7 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
           videoMinutes: monthly.videoMinutes,
           totalMinutes: monthly.totalMinutes,
           monthlyCap: settings.roomMonthlyMinutesCap,
+          monthlyVideoCap: settings.roomMonthlyVideoMinutesCap,
           percentUsed:
             settings.roomMonthlyMinutesCap > 0
               ? Math.min(
@@ -1626,7 +1894,18 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
                   Math.round((monthly.totalMinutes / settings.roomMonthlyMinutesCap) * 100),
                 )
               : 0,
+          videoPercentUsed:
+            settings.roomMonthlyVideoMinutesCap > 0
+              ? Math.min(
+                  100,
+                  Math.round((monthly.videoMinutes / settings.roomMonthlyVideoMinutesCap) * 100),
+                )
+              : 0,
           alert80Sent: settings.roomMonthlyAlertSentMonth === monthKey(),
+          videoAlert80Sent: settings.roomMonthlyVideoAlertSentMonth === monthKey(),
+          videoAutoPaused:
+            settings.roomMonthlyVideoMinutesCap > 0 &&
+            monthly.videoMinutes >= settings.roomMonthlyVideoMinutesCap,
           estimatedCostUsd,
         },
         activeRooms: activeRooms.map((r) => ({
@@ -1689,12 +1968,15 @@ export function createRoomsService({ prisma, rtc, realtime, env, logger }: Rooms
         before: {
           featureUniVoiceRooms: before.featureUniVoiceRooms,
           featureUniVideoRooms: before.featureUniVideoRooms,
+          featureUniScreenShare: before.featureUniScreenShare,
           featureShsVoiceRooms: before.featureShsVoiceRooms,
           featureShsVideoRooms: before.featureShsVideoRooms,
           roomMaxAudioParticipants: before.roomMaxAudioParticipants,
           roomMaxVideoParticipants: before.roomMaxVideoParticipants,
           roomDailyUserMinutes: before.roomDailyUserMinutes,
+          roomDailyUserVideoMinutes: before.roomDailyUserVideoMinutes,
           roomMonthlyMinutesCap: before.roomMonthlyMinutesCap,
+          roomMonthlyVideoMinutesCap: before.roomMonthlyVideoMinutesCap,
           roomLogRetentionDays: before.roomLogRetentionDays,
         },
         after: patch,

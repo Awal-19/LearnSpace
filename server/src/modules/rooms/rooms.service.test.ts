@@ -63,6 +63,8 @@ interface MockLog {
   leftAt: Date | null;
   lastHeartbeatAt: Date;
   usedVideo: boolean;
+  cameraEnabled: boolean;
+  screenSharing: boolean;
   handRaised: boolean;
   mutedByMod: boolean;
   durationMinutes: number;
@@ -306,14 +308,18 @@ function createFakePrisma() {
     id: 'global',
     featureUniVoiceRooms: true,
     featureUniVideoRooms: true,
+    featureUniScreenShare: true,
     featureShsVoiceRooms: false,
     featureShsVideoRooms: false,
     roomMaxAudioParticipants: 20,
     roomMaxVideoParticipants: 8,
     roomDailyUserMinutes: 120,
+    roomDailyUserVideoMinutes: 45,
     roomMonthlyMinutesCap: 25000,
+    roomMonthlyVideoMinutesCap: 6000,
     roomLogRetentionDays: 30,
     roomMonthlyAlertSentMonth: null as string | null,
+    roomMonthlyVideoAlertSentMonth: null as string | null,
   };
 
   const rooms: MockRoom[] = [];
@@ -447,12 +453,17 @@ function createFakePrisma() {
     },
     studyRoomParticipantLog: {
       findFirst: vi.fn(
-        async ({ where }: { where: { roomId?: string; userId?: string; leftAt?: null } }) =>
+        async ({
+          where,
+        }: {
+          where: { roomId?: string; userId?: string; leftAt?: null; screenSharing?: boolean };
+        }) =>
           logs.find(
             (l) =>
               (!where.roomId || l.roomId === where.roomId) &&
               (!where.userId || l.userId === where.userId) &&
-              (where.leftAt === undefined || l.leftAt === where.leftAt),
+              (where.leftAt === undefined || l.leftAt === where.leftAt) &&
+              (where.screenSharing === undefined || l.screenSharing === where.screenSharing),
           ) ?? null,
       ),
       findMany: vi.fn(
@@ -481,9 +492,13 @@ function createFakePrisma() {
             })),
       ),
       count: vi.fn(
-        async ({ where }: { where: { roomId?: string; leftAt?: null } }) =>
-          logs.filter((l) => (!where.roomId || l.roomId === where.roomId) && l.leftAt === null)
-            .length,
+        async ({ where }: { where: { roomId?: string; leftAt?: null; cameraEnabled?: boolean } }) =>
+          logs.filter(
+            (l) =>
+              (!where.roomId || l.roomId === where.roomId) &&
+              l.leftAt === null &&
+              (where.cameraEnabled === undefined || l.cameraEnabled === where.cameraEnabled),
+          ).length,
       ),
       create: vi.fn(async ({ data }: { data: Partial<MockLog> }) => {
         const row: MockLog = {
@@ -495,6 +510,8 @@ function createFakePrisma() {
           leftAt: null,
           lastHeartbeatAt: new Date(),
           usedVideo: Boolean(data.usedVideo),
+          cameraEnabled: Boolean(data.cameraEnabled),
+          screenSharing: Boolean(data.screenSharing),
           handRaised: false,
           mutedByMod: false,
           durationMinutes: 0,
@@ -869,5 +886,67 @@ describe('Live study rooms service & access control', () => {
       .post(`/api/v1/community/rooms/${IDS.uniGroup}/recording/start`)
       .set('Authorization', `Bearer ${token}`);
     expect(resRecording.status).toBe(404);
+  });
+
+  it('grants camera & screen share tokens separately, pauses only video at monthly/daily video cap, allows extra audio-only joiners, and lets moderators turn off camera/screen', async () => {
+    // Separate screen share switch off keeps camera enabled
+    prisma._state.settings.featureUniScreenShare = false;
+    invalidateAppSettingsCache();
+    const ownerJoin = await service.joinOrStartRoom(IDS.owner, IDS.uniGroup, { mode: 'video' });
+    expect(ownerJoin.canUseVideo).toBe(true);
+    expect(ownerJoin.canScreenShare).toBe(false);
+    const ownerToken = mockRtc.verifyMockToken(ownerJoin.token);
+    expect(ownerToken.payload?.canPublishVideo).toBe(true);
+    expect(ownerToken.payload?.canPublishScreen).toBe(false);
+
+    // Owner enables camera; set max cameras to 1 -> member joins audio-only automatically!
+    await service.heartbeatRoom(IDS.owner, ownerJoin.roomId, {
+      cameraEnabled: true,
+      usedVideo: true,
+    });
+    prisma._state.settings.roomMaxVideoParticipants = 1;
+    invalidateAppSettingsCache();
+
+    const memberJoin = await service.joinOrStartRoom(IDS.member, IDS.uniGroup, { mode: 'audio' });
+    expect(memberJoin.canUseVideo).toBe(false);
+    expect(memberJoin.videoBlockedReason).toContain('Camera limit reached');
+
+    // Moderator turns off participant camera & stops screen share
+    prisma._state.settings.roomMaxVideoParticipants = 8;
+    prisma._state.settings.featureUniScreenShare = true;
+    invalidateAppSettingsCache();
+    await service.heartbeatRoom(IDS.member, ownerJoin.roomId, {
+      cameraEnabled: true,
+      screenSharing: true,
+      usedVideo: true,
+    });
+    await service.moderateParticipantMedia(IDS.owner, ownerJoin.roomId, IDS.member, 'camera', true);
+    await service.moderateParticipantMedia(
+      IDS.owner,
+      ownerJoin.roomId,
+      IDS.member,
+      'screen_share',
+      true,
+    );
+    const memberLog = prisma._state.logs.find((l) => l.userId === IDS.member && !l.leftAt);
+    expect(memberLog?.cameraEnabled).toBe(false);
+    expect(memberLog?.screenSharing).toBe(false);
+
+    // Monthly video cap reached -> voice stays open while video is paused automatically
+    const today = new Date(
+      Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()),
+    );
+    prisma._state.usageDaily.set(`${IDS.owner}:${today.toISOString().slice(0, 10)}`, {
+      userId: IDS.owner,
+      day: today,
+      audioMinutes: 10,
+      videoMinutes: 6000,
+      roomsCreated: 1,
+    });
+    const afterCap = await service.joinOrStartRoom(IDS.member, IDS.uniGroup, { mode: 'audio' });
+    expect(afterCap.canUseVideo).toBe(false);
+    expect(afterCap.videoBlockedReason).toContain('Monthly video allowance reached');
+    expect(mockRtc.verifyMockToken(afterCap.token).payload?.canPublishAudio).toBe(true);
+    expect(mockRtc.verifyMockToken(afterCap.token).payload?.canPublishVideo).toBe(false);
   });
 });

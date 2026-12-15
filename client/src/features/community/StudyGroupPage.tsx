@@ -52,8 +52,10 @@ export function StudyGroupPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
-  const { syncServerParticipants, handleForcedRemoval, joinRoom } = useStudyRoom();
+  const { syncServerParticipants, handleForcedRemoval, handleModerationMediaEvent, joinRoom } =
+    useStudyRoom();
   const autoJoinRequested = searchParams.get('joinRoom') === '1';
+  const chatSectionRef = useRef<HTMLDivElement | null>(null);
 
   const [messages, setMessages] = useState<GroupMessageItem[]>([]);
   const [composer, setComposer] = useState('');
@@ -133,6 +135,21 @@ export function StudyGroupPage() {
             };
             if (payload.roomId && payload.participants) {
               syncServerParticipants(payload.roomId, payload.participants, payload.isLocked);
+            }
+            void qc.invalidateQueries({ queryKey: ['community', 'group-room', groupId] });
+          } else if (event === 'room_participant_media_moderated') {
+            const payload = data as {
+              roomId?: string;
+              targetUserId?: string;
+              source?: 'audio' | 'camera' | 'screen_share';
+              muted?: boolean;
+              participants?: RoomParticipantSummary[];
+            };
+            if (payload.targetUserId === user?.id && payload.source) {
+              void handleModerationMediaEvent(payload.source, Boolean(payload.muted));
+            }
+            if (payload.roomId && payload.participants) {
+              syncServerParticipants(payload.roomId, payload.participants);
             }
             void qc.invalidateQueries({ queryKey: ['community', 'group-room', groupId] });
           } else if (event === 'room_participant_removed') {
@@ -348,6 +365,9 @@ export function StudyGroupPage() {
         focusTitle={group.activeFocusTitle}
         focusRemainingSec={focusRemainingSec}
         autoOpenJoin={autoJoinRequested}
+        onFocusChat={() => {
+          chatSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
         onStartFocus={async () => {
           await startGroupFocus(group.id, 'Study Together (25m)', 25);
           void detailQuery.refetch();
@@ -355,7 +375,7 @@ export function StudyGroupPage() {
       />
 
       {/* Main Split: Real-time Chat + Shared Tasks */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div ref={chatSectionRef} className="grid gap-4 lg:grid-cols-3">
         {/* Chat Column */}
         <Card className="relative flex h-[62vh] flex-col overflow-hidden p-0 lg:col-span-2">
           <div

@@ -41,10 +41,12 @@ export interface ActiveRoomSession {
   isLocked: boolean;
   isModerator: boolean;
   canUseVideo: boolean;
+  videoBlockedReason: string | null;
   canScreenShare: boolean;
   privacyNote: string;
   logRetentionDays: number;
   maxParticipants: number;
+  maxVideoParticipants: number;
 }
 
 export interface MergedRoomParticipant {
@@ -64,39 +66,61 @@ export interface MergedRoomParticipant {
   screenElementTrack?: LiveRtcParticipant['screenElementTrack'];
 }
 
+export interface JoinRoomOptions {
+  groupId: string;
+  groupPath: string;
+  mode?: 'audio' | 'video';
+  acceptRules?: boolean;
+  initialMicEnabled?: boolean;
+  initialCameraEnabled?: boolean;
+  audioOnlyMode?: boolean;
+  micDeviceId?: string;
+  cameraDeviceId?: string;
+  speakerDeviceId?: string;
+}
+
 interface StudyRoomContextValue {
   activeRoom: ActiveRoomSession | null;
   connectionState: RoomConnectionState;
   participants: MergedRoomParticipant[];
   micMuted: boolean;
   cameraOn: boolean;
+  facingMode: 'user' | 'environment';
   screenSharing: boolean;
   handRaised: boolean;
   dataSaver: boolean;
   viewMode: 'grid' | 'speaker';
+  pinnedUserId: string | null;
+  selfViewMinimized: boolean;
+  weakConnectionPausedVideo: boolean;
   mediaError: MediaFailureInfo | null;
   pendingMobileVideoConfirm: boolean;
   announcement: string;
-  joinRoom: (params: {
-    groupId: string;
-    groupPath: string;
-    mode?: 'audio' | 'video';
-    acceptRules?: boolean;
-  }) => Promise<JoinRoomResponse | null>;
+  joinRoom: (params: JoinRoomOptions) => Promise<JoinRoomResponse | null>;
   leaveRoom: () => Promise<void>;
   toggleMic: () => Promise<void>;
   toggleCamera: (confirmedMobileData?: boolean) => Promise<void>;
+  flipCamera: () => Promise<void>;
   cancelMobileVideoConfirm: () => void;
   toggleScreenShare: () => Promise<void>;
   toggleHandRaised: () => Promise<void>;
   toggleDataSaver: () => Promise<void>;
+  switchToAudioOnly: () => Promise<void>;
   setViewMode: (mode: 'grid' | 'speaker') => void;
+  setPinnedUserId: (userId: string | null) => void;
+  setSelfViewMinimized: (minimized: boolean) => void;
+  setTileVisibility: (identity: string, visible: boolean) => void;
   clearMediaError: () => void;
+  dismissWeakConnectionNotice: () => void;
   syncServerParticipants: (
     roomId: string,
     serverList: RoomParticipantSummary[],
     isLocked?: boolean,
   ) => void;
+  handleModerationMediaEvent: (
+    source: 'audio' | 'camera' | 'screen_share',
+    muted: boolean,
+  ) => Promise<void>;
   handleForcedRemoval: (reason: string) => Promise<void>;
 }
 
@@ -112,10 +136,14 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
   const [serverParticipants, setServerParticipants] = useState<RoomParticipantSummary[]>([]);
   const [micMuted, setMicMuted] = useState(true);
   const [cameraOn, setCameraOn] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [screenSharing, setScreenSharing] = useState(false);
   const [handRaised, setHandRaised] = useState(false);
-  const [dataSaver, setDataSaver] = useState(() => isLikelyMobileData());
+  const [dataSaver, setDataSaver] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'speaker'>('grid');
+  const [pinnedUserId, setPinnedUserId] = useState<string | null>(null);
+  const [selfViewMinimized, setSelfViewMinimized] = useState(false);
+  const [weakConnectionPausedVideo, setWeakConnectionPausedVideo] = useState(false);
   const [mediaError, setMediaError] = useState<MediaFailureInfo | null>(null);
   const [pendingMobileVideoConfirm, setPendingMobileVideoConfirm] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -124,10 +152,12 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
   const activeRoomRef = useRef<ActiveRoomSession | null>(null);
   const handRaisedRef = useRef(false);
   const cameraOnRef = useRef(false);
+  const screenSharingRef = useRef(false);
 
   activeRoomRef.current = activeRoom;
   handRaisedRef.current = handRaised;
   cameraOnRef.current = cameraOn;
+  screenSharingRef.current = screenSharing;
 
   const teardownLocal = useCallback(async () => {
     const sess = sessionRef.current;
@@ -141,8 +171,12 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
     setServerParticipants([]);
     setMicMuted(true);
     setCameraOn(false);
+    setFacingMode('user');
     setScreenSharing(false);
     setHandRaised(false);
+    setPinnedUserId(null);
+    setSelfViewMinimized(false);
+    setWeakConnectionPausedVideo(false);
     setPendingMobileVideoConfirm(false);
   }, []);
 
@@ -168,41 +202,99 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
     [teardownLocal, toast],
   );
 
-  // Clean up if user logs out
+  const handleModerationMediaEvent = useCallback(
+    async (source: 'audio' | 'camera' | 'screen_share', muted: boolean) => {
+      const sess = sessionRef.current;
+      if (!sess || !muted) return;
+      if (source === 'audio') {
+        await sess.setMicEnabled(false).catch(() => undefined);
+        setMicMuted(true);
+        toast.show({ kind: 'info', title: 'A room moderator muted your microphone' });
+      } else if (source === 'camera') {
+        await sess.setCameraEnabled(false).catch(() => undefined);
+        setCameraOn(false);
+        toast.show({ kind: 'info', title: 'A room moderator turned off your camera' });
+      } else if (source === 'screen_share') {
+        await sess.setScreenShareEnabled(false).catch(() => undefined);
+        setScreenSharing(false);
+        toast.show({ kind: 'info', title: 'A room moderator stopped your screen share' });
+      }
+    },
+    [toast],
+  );
+
   useEffect(() => {
     if (!user && activeRoomRef.current) {
       void teardownLocal();
     }
   }, [user, teardownLocal]);
 
-  // Periodic heartbeat (every 30s) & short-lived token refresh (every 4.5 min)
+  // Periodic heartbeat (30s) & short-lived token refresh (4.5 min)
   useEffect(() => {
     if (!activeRoom || connectionState !== 'connected') return;
     const roomId = activeRoom.roomId;
 
     const hb = window.setInterval(() => {
       void heartbeatStudyRoom(roomId, {
-        usedVideo: cameraOnRef.current,
+        usedVideo: cameraOnRef.current || screenSharingRef.current,
+        cameraEnabled: cameraOnRef.current,
+        screenSharing: screenSharingRef.current,
         handRaised: handRaisedRef.current,
-      }).catch(() => undefined);
+      })
+        .then((res) => {
+          if (res.videoAllowed === false && cameraOnRef.current) {
+            void sessionRef.current?.setCameraEnabled(false).catch(() => undefined);
+            setCameraOn(false);
+            setActiveRoom((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    canUseVideo: false,
+                    videoBlockedReason: res.videoBlockedReason ?? 'Video limit reached.',
+                  }
+                : prev,
+            );
+            toast.show({
+              kind: 'info',
+              title: 'Video paused — voice stays active',
+              description: res.videoBlockedReason ?? 'Video quota reached.',
+            });
+          }
+        })
+        .catch(() => undefined);
     }, 30_000);
 
     const refresh = window.setInterval(() => {
-      void refreshStudyRoomToken(roomId, cameraOnRef.current ? 'video' : 'audio').catch((err) => {
-        if (
-          err instanceof ApiError &&
-          (err.status === 403 || err.status === 429 || err.status === 404)
-        ) {
-          void handleForcedRemoval(err.message);
-        }
-      });
+      void refreshStudyRoomToken(roomId, cameraOnRef.current ? 'video' : 'audio')
+        .then((res) => {
+          if (typeof res.canUseVideo === 'boolean') {
+            setActiveRoom((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    canUseVideo: res.canUseVideo!,
+                    videoBlockedReason: res.videoBlockedReason ?? null,
+                    canScreenShare: res.canScreenShare ?? prev.canScreenShare,
+                  }
+                : prev,
+            );
+          }
+        })
+        .catch((err) => {
+          if (
+            err instanceof ApiError &&
+            (err.status === 403 || err.status === 429 || err.status === 404)
+          ) {
+            void handleForcedRemoval(err.message);
+          }
+        });
     }, 270_000);
 
     return () => {
       window.clearInterval(hb);
       window.clearInterval(refresh);
     };
-  }, [activeRoom, connectionState, handleForcedRemoval]);
+  }, [activeRoom, connectionState, handleForcedRemoval, toast]);
 
   const joinRoom = useCallback(
     async ({
@@ -210,24 +302,32 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
       groupPath,
       mode = 'audio',
       acceptRules,
-    }: {
-      groupId: string;
-      groupPath: string;
-      mode?: 'audio' | 'video';
-      acceptRules?: boolean;
-    }): Promise<JoinRoomResponse | null> => {
+      initialMicEnabled = false,
+      initialCameraEnabled = false,
+      audioOnlyMode = false,
+      micDeviceId,
+      cameraDeviceId,
+      speakerDeviceId,
+    }: JoinRoomOptions): Promise<JoinRoomResponse | null> => {
       if (!user) return null;
 
-      // If already in a different group's room, leave it cleanly first
       if (activeRoomRef.current && activeRoomRef.current.groupId !== groupId) {
         await leaveRoom();
       }
 
       setMediaError(null);
+      setWeakConnectionPausedVideo(false);
       setConnectionState('joining');
 
       try {
-        const joined = await joinOrStartGroupRoom(groupId, { mode, acceptRules });
+        const joined = await joinOrStartGroupRoom(groupId, {
+          mode: initialCameraEnabled ? 'video' : mode,
+          acceptRules,
+        });
+
+        const shouldStartCamera = Boolean(
+          initialCameraEnabled && joined.canUseVideo && !audioOnlyMode,
+        );
 
         const rtc = await connectRtcSession({
           provider: joined.provider,
@@ -235,6 +335,11 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
           token: joined.token,
           localIdentity: user.id,
           localName: user.name,
+          initialMicEnabled,
+          initialCameraEnabled: shouldStartCamera,
+          micDeviceId,
+          cameraDeviceId,
+          speakerDeviceId,
           callbacks: {
             onParticipantsChanged: (list) => {
               setRtcParticipants(list);
@@ -256,12 +361,12 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
             },
             onPoorConnectionFallback: () => {
               setCameraOn(false);
-              setAnnouncement('Poor connection detected. Switched to audio-only mode.');
+              setWeakConnectionPausedVideo(true);
+              setAnnouncement('Your connection is weak, video paused.');
               toast.show({
                 kind: 'info',
-                title: 'Switched to audio-only',
-                description:
-                  'Your connection slowed down, so video was paused to keep voice clear.',
+                title: 'Your connection is weak, video paused',
+                description: 'Voice stays active automatically until your network stabilizes.',
               });
             },
             onParticipantEvent: (ev, name) => {
@@ -276,8 +381,17 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
         });
 
         sessionRef.current = rtc;
-        if (dataSaver) {
+        const enableDataSaver = Boolean(audioOnlyMode);
+        setDataSaver(enableDataSaver);
+        if (enableDataSaver) {
           await rtc.setDataSaver(true).catch(() => undefined);
+        }
+
+        if (shouldStartCamera) {
+          void heartbeatStudyRoom(joined.roomId, {
+            usedVideo: true,
+            cameraEnabled: true,
+          }).catch(() => undefined);
         }
 
         setActiveRoom({
@@ -291,20 +405,29 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
           isLocked: joined.isLocked,
           isModerator: joined.isModerator,
           canUseVideo: joined.canUseVideo,
+          videoBlockedReason: joined.videoBlockedReason ?? null,
           canScreenShare: joined.canScreenShare,
           privacyNote: joined.privacyNote,
           logRetentionDays: joined.logRetentionDays,
           maxParticipants: joined.maxParticipants,
+          maxVideoParticipants: joined.maxVideoParticipants ?? 8,
         });
         setServerParticipants(joined.participants);
-        setMicMuted(true);
-        setCameraOn(false);
+        setMicMuted(!initialMicEnabled);
+        setCameraOn(shouldStartCamera);
         setScreenSharing(false);
         setHandRaised(false);
         setConnectionState('connected');
-        setAnnouncement(
-          `Joined ${joined.groupName} voice room with your microphone muted. This room is not recorded.`,
-        );
+
+        if (joined.videoBlockedReason && !joined.canUseVideo) {
+          toast.show({
+            kind: 'info',
+            title: 'Joined audio-only',
+            description: joined.videoBlockedReason,
+          });
+        }
+
+        setAnnouncement(`Joined ${joined.groupName} study room. This room is not recorded.`);
         return joined;
       } catch (err) {
         setConnectionState('error');
@@ -315,7 +438,7 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
         return null;
       }
     },
-    [user, leaveRoom, dataSaver, toast],
+    [user, leaveRoom, toast],
   );
 
   const toggleMic = useCallback(async () => {
@@ -328,7 +451,7 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
       setMicMuted(!nextEnabled);
       setAnnouncement(nextEnabled ? 'Microphone unmuted.' : 'Microphone muted.');
     } catch {
-      // Media error already surfaced via callback
+      // surfaced via callback
     }
   }, [micMuted]);
 
@@ -336,7 +459,16 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
     async (confirmedMobileData = false) => {
       const sess = sessionRef.current;
       const room = activeRoomRef.current;
-      if (!sess || !room || !room.canUseVideo) return;
+      if (!sess || !room) return;
+      if (!room.canUseVideo) {
+        toast.show({
+          kind: 'info',
+          title: 'Camera unavailable',
+          description:
+            room.videoBlockedReason ?? 'Video is currently disabled for this study room.',
+        });
+        return;
+      }
 
       if (!cameraOn && !confirmedMobileData && isLikelyMobileData()) {
         setPendingMobileVideoConfirm(true);
@@ -346,20 +478,62 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
       setMediaError(null);
       const nextEnabled = !cameraOn;
       try {
-        if (nextEnabled && dataSaver) {
-          await sess.setDataSaver(false);
-          setDataSaver(false);
+        if (nextEnabled) {
+          // Verify server camera slot & video quota before publishing
+          const check = await heartbeatStudyRoom(room.roomId, {
+            usedVideo: true,
+            cameraEnabled: true,
+          });
+          if (check.videoAllowed === false) {
+            setActiveRoom((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    canUseVideo: false,
+                    videoBlockedReason: check.videoBlockedReason ?? 'Video limit reached.',
+                  }
+                : prev,
+            );
+            toast.show({
+              kind: 'info',
+              title: 'Camera paused — voice stays open',
+              description: check.videoBlockedReason ?? 'Video limit reached.',
+            });
+            return;
+          }
+          if (dataSaver) {
+            await sess.setDataSaver(false);
+            setDataSaver(false);
+          }
+          setWeakConnectionPausedVideo(false);
+        } else {
+          void heartbeatStudyRoom(room.roomId, { cameraEnabled: false }).catch(() => undefined);
         }
-        await sess.setCameraEnabled(nextEnabled);
+
+        await sess.setCameraEnabled(nextEnabled, { facingMode });
         setCameraOn(nextEnabled);
-        void heartbeatStudyRoom(room.roomId, { usedVideo: nextEnabled }).catch(() => undefined);
-        setAnnouncement(nextEnabled ? 'Camera turned on (360p).' : 'Camera turned off.');
+        setAnnouncement(nextEnabled ? 'Camera turned on.' : 'Camera turned off.');
       } catch {
-        // Error surfaced via callback
+        // surfaced via callback
       }
     },
-    [cameraOn, dataSaver],
+    [cameraOn, dataSaver, facingMode, toast],
   );
+
+  const flipCamera = useCallback(async () => {
+    const sess = sessionRef.current;
+    if (!sess || !cameraOn) return;
+    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    try {
+      await sess.switchCameraFacing(nextFacing);
+      setFacingMode(nextFacing);
+      setAnnouncement(
+        nextFacing === 'environment' ? 'Switched to back camera.' : 'Switched to front camera.',
+      );
+    } catch {
+      // surfaced via callback
+    }
+  }, [cameraOn, facingMode]);
 
   const toggleScreenShare = useCallback(async () => {
     const sess = sessionRef.current;
@@ -368,14 +542,21 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
     setMediaError(null);
     const nextEnabled = !screenSharing;
     try {
+      if (nextEnabled) {
+        // Enforce single sharer at a time on backend
+        await heartbeatStudyRoom(room.roomId, { usedVideo: true, screenSharing: true });
+      } else {
+        void heartbeatStudyRoom(room.roomId, { screenSharing: false }).catch(() => undefined);
+      }
       await sess.setScreenShareEnabled(nextEnabled);
       setScreenSharing(nextEnabled);
-      if (nextEnabled) setViewMode('speaker');
-      setAnnouncement(nextEnabled ? 'Screen sharing started.' : 'Screen sharing stopped.');
-    } catch {
-      // Error surfaced via callback
+      setAnnouncement(nextEnabled ? 'You are sharing your screen.' : 'Screen sharing stopped.');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        toast.show({ kind: 'info', title: 'Cannot share screen', description: err.message });
+      }
     }
-  }, [screenSharing]);
+  }, [screenSharing, toast]);
 
   const toggleHandRaised = useCallback(async () => {
     const room = activeRoomRef.current;
@@ -391,10 +572,37 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
     setDataSaver(next);
     if (sessionRef.current) {
       await sessionRef.current.setDataSaver(next).catch(() => undefined);
-      if (next) setCameraOn(false);
+      if (next && cameraOn) {
+        setCameraOn(false);
+        if (activeRoomRef.current) {
+          void heartbeatStudyRoom(activeRoomRef.current.roomId, { cameraEnabled: false }).catch(
+            () => undefined,
+          );
+        }
+      }
     }
-    setAnnouncement(next ? 'Data saver mode enabled (audio only).' : 'Data saver mode turned off.');
-  }, [dataSaver]);
+    setAnnouncement(
+      next ? 'Data saver mode enabled. Incoming video paused.' : 'Data saver mode turned off.',
+    );
+  }, [dataSaver, cameraOn]);
+
+  const switchToAudioOnly = useCallback(async () => {
+    setDataSaver(true);
+    if (sessionRef.current) {
+      await sessionRef.current.setDataSaver(true).catch(() => undefined);
+      setCameraOn(false);
+    }
+    if (activeRoomRef.current) {
+      void heartbeatStudyRoom(activeRoomRef.current.roomId, { cameraEnabled: false }).catch(
+        () => undefined,
+      );
+    }
+    setAnnouncement('Switched to audio-only mode.');
+  }, []);
+
+  const setTileVisibility = useCallback((identity: string, visible: boolean) => {
+    sessionRef.current?.setTileVisibility(identity, visible);
+  }, []);
 
   const syncServerParticipants = useCallback(
     (roomId: string, serverList: RoomParticipantSummary[], isLocked?: boolean) => {
@@ -419,8 +627,8 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
         isSpeaking: false,
         audioMuted: true,
         mutedByMod: sp.mutedByMod,
-        videoEnabled: false,
-        screenSharing: false,
+        videoEnabled: sp.cameraEnabled,
+        screenSharing: sp.screenSharing,
         handRaised: sp.userId === user?.id ? handRaised : sp.handRaised,
         connectionQuality: 'good',
       });
@@ -454,10 +662,14 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
       participants,
       micMuted,
       cameraOn,
+      facingMode,
       screenSharing,
       handRaised,
       dataSaver,
       viewMode,
+      pinnedUserId,
+      selfViewMinimized,
+      weakConnectionPausedVideo,
       mediaError,
       pendingMobileVideoConfirm,
       announcement,
@@ -465,13 +677,20 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
       leaveRoom,
       toggleMic,
       toggleCamera,
+      flipCamera,
       cancelMobileVideoConfirm: () => setPendingMobileVideoConfirm(false),
       toggleScreenShare,
       toggleHandRaised,
       toggleDataSaver,
+      switchToAudioOnly,
       setViewMode,
+      setPinnedUserId,
+      setSelfViewMinimized,
+      setTileVisibility,
       clearMediaError: () => setMediaError(null),
+      dismissWeakConnectionNotice: () => setWeakConnectionPausedVideo(false),
       syncServerParticipants,
+      handleModerationMediaEvent,
       handleForcedRemoval,
     }),
     [
@@ -480,10 +699,14 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
       participants,
       micMuted,
       cameraOn,
+      facingMode,
       screenSharing,
       handRaised,
       dataSaver,
       viewMode,
+      pinnedUserId,
+      selfViewMinimized,
+      weakConnectionPausedVideo,
       mediaError,
       pendingMobileVideoConfirm,
       announcement,
@@ -491,10 +714,14 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
       leaveRoom,
       toggleMic,
       toggleCamera,
+      flipCamera,
       toggleScreenShare,
       toggleHandRaised,
       toggleDataSaver,
+      switchToAudioOnly,
+      setTileVisibility,
       syncServerParticipants,
+      handleModerationMediaEvent,
       handleForcedRemoval,
     ],
   );
@@ -502,7 +729,6 @@ export function StudyRoomProvider({ children }: { children: ReactNode }) {
   return (
     <StudyRoomContext.Provider value={value}>
       {children}
-      {/* Screen-reader live region for join/leave/mute/reconnect events */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
