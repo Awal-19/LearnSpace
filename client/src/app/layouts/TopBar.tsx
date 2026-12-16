@@ -1,5 +1,5 @@
-import { ChevronDown } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { ArrowLeft, ChevronDown, Menu, Settings } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, BrandLogo, VerifiedBadge } from '../../design';
 import { NotificationBell } from '../../features/planner/NotificationBell';
 import { useAuth } from '../AuthContext';
@@ -7,31 +7,86 @@ import { useAppPath } from '../basePath';
 import { useExperience } from '../experience';
 import { ThemeToggle } from '../ThemeToggle';
 import { titleForPath } from './nav';
+import { useWorkspaceNav } from './WorkspaceNavContext';
 
 export function TopBar({ base = '' }: { base?: string }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const path = useAppPath();
   const experience = useExperience();
+  const nav = useWorkspaceNav();
+
+  const relPath = base && pathname.startsWith(base) ? pathname.slice(base.length) || '/' : pathname;
+  const isHome = relPath === '/' || relPath === '';
+
+  const handleBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate(path('/'));
+    }
+  };
 
   return (
-    <header className="glass-shell sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b px-4 sm:px-6">
-      <div className="flex items-center gap-2.5 lg:hidden">
-        <Link to={path('/')} aria-label="LearnSpace Home" className="inline-flex">
+    <header className="glass-shell sticky top-0 z-20 flex h-14 w-full items-center justify-between gap-2 border-b px-3 sm:gap-3 sm:px-5 lg:px-6">
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+        <button
+          type="button"
+          onClick={nav.open}
+          aria-label="Open navigation menu"
+          aria-expanded={nav.isOpen}
+          title="Open workspaces menu"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 px-2.5 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12 sm:px-3"
+        >
+          <Menu className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">Menu</span>
+        </button>
+
+        {!isHome ? (
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label="Go back"
+            title="Go back"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface2 hover:text-primary-600 dark:text-onPrimary/85 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : null}
+
+        <Link
+          to={path('/')}
+          aria-label="LearnSpace Home"
+          title="Return to Dashboard"
+          className="inline-flex shrink-0 items-center transition-opacity hover:opacity-85"
+        >
           <BrandLogo variant="mark" size="sm" />
         </Link>
+
+        <h1 className="truncate font-display text-base font-bold tracking-tight text-primary-900 dark:text-onPrimary sm:text-lg">
+          {titleForPath(pathname, base, experience)}
+        </h1>
       </div>
-      <h1 className="truncate font-display text-lg font-bold tracking-tight text-primary-900 dark:text-onPrimary lg:text-xl">
-        {titleForPath(pathname, base, experience)}
-      </h1>
-      <div className="flex items-center gap-2">
+
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         {user ? <NotificationBell /> : null}
         <ThemeToggle />
+        {user ? (
+          <Link
+            to={path('/settings')}
+            aria-label="Settings"
+            title="Settings"
+            className="hidden h-9 w-9 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface2 hover:text-primary-600 dark:text-onPrimary/85 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary sm:inline-flex"
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        ) : null}
         {user && (
           <Link
             to={path('/profile')}
             aria-label="Your profile"
-            className="glass-white ml-0.5 inline-flex items-center gap-2 rounded-full py-1 pl-1.5 pr-3 text-xs font-medium text-fg transition hover:border-highlightYellow"
+            className="glass-white ml-0.5 inline-flex items-center gap-2 rounded-full py-1 pl-1.5 pr-2.5 text-xs font-medium text-fg transition hover:border-highlightYellow sm:pr-3"
           >
             <Avatar
               name={user.name}

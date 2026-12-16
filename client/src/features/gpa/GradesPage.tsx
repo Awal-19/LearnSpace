@@ -82,7 +82,7 @@ export function GradesPage() {
 
   if (gpaQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-6xl space-y-5">
+      <div className="mx-auto w-full max-w-7xl space-y-5">
         <Skeleton className="h-28 w-full rounded-2xl" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Skeleton className="h-24 rounded-2xl" />
@@ -118,7 +118,7 @@ export function GradesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6">
       {/* Hero header */}
       <div className="flex flex-col gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">

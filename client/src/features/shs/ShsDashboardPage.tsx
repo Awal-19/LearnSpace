@@ -188,7 +188,7 @@ export function ShsDashboardPage() {
 
   if (!isAdminPreview && query.isLoading) {
     return (
-      <div className="mx-auto max-w-6xl space-y-5" aria-label="Loading SHS Home">
+      <div className="mx-auto w-full max-w-7xl space-y-5" aria-label="Loading SHS Home">
         <Skeleton className="h-32 w-full rounded-2xl" />
         <div className="grid gap-4 md:grid-cols-3">
           <Skeleton className="h-44 rounded-2xl" />
@@ -285,7 +285,7 @@ export function ShsDashboardPage() {
   const ringOffset = 251.2 - (251.2 * ringPct) / 100;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6">
       {isAdminPreview ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-yellow-300/70 bg-yellow-50/70 px-4 py-2.5 text-xs text-fg dark:border-yellow-500/30 dark:bg-yellow-500/10">
           <span>

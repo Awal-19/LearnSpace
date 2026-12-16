@@ -204,7 +204,7 @@ describe('Unified Assistant Navigation & Workspace', () => {
     });
   });
 
-  it('hides global dashboard sidebar, top bar, and bottom nav on /assistant and restores them on exit', async () => {
+  it('runs Assistant and Dashboard full-screen without a permanent sidebar while providing workspace navigation', async () => {
     const user = userEvent.setup();
     setAccessToken('test-token');
 
@@ -234,6 +234,7 @@ describe('Unified Assistant Navigation & Workspace', () => {
                   <Routes>
                     <Route path="/" element={<AppLayout />}>
                       <Route index element={<div>Dashboard Home</div>} />
+                      <Route path="courses" element={<div>Courses Workspace</div>} />
                       <Route path="assistant" element={<UnifiedAssistantPage />} />
                       <Route path="assistant/:conversationId" element={<UnifiedAssistantPage />} />
                     </Route>
@@ -250,23 +251,31 @@ describe('Unified Assistant Navigation & Workspace', () => {
       await screen.findByRole('heading', { name: 'What would you like to learn today?' }),
     ).toBeInTheDocument();
 
-    // Global dashboard navigation is completely hidden on Assistant
+    // Permanent global navigation is hidden on Assistant
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Your profile' })).not.toBeInTheDocument();
 
-    // Assistant's own internal sidebar and exit controls remain accessible
+    // Assistant's own internal sidebar, workspace menu trigger, and Back to Dashboard exist
     expect(
       screen.getByRole('complementary', { name: 'Assistant workspace sidebar' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open navigation menu' })).toBeInTheDocument();
     const backBtn = screen.getByRole('button', { name: 'Back to Dashboard' });
     expect(backBtn).toBeInTheDocument();
 
-    // Leaving Assistant returns to Dashboard and restores global navigation
+    // Returning to Dashboard renders full-screen Dashboard (no permanent sidebar) with top-bar menu
     await user.click(backBtn);
     expect(await screen.findByText('Dashboard Home')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Your profile' })).toBeInTheDocument();
+
+    // Opening workspace menu lets users jump smoothly to Courses full-screen
+    await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    await user.click(await screen.findByRole('link', { name: 'Courses' }));
+    expect(await screen.findByText('Courses Workspace')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go back' })).toBeInTheDocument();
   });
 });

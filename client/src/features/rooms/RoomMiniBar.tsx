@@ -29,8 +29,8 @@ export function RoomMiniBar() {
           transition={MOTION_SPRING}
           aria-label={`Active study room: ${activeRoom.groupName}`}
           className={cn(
-            'glass-card fixed bottom-20 left-3 right-3 z-40 flex items-center justify-between gap-2 rounded-2xl border border-line/80 px-3 py-2 shadow-xl',
-            'sm:bottom-20 sm:left-auto sm:right-6 sm:w-auto sm:min-w-[340px] sm:max-w-md lg:bottom-6 lg:right-40',
+            'glass-card fixed bottom-4 left-3 right-3 z-40 flex items-center justify-between gap-2 rounded-2xl border border-line/80 px-3 py-2 shadow-xl',
+            'sm:bottom-4 sm:left-auto sm:right-6 sm:w-auto sm:min-w-[340px] sm:max-w-md lg:bottom-6 lg:right-40',
           )}
         >
           <button

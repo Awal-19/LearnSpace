@@ -8,9 +8,9 @@ import { ApiError, request } from '../../lib/apiClient';
 import { isEmailJsConfigured, sendEmail } from '../../services/email';
 import { useAuth } from '../AuthContext';
 import { RoomMiniBar } from '../../features/rooms/RoomMiniBar';
-import { BottomNav } from './BottomNav';
-import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
+import { WorkspaceDrawer } from './WorkspaceDrawer';
+import { WorkspaceNavProvider } from './WorkspaceNavContext';
 
 function VerifyEmailBanner() {
   const { user } = useAuth();
@@ -230,7 +230,7 @@ function FeedbackWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
-        className={`glass-white fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-30 inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-fg shadow-md transition-opacity hover:border-highlightYellow lg:bottom-4 lg:right-5 lg:h-9 lg:w-auto lg:px-3 ${
+        className={`glass-white fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-30 inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-fg shadow-md transition-opacity hover:border-highlightYellow lg:bottom-4 lg:right-5 lg:h-9 lg:w-auto lg:px-3 ${
           hiddenMobile
             ? 'pointer-events-none translate-y-4 opacity-0 lg:pointer-events-auto lg:translate-y-0 lg:opacity-100'
             : 'opacity-100'
@@ -312,8 +312,8 @@ function FeedbackWidget() {
   );
 }
 
-/** Authenticated shell: sidebar on desktop, bottom tabs on mobile, content in the middle.
- *  Assistant routes render in a dedicated full-screen workspace without global dashboard chrome. */
+/** Authenticated full-screen shell: every LearnSpace tab occupies the full viewport
+ *  with an on-demand slide-over workspace switcher instead of a permanent left sidebar. */
 export function AppLayout({ base = '' }: { base?: string }) {
   const { pathname } = useLocation();
   const relPath = base && pathname.startsWith(base) ? pathname.slice(base.length) : pathname;
@@ -324,57 +324,58 @@ export function AppLayout({ base = '' }: { base?: string }) {
     relPath.startsWith('/chat/');
 
   return (
-    <div
-      className={
-        isAssistantFullscreen
-          ? 'rybw-canvas relative h-dvh min-h-dvh w-full overflow-hidden'
-          : 'rybw-canvas relative flex min-h-dvh flex-col overflow-x-clip'
-      }
-    >
-      <a href="#main-content" className="skip-link">
-        Skip to content
-      </a>
-      {!isAssistantFullscreen ? <Sidebar /> : null}
+    <WorkspaceNavProvider>
       <div
         className={
           isAssistantFullscreen
-            ? 'relative z-10 flex h-full min-h-0 w-full flex-col'
-            : 'relative z-10 flex flex-1 flex-col lg:pl-sidebar'
+            ? 'rybw-canvas relative h-dvh min-h-dvh w-full overflow-hidden'
+            : 'rybw-canvas relative flex min-h-dvh w-full flex-col overflow-x-clip'
         }
       >
-        {!isAssistantFullscreen ? <TopBar base={base} /> : null}
-        <main
-          id="main-content"
-          tabIndex={-1}
+        <a href="#main-content" className="skip-link">
+          Skip to content
+        </a>
+        <WorkspaceDrawer />
+        <div
           className={
             isAssistantFullscreen
-              ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
-              : 'mx-auto w-full max-w-content flex-1 px-4 py-6 pb-28 outline-none sm:px-6 lg:pb-24'
+              ? 'relative z-10 flex h-full min-h-0 w-full flex-col'
+              : 'relative z-10 flex w-full flex-1 flex-col'
           }
         >
-          {isAssistantFullscreen ? (
-            <div className="shrink-0 px-4 pt-3 empty:hidden sm:px-6">
-              <AnnouncementsAndMaintenanceBanner />
-              <VerifyEmailBanner />
-            </div>
-          ) : (
-            <>
-              <AnnouncementsAndMaintenanceBanner />
-              <VerifyEmailBanner />
-            </>
-          )}
-          {isAssistantFullscreen ? (
-            <Outlet />
-          ) : (
-            <PageTransition routeKey={pathname}>
+          {!isAssistantFullscreen ? <TopBar base={base} /> : null}
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className={
+              isAssistantFullscreen
+                ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
+                : 'w-full min-w-0 flex-1 px-4 py-5 pb-16 outline-none sm:px-6 lg:px-8'
+            }
+          >
+            {isAssistantFullscreen ? (
+              <div className="shrink-0 px-4 pt-3 empty:hidden sm:px-6">
+                <AnnouncementsAndMaintenanceBanner />
+                <VerifyEmailBanner />
+              </div>
+            ) : (
+              <>
+                <AnnouncementsAndMaintenanceBanner />
+                <VerifyEmailBanner />
+              </>
+            )}
+            {isAssistantFullscreen ? (
               <Outlet />
-            </PageTransition>
-          )}
-        </main>
+            ) : (
+              <PageTransition routeKey={pathname} className="w-full min-w-0">
+                <Outlet />
+              </PageTransition>
+            )}
+          </main>
+        </div>
+        {!isAssistantFullscreen ? <FeedbackWidget /> : null}
+        <RoomMiniBar />
       </div>
-      {!isAssistantFullscreen ? <FeedbackWidget /> : null}
-      <RoomMiniBar />
-      {!isAssistantFullscreen ? <BottomNav /> : null}
-    </div>
+    </WorkspaceNavProvider>
   );
 }

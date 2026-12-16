@@ -8,6 +8,7 @@ import {
   FileText,
   FileUp,
   Layers,
+  LayoutGrid,
   Loader2,
   Menu,
   MessageSquare,
@@ -28,6 +29,7 @@ import {
 } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
+import { useWorkspaceNav } from '../../app/layouts/WorkspaceNavContext';
 import { ThemeToggle } from '../../app/ThemeToggle';
 import { Badge, Button, ErrorState, motion, MOTION_SPRING, useToast, cn } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
@@ -123,6 +125,7 @@ function UnifiedAssistantView({
   const { user } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
+  const workspaceNav = useWorkspaceNav();
 
   const [view, setView] = useState<AssistantWorkspaceView>(initialView);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>(
@@ -1341,6 +1344,20 @@ function UnifiedAssistantView({
         <header className="shrink-0 border-b border-line/70 bg-surface/82 px-3 py-2.5 backdrop-blur-2xl backdrop-saturate-150 dark:border-onPrimary/12 dark:bg-primary-950/68 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
+              {workspaceNav.available ? (
+                <button
+                  type="button"
+                  onClick={workspaceNav.open}
+                  aria-label="Open navigation menu"
+                  aria-expanded={workspaceNav.isOpen}
+                  title="Switch LearnSpace workspace"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 px-2.5 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden lg:inline">Workspaces</span>
+                </button>
+              ) : null}
+
               {onExitAssistant ? (
                 <button
                   type="button"

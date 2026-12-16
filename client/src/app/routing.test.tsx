@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { ToastProvider } from '../design';
@@ -73,14 +74,31 @@ describe('route protection (T-AUTH-15)', () => {
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
-  it('renders the app shell for authenticated users', () => {
+  it('renders the full-screen app shell without a permanent sidebar and opens workspace navigation on demand', async () => {
+    const user = userEvent.setup();
     renderAt('/', {
       status: 'authenticated',
       user: { id: 'u1', email: 'a@b.co', name: 'Test User', emailVerified: true, avatarUrl: null },
     });
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+    // No permanent global left sidebar or bottom nav on initial render
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Your profile' })).toBeInTheDocument();
+
+    // Clicking the workspace menu button reveals all main sections on demand
+    const menuBtn = screen.getByRole('button', { name: 'Open navigation menu' });
+    await user.click(menuBtn);
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Courses' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Community' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Assistant' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Notes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Planner' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Timetable' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Exams' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Focus' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Grades' })).toBeInTheDocument();
   });
 
   it('shows the 404 page for unknown routes', () => {

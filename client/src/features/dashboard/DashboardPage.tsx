@@ -169,7 +169,7 @@ function UniversityDashboardPage() {
 
   if (dashQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto w-full max-w-7xl space-y-6">
         <Skeleton className="h-36 w-full rounded-2xl" />
         <div className="grid gap-4 sm:grid-cols-3">
           <Skeleton className="h-28 rounded-2xl" />
@@ -271,7 +271,7 @@ function UniversityDashboardPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6">
       {/* Hero Welcome Banner */}
       <Card className="app-hero-glass specular-rim relative overflow-hidden rounded-[28px] p-6 sm:p-7">
         {/* Soft curved translucent RYWB wave ribbons inside right edge */}
