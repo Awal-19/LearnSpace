@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
@@ -27,6 +28,7 @@ import {
 } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
+import { ThemeToggle } from '../../app/ThemeToggle';
 import { Badge, Button, ErrorState, motion, MOTION_SPRING, useToast, cn } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import {
@@ -105,6 +107,7 @@ interface UnifiedAssistantViewProps {
     docId?: string | null;
     deckId?: string | null;
   }) => void;
+  onExitAssistant?: () => void;
 }
 
 function UnifiedAssistantView({
@@ -115,6 +118,7 @@ function UnifiedAssistantView({
   initialPrefill,
   initialCourseId = null,
   onSyncUrl,
+  onExitAssistant,
 }: UnifiedAssistantViewProps) {
   const { user } = useAuth();
   const toast = useToast();
@@ -1327,6 +1331,7 @@ function UnifiedAssistantView({
           }}
           onToggleCollapse={() => setSidebarCollapsed(true)}
           onMobileClose={() => setSidebarOpen(false)}
+          onExitAssistant={onExitAssistant}
         />
       </div>
 
@@ -1336,6 +1341,19 @@ function UnifiedAssistantView({
         <header className="shrink-0 border-b border-line/70 bg-surface/82 px-3 py-2.5 backdrop-blur-2xl backdrop-saturate-150 dark:border-onPrimary/12 dark:bg-primary-950/68 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
+              {onExitAssistant ? (
+                <button
+                  type="button"
+                  onClick={onExitAssistant}
+                  aria-label="Back to Dashboard"
+                  title="Back to LearnSpace Dashboard"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 px-2.5 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">Dashboard</span>
+                </button>
+              ) : null}
+
               <button
                 type="button"
                 onClick={() => setSidebarOpen((v) => !v)}
@@ -1490,6 +1508,8 @@ function UnifiedAssistantView({
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               ) : null}
+
+              <ThemeToggle />
             </div>
           </div>
 
@@ -1863,6 +1883,10 @@ function UnifiedAssistantRouted() {
     [navigate, path],
   );
 
+  const handleExitAssistant = useCallback(() => {
+    navigate(path('/'));
+  }, [navigate, path]);
+
   return (
     <UnifiedAssistantView
       routeConversationId={conversationId ?? null}
@@ -1872,6 +1896,7 @@ function UnifiedAssistantRouted() {
       initialPrefill={routeState?.prefill}
       initialCourseId={routeState?.courseId ?? null}
       onSyncUrl={handleSyncUrl}
+      onExitAssistant={handleExitAssistant}
     />
   );
 }

@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  ArrowLeft,
   BookOpen,
   Check,
   CheckCircle2,
@@ -62,9 +63,10 @@ interface AssistantSidebarProps {
   onOpenDeck: (deckId: string) => void;
   onOpenQuizzes: () => void;
   onOpenFlashcards: () => void;
-  // Collapse / mobile close
+  // Collapse / mobile close / exit full-screen
   onToggleCollapse?: () => void;
   onMobileClose?: () => void;
+  onExitAssistant?: () => void;
 }
 
 interface ConversationGroup {
@@ -135,6 +137,7 @@ export function AssistantSidebar({
   onOpenFlashcards,
   onToggleCollapse,
   onMobileClose,
+  onExitAssistant,
 }: AssistantSidebarProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
@@ -643,6 +646,27 @@ export function AssistantSidebar({
           </div>
         )}
       </div>
+
+      {/* Footer Exit Control */}
+      {onExitAssistant ? (
+        <div
+          className="shrink-0 border-t border-line/70 px-3 py-2.5 dark:border-onPrimary/12"
+          style={{ paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))' }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onMobileClose?.();
+              onExitAssistant();
+            }}
+            aria-label="Back to LearnSpace Dashboard"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-fg transition-colors hover:bg-primary-50/80 hover:text-primary-600 dark:text-onPrimary/85 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Back to LearnSpace</span>
+          </button>
+        </div>
+      ) : null}
     </aside>
   );
 }

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../../app/AuthContext';
 import { EXPERIENCE_CONFIG } from '../../app/experience';
+import { AppLayout } from '../../app/layouts/AppLayout';
 import { BOTTOM_NAV, MAIN_NAV, titleForPath } from '../../app/layouts/nav';
 import { ThemeProvider } from '../../app/ThemeProvider';
 import { AppMotionProvider, ToastProvider } from '../../design';
@@ -201,5 +202,71 @@ describe('Unified Assistant Navigation & Workspace', () => {
       expect(screen.getByText('Create an examination')).toBeInTheDocument();
       expect(screen.getByText('Ask questions about this document')).toBeInTheDocument();
     });
+  });
+
+  it('hides global dashboard sidebar, top bar, and bottom nav on /assistant and restores them on exit', async () => {
+    const user = userEvent.setup();
+    setAccessToken('test-token');
+
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/conversations')) return Response.json({ items: [], nextCursor: null });
+      if (url.includes('/documents'))
+        return Response.json({ documents: [], total: 0, page: 1, pageSize: 50 });
+      if (url.includes('/decks/due-summary'))
+        return Response.json({ dueTodayCount: 0, reviewedTodayCount: 0, streakDays: 0, decks: [] });
+      if (url.includes('/decks')) return Response.json({ items: [], nextCursor: null });
+      if (url.includes('/quizzes')) return Response.json({ items: [] });
+      if (url.includes('/courses')) return Response.json([]);
+      if (url.includes('/users/me/settings'))
+        return Response.json({ aiResponseStyle: 'normal', aiShowReasoning: false });
+      return Response.json({});
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <AppMotionProvider>
+        <ThemeProvider>
+          <QueryClientProvider client={qc}>
+            <ToastProvider>
+              <AuthContext.Provider value={makeAuth()}>
+                <MemoryRouter initialEntries={['/assistant']}>
+                  <Routes>
+                    <Route path="/" element={<AppLayout />}>
+                      <Route index element={<div>Dashboard Home</div>} />
+                      <Route path="assistant" element={<UnifiedAssistantPage />} />
+                      <Route path="assistant/:conversationId" element={<UnifiedAssistantPage />} />
+                    </Route>
+                  </Routes>
+                </MemoryRouter>
+              </AuthContext.Provider>
+            </ToastProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      </AppMotionProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'What would you like to learn today?' }),
+    ).toBeInTheDocument();
+
+    // Global dashboard navigation is completely hidden on Assistant
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Your profile' })).not.toBeInTheDocument();
+
+    // Assistant's own internal sidebar and exit controls remain accessible
+    expect(
+      screen.getByRole('complementary', { name: 'Assistant workspace sidebar' }),
+    ).toBeInTheDocument();
+    const backBtn = screen.getByRole('button', { name: 'Back to Dashboard' });
+    expect(backBtn).toBeInTheDocument();
+
+    // Leaving Assistant returns to Dashboard and restores global navigation
+    await user.click(backBtn);
+    expect(await screen.findByText('Dashboard Home')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Your profile' })).toBeInTheDocument();
   });
 });

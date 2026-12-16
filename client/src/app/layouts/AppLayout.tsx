@@ -312,11 +312,12 @@ function FeedbackWidget() {
   );
 }
 
-/** Authenticated shell: sidebar on desktop, bottom tabs on mobile, content in the middle. */
+/** Authenticated shell: sidebar on desktop, bottom tabs on mobile, content in the middle.
+ *  Assistant routes render in a dedicated full-screen workspace without global dashboard chrome. */
 export function AppLayout({ base = '' }: { base?: string }) {
   const { pathname } = useLocation();
   const relPath = base && pathname.startsWith(base) ? pathname.slice(base.length) : pathname;
-  const isChatRoute =
+  const isAssistantFullscreen =
     relPath === '/assistant' ||
     relPath.startsWith('/assistant/') ||
     relPath === '/chat' ||
@@ -325,33 +326,33 @@ export function AppLayout({ base = '' }: { base?: string }) {
   return (
     <div
       className={
-        isChatRoute
-          ? 'rybw-canvas relative h-dvh min-h-dvh overflow-hidden'
+        isAssistantFullscreen
+          ? 'rybw-canvas relative h-dvh min-h-dvh w-full overflow-hidden'
           : 'rybw-canvas relative flex min-h-dvh flex-col overflow-x-clip'
       }
     >
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
-      <Sidebar />
+      {!isAssistantFullscreen ? <Sidebar /> : null}
       <div
         className={
-          isChatRoute
-            ? 'relative z-10 flex h-full min-h-0 flex-col lg:pl-sidebar'
+          isAssistantFullscreen
+            ? 'relative z-10 flex h-full min-h-0 w-full flex-col'
             : 'relative z-10 flex flex-1 flex-col lg:pl-sidebar'
         }
       >
-        <TopBar base={base} />
+        {!isAssistantFullscreen ? <TopBar base={base} /> : null}
         <main
           id="main-content"
           tabIndex={-1}
           className={
-            isChatRoute
-              ? 'flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0'
+            isAssistantFullscreen
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
               : 'mx-auto w-full max-w-content flex-1 px-4 py-6 pb-28 outline-none sm:px-6 lg:pb-24'
           }
         >
-          {isChatRoute ? (
+          {isAssistantFullscreen ? (
             <div className="shrink-0 px-4 pt-3 empty:hidden sm:px-6">
               <AnnouncementsAndMaintenanceBanner />
               <VerifyEmailBanner />
@@ -362,7 +363,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
               <VerifyEmailBanner />
             </>
           )}
-          {isChatRoute ? (
+          {isAssistantFullscreen ? (
             <Outlet />
           ) : (
             <PageTransition routeKey={pathname}>
@@ -371,9 +372,9 @@ export function AppLayout({ base = '' }: { base?: string }) {
           )}
         </main>
       </div>
-      {!isChatRoute ? <FeedbackWidget /> : null}
+      {!isAssistantFullscreen ? <FeedbackWidget /> : null}
       <RoomMiniBar />
-      <BottomNav />
+      {!isAssistantFullscreen ? <BottomNav /> : null}
     </div>
   );
 }

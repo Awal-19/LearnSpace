@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
   BrandLogo,
@@ -365,6 +366,7 @@ export function AwalLiveOverlay({
 }: AwalLiveOverlayProps) {
   const [devicesOpen, setDevicesOpen] = useState(false);
   const prevOpenRef = useRef(false);
+  const reduced = useReducedMotion();
 
   const live = useAwalLiveVoice({
     conversationId,
@@ -396,7 +398,7 @@ export function AwalLiveOverlay({
       ? 'Tap the microphone below whenever you are ready to speak.'
       : presentation.subtitle;
 
-  return (
+  const overlayContent = (
     <AnimatePresence>
       {open ? (
         <motion.div
@@ -404,11 +406,11 @@ export function AwalLiveOverlay({
           role="dialog"
           aria-modal="true"
           aria-label="AWAL Live Voice Conversation"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
           transition={{ duration: 0.22, ease: MOTION_EASE }}
-          className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-app/95 backdrop-blur-3xl dark:bg-primary-950/96"
+          className="fixed inset-0 z-[100] flex h-dvh w-screen flex-col overflow-hidden bg-app/95 backdrop-blur-3xl dark:bg-primary-950/96"
         >
           {/* Subtle Full-Canvas Ambient Lighting Backdrop */}
           <div
@@ -767,4 +769,9 @@ export function AwalLiveOverlay({
       ) : null}
     </AnimatePresence>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(overlayContent, document.body);
+  }
+  return overlayContent;
 }
