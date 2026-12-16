@@ -2,7 +2,18 @@ import { AlertTriangle, MailWarning, Megaphone, MessageSquarePlus, X } from 'luc
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Outlet, useLocation } from 'react-router-dom';
-import { Button, Input, Modal, PageTransition, Textarea, useToast } from '../../design';
+import {
+  AnimatePresence,
+  Button,
+  collapseVariants,
+  Input,
+  Modal,
+  motion,
+  PageTransition,
+  Textarea,
+  useToast,
+  WorkspaceTransition,
+} from '../../design';
 import { fetchActiveAnnouncements, submitStudentFeedback } from '../../features/admin/adminApi';
 import { ApiError, request } from '../../lib/apiClient';
 import { isEmailJsConfigured, sendEmail } from '../../services/email';
@@ -18,9 +29,8 @@ function VerifyEmailBanner() {
   const [dismissed, setDismissed] = useState(false);
   const [sending, setSending] = useState(false);
 
-  if (!user || user.emailVerified || dismissed) return null;
-
   const resend = async () => {
+    if (!user) return;
     setSending(true);
     try {
       await request('/auth/resend-verification', { method: 'POST' });
@@ -41,31 +51,40 @@ function VerifyEmailBanner() {
   };
 
   return (
-    <div
-      role="status"
-      className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
-    >
-      <div className="flex items-center gap-2.5">
-        <MailWarning className="h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
-        <p>
-          Verify your email (<strong>{user.email}</strong>) to unlock the AI Study Assistant and
-          email reminders.
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button size="sm" variant="secondary" loading={sending} onClick={resend}>
-          Resend email
-        </Button>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          aria-label="Dismiss verification reminder"
-          className="rounded-md p-1.5 text-muted hover:bg-surface2 hover:text-fg"
+    <AnimatePresence>
+      {!user || user.emailVerified || dismissed ? null : (
+        <motion.div
+          key="verify-email-banner"
+          role="status"
+          variants={collapseVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
-    </div>
+          <div className="flex items-center gap-2.5">
+            <MailWarning className="h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+            <p>
+              Verify your email (<strong>{user.email}</strong>) to unlock the AI Study Assistant and
+              email reminders.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" loading={sending} onClick={resend}>
+              Resend email
+            </Button>
+            <button
+              type="button"
+              onClick={() => setDismissed(true)}
+              aria-label="Dismiss verification reminder"
+              className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-fg"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -365,7 +384,12 @@ export function AppLayout({ base = '' }: { base?: string }) {
               </>
             )}
             {isAssistantFullscreen ? (
-              <Outlet />
+              <WorkspaceTransition
+                routeKey="assistant-workspace"
+                className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+              >
+                <Outlet />
+              </WorkspaceTransition>
             ) : (
               <PageTransition routeKey={pathname} className="w-full min-w-0">
                 <Outlet />

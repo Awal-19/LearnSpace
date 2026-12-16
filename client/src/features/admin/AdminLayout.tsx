@@ -28,8 +28,9 @@ import {
   Badge,
   BrandLogo,
   cn,
+  drawerBackdropVariants,
+  drawerPanelVariants,
   motion,
-  MOTION_EASE,
   PageTransition,
   useReducedMotion,
   VerifiedBadge,
@@ -115,20 +116,20 @@ export function AdminLayout() {
               key="admin-drawer-backdrop"
               type="button"
               aria-label="Close admin menu"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: reduced ? 0.01 : 0.18, ease: MOTION_EASE }}
+              variants={drawerBackdropVariants}
+              initial={reduced ? { opacity: 1 } : 'initial'}
+              animate="animate"
+              exit="exit"
               className="fixed inset-0 bg-primary-950/45 backdrop-blur-sm"
               onClick={() => setSidebarOpen(false)}
             />
 
             <motion.aside
               key="admin-drawer-panel"
-              initial={reduced ? { opacity: 0 } : { x: -296, opacity: 0.95 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={reduced ? { opacity: 0 } : { x: -296, opacity: 0.95 }}
-              transition={{ duration: reduced ? 0.01 : 0.22, ease: MOTION_EASE }}
+              variants={drawerPanelVariants}
+              initial={reduced ? { opacity: 0 } : 'initial'}
+              animate="animate"
+              exit="exit"
               className="glass-shell relative z-10 flex h-dvh w-[min(18.5rem,86vw)] flex-col overflow-hidden border-r shadow-2xl"
             >
               <div

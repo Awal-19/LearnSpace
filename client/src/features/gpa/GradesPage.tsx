@@ -24,7 +24,17 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '../../design';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  StaggerContainer,
+  StaggerItem,
+  useToast,
+} from '../../design';
 import { CHART_SERIES } from '../../design/palette';
 import { ApiError } from '../../lib/apiClient';
 import { listCourses, type CourseSummary } from '../courses/coursesApi';
@@ -163,55 +173,63 @@ export function GradesPage() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted">Cumulative GPA (CGPA)</span>
-            {overview.currentClassLabel ? (
-              <Badge tone="primary">{overview.currentClassLabel}</Badge>
-            ) : null}
-          </div>
-          <p className="font-display text-2xl font-bold text-fg tabular-nums">
-            {overview.cgpa !== null ? overview.cgpa.toFixed(2) : '—'}{' '}
-            <span className="text-sm font-normal text-muted">
-              / {activeScale.maxGpa.toFixed(1)}
-            </span>
-          </p>
-        </Card>
-
-        <Card className="p-4 space-y-1.5">
-          <span className="text-xs font-medium text-muted">GPA Credits Completed</span>
-          <p className="font-display text-2xl font-bold text-fg tabular-nums">
-            {overview.completedGpaCredits}
-            {overview.totalAttemptedCredits !== overview.completedGpaCredits ? (
-              <span className="ml-1.5 text-xs font-normal text-muted">
-                ({overview.totalAttemptedCredits} attempted)
+      <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StaggerItem className="flex">
+          <Card className="w-full p-4 space-y-1.5 hover:-translate-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted">Cumulative GPA (CGPA)</span>
+              {overview.currentClassLabel ? (
+                <Badge tone="primary">{overview.currentClassLabel}</Badge>
+              ) : null}
+            </div>
+            <p className="font-display text-2xl font-bold text-fg tabular-nums">
+              {overview.cgpa !== null ? overview.cgpa.toFixed(2) : '—'}{' '}
+              <span className="text-sm font-normal text-muted">
+                / {activeScale.maxGpa.toFixed(1)}
               </span>
-            ) : null}
-          </p>
-        </Card>
+            </p>
+          </Card>
+        </StaggerItem>
 
-        <Card className="p-4 space-y-1.5">
-          <span className="text-xs font-medium text-muted">Latest Semester GPA</span>
-          <p className="font-display text-2xl font-bold text-fg tabular-nums">
-            {lastSemester
-              ? lastSemester.semesterGpa !== null
-                ? lastSemester.semesterGpa.toFixed(2)
-                : 'N/A (0 cr)'
-              : '—'}
-          </p>
-        </Card>
+        <StaggerItem className="flex">
+          <Card className="w-full p-4 space-y-1.5 hover:-translate-y-0.5">
+            <span className="text-xs font-medium text-muted">GPA Credits Completed</span>
+            <p className="font-display text-2xl font-bold text-fg tabular-nums">
+              {overview.completedGpaCredits}
+              {overview.totalAttemptedCredits !== overview.completedGpaCredits ? (
+                <span className="ml-1.5 text-xs font-normal text-muted">
+                  ({overview.totalAttemptedCredits} attempted)
+                </span>
+              ) : null}
+            </p>
+          </Card>
+        </StaggerItem>
 
-        <Card className="p-4 space-y-1.5">
-          <span className="text-xs font-medium text-muted">Courses Recorded</span>
-          <p className="font-display text-2xl font-bold text-fg tabular-nums">
-            {overview.totalCourses}{' '}
-            <span className="text-xs font-normal text-muted">
-              across {overview.semesters.length} term{overview.semesters.length === 1 ? '' : 's'}
-            </span>
-          </p>
-        </Card>
-      </div>
+        <StaggerItem className="flex">
+          <Card className="w-full p-4 space-y-1.5 hover:-translate-y-0.5">
+            <span className="text-xs font-medium text-muted">Latest Semester GPA</span>
+            <p className="font-display text-2xl font-bold text-fg tabular-nums">
+              {lastSemester
+                ? lastSemester.semesterGpa !== null
+                  ? lastSemester.semesterGpa.toFixed(2)
+                  : 'N/A (0 cr)'
+                : '—'}
+            </p>
+          </Card>
+        </StaggerItem>
+
+        <StaggerItem className="flex">
+          <Card className="w-full p-4 space-y-1.5 hover:-translate-y-0.5">
+            <span className="text-xs font-medium text-muted">Courses Recorded</span>
+            <p className="font-display text-2xl font-bold text-fg tabular-nums">
+              {overview.totalCourses}{' '}
+              <span className="text-xs font-normal text-muted">
+                across {overview.semesters.length} term{overview.semesters.length === 1 ? '' : 's'}
+              </span>
+            </p>
+          </Card>
+        </StaggerItem>
+      </StaggerContainer>
 
       {/* GPA Trend Chart */}
       <Card className="p-5 sm:p-6 space-y-4">

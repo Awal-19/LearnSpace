@@ -1,7 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Pause, Play, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, EmptyState, Skeleton, useToast } from '../../design';
+import {
+  Button,
+  Card,
+  EmptyState,
+  motion,
+  MOTION_SPRING,
+  Skeleton,
+  useReducedMotion,
+  useToast,
+} from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
@@ -60,6 +69,7 @@ export function FocusPage() {
   const [mode, setMode] = useState<Mode>('focus');
   const [remaining, setRemaining] = useState(durations.focus);
   const [running, setRunning] = useState(false);
+  const reduced = useReducedMotion();
   const [taskId, setTaskId] = useState('');
   const [courseId, setCourseId] = useState('');
   const [sessionCourseFilter, setSessionCourseFilter] = useState('');
@@ -238,25 +248,46 @@ export function FocusPage() {
               { id: 'short', label: 'Short break' },
               { id: 'long', label: 'Long break' },
             ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={mode === m.id}
-              onClick={() => switchMode(m.id)}
-              className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${
-                mode === m.id
-                  ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
+          ).map((m) => {
+            const active = mode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => switchMode(m.id)}
+                className={`relative rounded-lg px-4 py-1.5 text-sm font-medium transition-colors duration-fast ${
+                  active ? 'text-primary-600 dark:text-primary-400' : 'text-muted hover:text-fg'
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="focus-mode-tab"
+                    transition={MOTION_SPRING}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-lg bg-surface shadow-sm"
+                  />
+                ) : null}
+                <span className="relative z-10">{m.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="relative mx-auto flex h-60 w-60 items-center justify-center">
+          {running && !reduced ? (
+            <motion.div
+              aria-hidden="true"
+              animate={{ scale: [0.96, 1.05, 0.96], opacity: [0.22, 0.42, 0.22] }}
+              transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+              className="pointer-events-none absolute inset-4 rounded-full blur-2xl"
+              style={{
+                background:
+                  'radial-gradient(circle, rgb(var(--color-primary-500) / 0.35) 0%, transparent 72%)',
+              }}
+            />
+          ) : null}
           <svg className="h-full w-full -rotate-90" viewBox="0 0 240 240" aria-hidden="true">
             <circle
               cx="120"

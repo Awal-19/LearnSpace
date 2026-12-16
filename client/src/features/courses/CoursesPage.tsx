@@ -19,7 +19,19 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
-import { Badge, Button, EmptyState, ErrorState, GlassCard, Skeleton, useToast } from '../../design';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  GlassCard,
+  motion,
+  MOTION_SPRING,
+  Skeleton,
+  StaggerContainer,
+  StaggerItem,
+  useToast,
+} from '../../design';
 import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
 import { ApiError } from '../../lib/apiClient';
 import { CourseFormModal } from './CourseFormModal';
@@ -207,32 +219,36 @@ export function CoursesPage() {
           aria-label="Course status"
           className="liquid-glass-subcard inline-flex rounded-full p-1"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'active'}
-            onClick={() => setTab('active')}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-all ${
-              tab === 'active'
-                ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
-                : 'text-muted hover:text-fg'
-            }`}
-          >
-            Active ({activeCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'archived'}
-            onClick={() => setTab('archived')}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-all ${
-              tab === 'archived'
-                ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
-                : 'text-muted hover:text-fg'
-            }`}
-          >
-            Archived ({archivedCount})
-          </button>
+          {(
+            [
+              { id: 'active', label: `Active (${activeCount})` },
+              { id: 'archived', label: `Archived (${archivedCount})` },
+            ] as const
+          ).map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(item.id)}
+                className={`relative rounded-full px-4 py-1.5 text-sm font-semibold transition-colors duration-fast ${
+                  active ? 'text-onPrimary dark:text-onYellow' : 'text-muted hover:text-fg'
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="courses-status-tab"
+                    transition={MOTION_SPRING}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-full bg-primary-900 shadow-sm dark:bg-highlightYellow"
+                  />
+                ) : null}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -312,145 +328,144 @@ export function CoursesPage() {
           />
         </GlassCard>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredCourses.map((course) => {
             const accent = course.color ?? DEFAULT_SUBJECT_COLOR;
             return (
-              <GlassCard
-                key={course.id}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-[24px] p-5 transition-all duration-base ease-soft hover:-translate-y-0.5 hover:border-primary-400/60 hover:shadow-lg"
-              >
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-1"
-                  style={{ backgroundColor: accent }}
-                />
+              <StaggerItem key={course.id} className="flex">
+                <GlassCard className="group relative flex w-full flex-col justify-between overflow-hidden rounded-[24px] p-5 transition-[transform,border-color,box-shadow] duration-base ease-soft hover:-translate-y-0.5 hover:border-primary-400/60 hover:shadow-lg">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-1"
+                    style={{ backgroundColor: accent }}
+                  />
 
-                <div>
-                  <div className="flex items-start justify-between gap-2 pt-1">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {course.code ? (
-                          <Badge tone="primary" className="font-semibold">
-                            {course.code}
-                          </Badge>
-                        ) : null}
-                        {course.enrollmentStatus === 'planned' ? (
-                          <Badge tone="yellow">Planned</Badge>
-                        ) : null}
-                        {course.creditHours !== null ? (
-                          <Badge tone="neutral">{course.creditHours} cr</Badge>
-                        ) : null}
-                        {course.semester ? <Badge tone="neutral">{course.semester}</Badge> : null}
-                        {course.recommendationJobStatus === 'queued' ||
-                        course.recommendationJobStatus === 'running' ? (
-                          <Badge tone="primary" className="inline-flex items-center gap-1">
-                            <Sparkles className="h-3 w-3 animate-pulse" aria-hidden="true" />
-                            Finding resources...
-                          </Badge>
-                        ) : (course.recommendationCount ?? 0) > 0 ? (
-                          <Badge tone="success" className="inline-flex items-center gap-1">
-                            <Sparkles className="h-3 w-3" aria-hidden="true" />
-                            Resources ({course.recommendationCount})
-                          </Badge>
-                        ) : null}
+                  <div>
+                    <div className="flex items-start justify-between gap-2 pt-1">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {course.code ? (
+                            <Badge tone="primary" className="font-semibold">
+                              {course.code}
+                            </Badge>
+                          ) : null}
+                          {course.enrollmentStatus === 'planned' ? (
+                            <Badge tone="yellow">Planned</Badge>
+                          ) : null}
+                          {course.creditHours !== null ? (
+                            <Badge tone="neutral">{course.creditHours} cr</Badge>
+                          ) : null}
+                          {course.semester ? <Badge tone="neutral">{course.semester}</Badge> : null}
+                          {course.recommendationJobStatus === 'queued' ||
+                          course.recommendationJobStatus === 'running' ? (
+                            <Badge tone="primary" className="inline-flex items-center gap-1">
+                              <Sparkles className="h-3 w-3 animate-pulse" aria-hidden="true" />
+                              Finding resources...
+                            </Badge>
+                          ) : (course.recommendationCount ?? 0) > 0 ? (
+                            <Badge tone="success" className="inline-flex items-center gap-1">
+                              <Sparkles className="h-3 w-3" aria-hidden="true" />
+                              Resources ({course.recommendationCount})
+                            </Badge>
+                          ) : null}
+                        </div>
+
+                        <Link
+                          to={path(`/courses/${course.id}`)}
+                          className="mt-2 block font-display text-base font-semibold text-fg transition-colors hover:text-primary-600 dark:hover:text-primary-400"
+                        >
+                          {course.name}
+                        </Link>
                       </div>
 
-                      <Link
-                        to={path(`/courses/${course.id}`)}
-                        className="mt-2 block font-display text-base font-semibold text-fg transition-colors hover:text-primary-600 dark:hover:text-primary-400"
-                      >
-                        {course.name}
-                      </Link>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${course.name}`}
+                          onClick={() => {
+                            setEditingCourse(course);
+                            setFormOpen(true);
+                          }}
+                          className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-fg"
+                        >
+                          <Edit3 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={
+                            course.archivedAt ? `Restore ${course.name}` : `Archive ${course.name}`
+                          }
+                          onClick={() => void handleToggleArchive(course)}
+                          className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-fg"
+                        >
+                          {course.archivedAt ? (
+                            <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Archive className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${course.name}`}
+                          onClick={() => setDeletingCourse(course)}
+                          className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-danger"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-0.5">
-                      <button
-                        type="button"
-                        aria-label={`Edit ${course.name}`}
-                        onClick={() => {
-                          setEditingCourse(course);
-                          setFormOpen(true);
-                        }}
-                        className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-fg"
-                      >
-                        <Edit3 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={
-                          course.archivedAt ? `Restore ${course.name}` : `Archive ${course.name}`
-                        }
-                        onClick={() => void handleToggleArchive(course)}
-                        className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-fg"
-                      >
-                        {course.archivedAt ? (
-                          <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <Archive className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${course.name}`}
-                        onClick={() => setDeletingCourse(course)}
-                        className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-danger"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                    {course.lecturer || course.level ? (
+                      <p className="mt-1.5 truncate text-xs text-muted">
+                        {[course.lecturer, course.level].filter(Boolean).join(' · ')}
+                      </p>
+                    ) : null}
+
+                    {course.notes ? (
+                      <p className="mt-2 line-clamp-2 text-xs text-muted/90">{course.notes}</p>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-4 space-y-3 pt-1">
+                    <div className="liquid-glass-subcard grid grid-cols-3 gap-2 rounded-2xl p-3 text-xs text-muted">
+                      <span className="inline-flex items-center gap-1" title="Notes">
+                        <BookOpen className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
+                        {course.noteCount} notes
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Documents">
+                        <FileText className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
+                        {course.documentCount} docs
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Tasks">
+                        <CalendarCheck className="h-3.5 w-3.5 text-success dark:text-success" />
+                        {course.taskCount} tasks
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Flashcard decks">
+                        <Layers className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
+                        {course.deckCount} decks
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Quizzes">
+                        <GraduationCap className="h-3.5 w-3.5 text-highlightYellowText dark:text-highlightYellowText" />
+                        {course.quizCount} quizzes
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Focus time">
+                        <Clock className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
+                        {formatStudyDuration(course.studySeconds)}
+                      </span>
                     </div>
+
+                    <Link
+                      to={path(`/courses/${course.id}`)}
+                      className="liquid-glass-subcard inline-flex w-full items-center justify-center rounded-full py-2.5 text-xs font-semibold text-fg transition-all hover:border-primary-400 hover:bg-primary-50/70 hover:text-primary-700 dark:hover:border-highlightYellow/60 dark:hover:bg-onPrimary/[0.12] dark:hover:text-onPrimary"
+                    >
+                      {isShs ? 'Open subject hub' : 'Open course hub'}
+                    </Link>
                   </div>
-
-                  {course.lecturer || course.level ? (
-                    <p className="mt-1.5 truncate text-xs text-muted">
-                      {[course.lecturer, course.level].filter(Boolean).join(' · ')}
-                    </p>
-                  ) : null}
-
-                  {course.notes ? (
-                    <p className="mt-2 line-clamp-2 text-xs text-muted/90">{course.notes}</p>
-                  ) : null}
-                </div>
-
-                <div className="mt-4 space-y-3 pt-1">
-                  <div className="liquid-glass-subcard grid grid-cols-3 gap-2 rounded-2xl p-3 text-xs text-muted">
-                    <span className="inline-flex items-center gap-1" title="Notes">
-                      <BookOpen className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
-                      {course.noteCount} notes
-                    </span>
-                    <span className="inline-flex items-center gap-1" title="Documents">
-                      <FileText className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
-                      {course.documentCount} docs
-                    </span>
-                    <span className="inline-flex items-center gap-1" title="Tasks">
-                      <CalendarCheck className="h-3.5 w-3.5 text-success dark:text-success" />
-                      {course.taskCount} tasks
-                    </span>
-                    <span className="inline-flex items-center gap-1" title="Flashcard decks">
-                      <Layers className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
-                      {course.deckCount} decks
-                    </span>
-                    <span className="inline-flex items-center gap-1" title="Quizzes">
-                      <GraduationCap className="h-3.5 w-3.5 text-highlightYellowText dark:text-highlightYellowText" />
-                      {course.quizCount} quizzes
-                    </span>
-                    <span className="inline-flex items-center gap-1" title="Focus time">
-                      <Clock className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
-                      {formatStudyDuration(course.studySeconds)}
-                    </span>
-                  </div>
-
-                  <Link
-                    to={path(`/courses/${course.id}`)}
-                    className="liquid-glass-subcard inline-flex w-full items-center justify-center rounded-full py-2.5 text-xs font-semibold text-fg transition-all hover:border-primary-400 hover:bg-primary-50/70 hover:text-primary-700 dark:hover:border-highlightYellow/60 dark:hover:bg-onPrimary/[0.12] dark:hover:text-onPrimary"
-                  >
-                    {isShs ? 'Open subject hub' : 'Open course hub'}
-                  </Link>
-                </div>
-              </GlassCard>
+                </GlassCard>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerContainer>
       )}
 
       <CourseFormModal

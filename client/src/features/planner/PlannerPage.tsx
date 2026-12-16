@@ -3,12 +3,15 @@ import { CalendarClock, CheckCircle2, Circle, Headphones, Plus, Trash2 } from 'l
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AnimatePresence,
   Badge,
   Button,
   Card,
   EmptyState,
   ErrorState,
   Input,
+  motion,
+  MOTION_FAST,
   Skeleton,
   useToast,
 } from '../../design';
@@ -338,65 +341,75 @@ export function PlannerPage() {
             />
           </div>
         ) : (
-          tasksQuery.data!.items.map((task) => (
-            <div
-              key={task.id}
-              className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-surface2/40"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <button
-                  type="button"
-                  aria-label={
-                    task.status === 'done' ? `Mark ${task.title} as todo` : `Complete ${task.title}`
-                  }
-                  onClick={() => void toggleDone(task)}
-                  className="text-primary-600 transition-transform hover:scale-105 hover:text-primary-700"
-                >
-                  {task.status === 'done' ? (
-                    <CheckCircle2 className="h-5 w-5" />
-                  ) : (
-                    <Circle className="h-5 w-5 text-muted hover:text-primary-500" />
-                  )}
-                </button>
-                <div className="min-w-0">
-                  <p
-                    className={`truncate text-sm font-medium ${
-                      task.status === 'done' ? 'line-through text-muted' : 'text-fg'
-                    }`}
+          <AnimatePresence initial={false}>
+            {tasksQuery.data!.items.map((task) => (
+              <motion.div
+                key={task.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, x: -12 }}
+                transition={MOTION_FAST}
+                className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-surface2/40"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <button
+                    type="button"
+                    aria-label={
+                      task.status === 'done'
+                        ? `Mark ${task.title} as todo`
+                        : `Complete ${task.title}`
+                    }
+                    onClick={() => void toggleDone(task)}
+                    className="text-primary-600 transition-transform hover:scale-105 hover:text-primary-700"
                   >
-                    {task.title}
-                  </p>
-                  {task.dueAt ? (
-                    <p className="text-xs text-muted">
-                      Due {new Date(task.dueAt).toLocaleString()}
+                    {task.status === 'done' ? (
+                      <CheckCircle2 className="h-5 w-5" />
+                    ) : (
+                      <Circle className="h-5 w-5 text-muted hover:text-primary-500" />
+                    )}
+                  </button>
+                  <div className="min-w-0">
+                    <p
+                      className={`truncate text-sm font-medium ${
+                        task.status === 'done' ? 'line-through text-muted' : 'text-fg'
+                      }`}
+                    >
+                      {task.title}
                     </p>
-                  ) : null}
+                    {task.dueAt ? (
+                      <p className="text-xs text-muted">
+                        Due {new Date(task.dueAt).toLocaleString()}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {task.courseId ? <CourseBadge course={courseById.get(task.courseId)} link /> : null}
-                <Badge
-                  tone={
-                    task.priority === 'high'
-                      ? 'danger'
-                      : task.priority === 'medium'
-                        ? 'warning'
-                        : 'neutral'
-                  }
-                >
-                  {task.priority}
-                </Badge>
-                <button
-                  type="button"
-                  aria-label={`Delete ${task.title}`}
-                  onClick={() => void handleDelete(task.id)}
-                  className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-danger"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          ))
+                <div className="flex shrink-0 items-center gap-2">
+                  {task.courseId ? (
+                    <CourseBadge course={courseById.get(task.courseId)} link />
+                  ) : null}
+                  <Badge
+                    tone={
+                      task.priority === 'high'
+                        ? 'danger'
+                        : task.priority === 'medium'
+                          ? 'warning'
+                          : 'neutral'
+                    }
+                  >
+                    {task.priority}
+                  </Badge>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${task.title}`}
+                    onClick={() => void handleDelete(task.id)}
+                    className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-danger"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         )}
       </Card>
     </div>

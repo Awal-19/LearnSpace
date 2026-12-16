@@ -12,7 +12,11 @@ import {
   EmptyState,
   ErrorState,
   Modal,
+  motion,
+  MOTION_SPRING,
   Skeleton,
+  StaggerContainer,
+  StaggerItem,
   useToast,
 } from '../../design';
 import { DEFAULT_SUBJECT_COLOR } from '../../design/palette';
@@ -153,47 +157,35 @@ export function ExamsPage() {
           aria-label="Exam sections"
           className="inline-flex rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'exams'}
-            onClick={() => setTab('exams')}
-            className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${
-              tab === 'exams'
-                ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
-                : 'text-muted hover:text-fg'
-            }`}
-          >
-            Exam countdowns ({upcomingCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'revision'}
-            onClick={() => setTab('revision')}
-            className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${
-              tab === 'revision'
-                ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
-                : 'text-muted hover:text-fg'
-            }`}
-          >
-            AI Revision Plan
-          </button>
-          {isShs ? (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'wassce'}
-              onClick={() => setTab('wassce')}
-              className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${
-                tab === 'wassce'
-                  ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              WASSCE Prep
-            </button>
-          ) : null}
+          {[
+            { id: 'exams' as const, label: `Exam countdowns (${upcomingCount})` },
+            { id: 'revision' as const, label: 'AI Revision Plan' },
+            ...(isShs ? [{ id: 'wassce' as const, label: 'WASSCE Prep' }] : []),
+          ].map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(item.id)}
+                className={`relative rounded-lg px-4 py-1.5 text-sm font-medium transition-colors duration-fast ${
+                  active ? 'text-primary-600 dark:text-primary-400' : 'text-muted hover:text-fg'
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="exams-section-tab"
+                    transition={MOTION_SPRING}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-lg bg-surface shadow-sm"
+                  />
+                ) : null}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {tab === 'exams' ? (
@@ -248,102 +240,103 @@ export function ExamsPage() {
           />
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {exams.map((exam) => {
             const countdown = formatExamCountdown(exam.startsAt);
             const accent = exam.course.color ?? DEFAULT_SUBJECT_COLOR;
             return (
-              <Card
-                key={exam.id}
-                className="relative flex flex-col justify-between overflow-hidden p-5"
-              >
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-1"
-                  style={{ backgroundColor: accent }}
-                />
+              <StaggerItem key={exam.id} className="flex">
+                <Card className="relative flex w-full flex-col justify-between overflow-hidden p-5 hover:-translate-y-0.5">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-1"
+                    style={{ backgroundColor: accent }}
+                  />
 
-                <div className="space-y-3 pt-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone={countdown.tone}>{countdown.label}</Badge>
-                      <Badge tone="neutral">{EXAM_TYPE_LABELS[exam.examType]}</Badge>
-                      {exam.weightPercent !== null ? (
-                        <Badge tone="neutral">{exam.weightPercent}%</Badge>
+                  <div className="space-y-3 pt-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={countdown.tone}>{countdown.label}</Badge>
+                        <Badge tone="neutral">{EXAM_TYPE_LABELS[exam.examType]}</Badge>
+                        {exam.weightPercent !== null ? (
+                          <Badge tone="neutral">{exam.weightPercent}%</Badge>
+                        ) : null}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${exam.title}`}
+                          onClick={() => {
+                            setEditingExam(exam);
+                            setModalOpen(true);
+                          }}
+                          className="rounded-lg p-1.5 text-muted hover:bg-surface2 hover:text-fg"
+                        >
+                          <Edit3 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${exam.title}`}
+                          onClick={() => setDeletingExam(exam)}
+                          className="rounded-lg p-1.5 text-muted hover:bg-surface2 hover:text-danger"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <CourseBadge
+                        course={{
+                          id: exam.courseId,
+                          name: exam.course.name,
+                          code: exam.course.code,
+                          color: exam.course.color,
+                        }}
+                        link
+                      />
+                      <h2 className="mt-2 font-display text-base font-bold text-fg">
+                        {exam.title}
+                      </h2>
+                    </div>
+
+                    <div className="space-y-1 text-xs text-muted">
+                      <p className="flex items-center gap-1.5 text-fg">
+                        <Clock className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
+                        {new Date(exam.startsAt).toLocaleString()}
+                        {exam.durationMinutes ? ` · ${exam.durationMinutes} min` : ''}
+                      </p>
+                      {exam.venue ? (
+                        <p className="flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                          {exam.venue}
+                        </p>
                       ) : null}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-0.5">
-                      <button
-                        type="button"
-                        aria-label={`Edit ${exam.title}`}
-                        onClick={() => {
-                          setEditingExam(exam);
-                          setModalOpen(true);
-                        }}
-                        className="rounded-lg p-1.5 text-muted hover:bg-surface2 hover:text-fg"
-                      >
-                        <Edit3 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${exam.title}`}
-                        onClick={() => setDeletingExam(exam)}
-                        className="rounded-lg p-1.5 text-muted hover:bg-surface2 hover:text-danger"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
+                    {exam.topics.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {exam.topics.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-md bg-surface2 px-2 py-0.5 text-[11px] text-fg/85"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
 
-                  <div>
-                    <CourseBadge
-                      course={{
-                        id: exam.courseId,
-                        name: exam.course.name,
-                        code: exam.course.code,
-                        color: exam.course.color,
-                      }}
-                      link
-                    />
-                    <h2 className="mt-2 font-display text-base font-bold text-fg">{exam.title}</h2>
-                  </div>
-
-                  <div className="space-y-1 text-xs text-muted">
-                    <p className="flex items-center gap-1.5 text-fg">
-                      <Clock className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
-                      {new Date(exam.startsAt).toLocaleString()}
-                      {exam.durationMinutes ? ` · ${exam.durationMinutes} min` : ''}
-                    </p>
-                    {exam.venue ? (
-                      <p className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                        {exam.venue}
-                      </p>
+                    {exam.notes ? (
+                      <p className="line-clamp-2 text-xs text-muted/90">{exam.notes}</p>
                     ) : null}
                   </div>
-
-                  {exam.topics.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {exam.topics.map((t) => (
-                        <span
-                          key={t}
-                          className="rounded-md bg-surface2 px-2 py-0.5 text-[11px] text-fg/85"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {exam.notes ? (
-                    <p className="line-clamp-2 text-xs text-muted/90">{exam.notes}</p>
-                  ) : null}
-                </div>
-              </Card>
+                </Card>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerContainer>
       )}
 
       <ExamFormModal

@@ -14,7 +14,20 @@ import {
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../app/AuthContext';
-import { Avatar, BrandLogo, Button, Modal } from '../../design';
+import {
+  AnimatePresence,
+  Avatar,
+  BrandLogo,
+  Button,
+  dropdownVariants,
+  messageVariants,
+  Modal,
+  motion,
+  StaggerContainer,
+  StaggerItem,
+  TypingDots,
+  useReducedMotion,
+} from '../../design';
 import { ReadAloudButton } from '../dictation/DictationControls';
 import {
   fetchAttachmentBlob,
@@ -224,8 +237,14 @@ const UserMessageBubble = memo(function UserMessageBubble({
   user: { name: string; avatarUrl?: string | null } | null | undefined;
   onOpenLightbox: (url: string, name: string) => void;
 }) {
+  const reduced = useReducedMotion();
   return (
-    <div className="motion-safe:animate-fade-up flex items-start justify-end gap-3">
+    <motion.div
+      variants={messageVariants}
+      initial={reduced ? false : 'initial'}
+      animate="animate"
+      className="flex items-start justify-end gap-3"
+    >
       <div className="max-w-[85%] space-y-2.5 sm:max-w-[76%]">
         {msg.attachments && msg.attachments.length > 0 ? (
           <div className="flex flex-wrap justify-end gap-2">
@@ -246,7 +265,7 @@ const UserMessageBubble = memo(function UserMessageBubble({
           className="mt-0.5 h-8 w-8 shadow-sm"
         />
       ) : null}
-    </div>
+    </motion.div>
   );
 });
 
@@ -279,9 +298,15 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
     uploadSuggestionChips.length > 0;
   const showRetry = isLast && !generating && (msg.status === 'partial' || msg.status === 'error');
   const activelyStreaming = isLast && generating && msg.content.length > 0;
+  const reduced = useReducedMotion();
 
   return (
-    <div className="group motion-safe:animate-fade-up flex items-start">
+    <motion.div
+      variants={messageVariants}
+      initial={reduced ? false : 'initial'}
+      animate="animate"
+      className="group flex items-start"
+    >
       <div className="min-w-0 flex-1 space-y-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-fg/85">
           <span>AWAL</span>
@@ -310,11 +335,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
           </div>
         ) : generating && isLast && msg.status !== 'error' ? (
           <div className="flex items-center gap-2.5 py-1.5 text-sm text-muted">
-            <span className="inline-flex items-center gap-1" aria-hidden="true">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-600 dark:bg-primary-400" />
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-600 dark:bg-primary-400 [animation-delay:150ms]" />
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-600 dark:bg-primary-400 [animation-delay:300ms]" />
-            </span>
+            <TypingDots />
             <span>{msg.quizStatus?.message ?? 'Thinking…'}</span>
           </div>
         ) : msg.status === 'error' ? null : msg.quiz ? null : (
@@ -414,7 +435,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
           </div>
         ) : null}
       </div>
-    </div>
+    </motion.div>
   );
 });
 
@@ -563,41 +584,44 @@ export function MessageList({
             ))}
           </div>
         ) : (
-          <div className="mt-7 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-2">
+          <StaggerContainer className="mt-7 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-2">
             {STARTER_PROMPTS.map((item) => {
               const Icon = item.icon;
               return (
-                <button
-                  key={item.title}
-                  type="button"
-                  onClick={() => onSelectStarterPrompt?.(item.prompt)}
-                  className={`group flex items-start gap-3.5 rounded-2xl p-4 text-left transition-[transform,border-color,box-shadow] duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md ${
-                    item.bright
-                      ? 'glass-white hover:border-highlightYellow'
-                      : 'border border-line/80 bg-surface p-4 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface2/60'
-                  }`}
-                >
-                  <span
-                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.tint}`}
+                <StaggerItem key={item.title} className="flex">
+                  <button
+                    type="button"
+                    onClick={() => onSelectStarterPrompt?.(item.prompt)}
+                    className={`group flex w-full items-start gap-3.5 rounded-2xl p-4 text-left transition-[transform,border-color,box-shadow] duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] ${
+                      item.bright
+                        ? 'glass-white hover:border-highlightYellow'
+                        : 'border border-line/80 bg-surface p-4 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface2/60'
+                    }`}
                   >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-sm font-semibold text-fg group-hover:text-primary-600 dark:group-hover:text-primary-400">
-                        {item.title}
+                    <span
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.tint}`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-sm font-semibold text-fg group-hover:text-primary-600 dark:group-hover:text-primary-400">
+                          {item.title}
+                        </p>
+                        <ArrowUpRight
+                          className="h-3.5 w-3.5 shrink-0 text-muted/50 opacity-0 transition-opacity group-hover:opacity-100 group-hover:text-primary-600"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                        {item.description}
                       </p>
-                      <ArrowUpRight
-                        className="h-3.5 w-3.5 shrink-0 text-muted/50 opacity-0 transition-opacity group-hover:opacity-100 group-hover:text-primary-600"
-                        aria-hidden="true"
-                      />
                     </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-muted">{item.description}</p>
-                  </div>
-                </button>
+                  </button>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerContainer>
         )}
       </div>
     );
@@ -663,22 +687,29 @@ export function MessageList({
         {liveAnnouncement}
       </span>
 
-      {showScrollButton ? (
-        <button
-          type="button"
-          onClick={() => scrollToBottom('smooth')}
-          aria-label="Scroll to bottom"
-          className="absolute bottom-3 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line/80 bg-surface/95 text-fg shadow-md backdrop-blur-sm transition-all hover:border-primary-400 hover:text-primary-600 dark:bg-surface2/95 sm:right-8"
-        >
-          <ArrowDown className="h-4 w-4" aria-hidden="true" />
-          {hasUnread ? (
-            <span
-              aria-label="New content available"
-              className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary-600 ring-2 ring-surface"
-            />
-          ) : null}
-        </button>
-      ) : null}
+      <AnimatePresence>
+        {showScrollButton ? (
+          <motion.button
+            key="scroll-to-bottom-btn"
+            type="button"
+            variants={dropdownVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={() => scrollToBottom('smooth')}
+            aria-label="Scroll to bottom"
+            className="absolute bottom-3 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line/80 bg-surface/95 text-fg shadow-md backdrop-blur-sm transition-colors hover:border-primary-400 hover:text-primary-600 dark:bg-surface2/95 sm:right-8"
+          >
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            {hasUnread ? (
+              <span
+                aria-label="New content available"
+                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary-600 ring-2 ring-surface"
+              />
+            ) : null}
+          </motion.button>
+        ) : null}
+      </AnimatePresence>
 
       <Modal
         open={Boolean(lightbox)}

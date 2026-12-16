@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { cn } from './cn';
-import { modalCardVariants, motion } from './motion';
+import { modalCardVariants, motion, useReducedMotion } from './motion';
 
 interface ModalProps {
   open: boolean;
@@ -18,6 +18,7 @@ interface ModalProps {
 export function Modal({ open, onClose, title, children, className }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -52,7 +53,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
     >
       <motion.div
         key={open ? 'modal-open' : 'modal-closed'}
-        initial={open ? 'initial' : false}
+        initial={open && !reduced ? 'initial' : false}
         animate="animate"
         variants={modalCardVariants}
       >

@@ -10,6 +10,8 @@ import {
   EmptyState,
   ErrorState,
   Modal,
+  motion,
+  MOTION_SPRING,
   Skeleton,
   useToast,
 } from '../../design';
@@ -438,32 +440,36 @@ export function TimetablePage() {
             aria-label="Timetable view"
             className="hidden md:inline-flex rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'week'}
-              onClick={() => setViewMode('week')}
-              className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all ${
-                viewMode === 'week'
-                  ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              Week grid
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'day'}
-              onClick={() => setViewMode('day')}
-              className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all ${
-                viewMode === 'day'
-                  ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              Day view
-            </button>
+            {(
+              [
+                { id: 'week', label: 'Week grid' },
+                { id: 'day', label: 'Day view' },
+              ] as const
+            ).map((item) => {
+              const active = viewMode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setViewMode(item.id)}
+                  className={`relative rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors duration-fast ${
+                    active ? 'text-primary-600 dark:text-primary-400' : 'text-muted hover:text-fg'
+                  }`}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="timetable-view-tab"
+                      transition={MOTION_SPRING}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-lg bg-surface shadow-sm"
+                    />
+                  ) : null}
+                  <span className="relative z-10">{item.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <label

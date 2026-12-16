@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../../app/AuthContext';
 import { useExperience } from '../../app/experience';
-import { Card, VerifiedBadge } from '../../design';
+import { Card, motion, MOTION_FAST, MOTION_SPRING, VerifiedBadge } from '../../design';
 import { request } from '../../lib/apiClient';
 import { AvatarUploader } from './AvatarUploader';
 import { ProfileDetailsForm } from './ProfileDetailsForm';
@@ -76,19 +76,33 @@ export function ProfilePage() {
               role="tab"
               aria-selected={active}
               onClick={() => setTab(item.id)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-                active
-                  ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
-                  : 'text-muted hover:text-fg'
+              className={`relative rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-fast ${
+                active ? 'text-primary-600 dark:text-primary-400' : 'text-muted hover:text-fg'
               }`}
             >
-              {item.label}
+              {active ? (
+                <motion.span
+                  layoutId="profile-section-tab"
+                  transition={MOTION_SPRING}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-lg bg-surface shadow-sm"
+                />
+              ) : null}
+              <span className="relative z-10">{item.label}</span>
             </button>
           );
         })}
       </div>
 
-      <div role="tabpanel">{tab === 'details' ? <ProfileDetailsForm /> : <SecurityTab />}</div>
+      <motion.div
+        key={tab}
+        role="tabpanel"
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={MOTION_FAST}
+      >
+        {tab === 'details' ? <ProfileDetailsForm /> : <SecurityTab />}
+      </motion.div>
     </div>
   );
 }

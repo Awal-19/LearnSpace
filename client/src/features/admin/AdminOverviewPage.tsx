@@ -35,7 +35,11 @@ import {
   ChartCard,
   EmptyState,
   GlassCard,
+  motion,
+  MOTION_SPRING,
   Skeleton,
+  StaggerContainer,
+  StaggerItem,
   StatCard,
   VerifiedBadge,
 } from '../../design';
@@ -201,13 +205,21 @@ export function AdminOverviewPage() {
                     key={r}
                     type="button"
                     onClick={() => setRange(r)}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-base ease-soft ${
-                      active
-                        ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
-                        : 'text-muted hover:text-fg'
+                    className={`relative rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors duration-fast ${
+                      active ? 'text-onPrimary dark:text-onYellow' : 'text-muted hover:text-fg'
                     }`}
                   >
-                    {r === 'custom' ? 'Custom' : r.toUpperCase()}
+                    {active ? (
+                      <motion.span
+                        layoutId="admin-overview-range"
+                        transition={MOTION_SPRING}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-lg bg-primary-900 shadow-sm dark:bg-highlightYellow"
+                      />
+                    ) : null}
+                    <span className="relative z-10">
+                      {r === 'custom' ? 'Custom' : r.toUpperCase()}
+                    </span>
                   </button>
                 );
               })}
@@ -233,19 +245,21 @@ export function AdminOverviewPage() {
         </div>
       </GlassCard>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
-          <StatCard
-            key={c.label}
-            label={c.label}
-            value={c.value}
-            sub={c.sub}
-            icon={c.icon}
-            accent={c.accent}
-            bright={c.bright}
-          />
+          <StaggerItem key={c.label} className="flex">
+            <StatCard
+              className="w-full"
+              label={c.label}
+              value={c.value}
+              sub={c.sub}
+              icon={c.icon}
+              accent={c.accent}
+              bright={c.bright}
+            />
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerContainer>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard

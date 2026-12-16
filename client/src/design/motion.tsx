@@ -3,6 +3,7 @@ import {
   motion,
   MotionConfig,
   useReducedMotion,
+  type HTMLMotionProps,
   type Transition,
   type Variants,
 } from 'motion/react';
@@ -22,6 +23,11 @@ export const MOTION_BASE: Transition = {
   ease: MOTION_EASE,
 };
 
+export const MOTION_WORKSPACE: Transition = {
+  duration: 0.28,
+  ease: MOTION_EASE,
+};
+
 export const MOTION_SPRING: Transition = {
   type: 'spring',
   stiffness: 420,
@@ -29,16 +35,81 @@ export const MOTION_SPRING: Transition = {
   mass: 0.75,
 };
 
+export const MOTION_SPRING_SNAPPY: Transition = {
+  type: 'spring',
+  stiffness: 520,
+  damping: 36,
+  mass: 0.6,
+};
+
+/** Page transitions across all LearnSpace routes (GPU-only transform + opacity). */
 export const pageTransitionVariants: Variants = {
-  initial: { opacity: 0, y: 8 },
+  initial: { opacity: 0, y: 10, scale: 0.994 },
   animate: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.22, ease: MOTION_EASE },
+    scale: 1,
+    transition: { duration: 0.24, ease: MOTION_EASE },
+  },
+  exit: {
+    opacity: 0,
+    y: -6,
+    scale: 0.996,
+    transition: { duration: 0.14, ease: MOTION_EASE },
+  },
+};
+
+/** Full-screen workspace transitions (Assistant, Admin Console, full-canvas sections). */
+export const workspaceTransitionVariants: Variants = {
+  initial: { opacity: 0, scale: 0.988, y: 6 },
+  animate: {
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    transition: MOTION_WORKSPACE,
+  },
+  exit: {
+    opacity: 0,
+    scale: 0.992,
+    y: -4,
+    transition: { duration: 0.16, ease: MOTION_EASE },
+  },
+};
+
+/** Slide-over navigation drawer backdrop & panel. */
+export const drawerBackdropVariants: Variants = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.18, ease: MOTION_EASE } },
+  exit: { opacity: 0, transition: { duration: 0.14, ease: MOTION_EASE } },
+};
+
+export const drawerPanelVariants: Variants = {
+  initial: { x: -296, opacity: 0.96 },
+  animate: {
+    x: 0,
+    opacity: 1,
+    transition: { duration: 0.24, ease: MOTION_EASE },
+  },
+  exit: {
+    x: -296,
+    opacity: 0.96,
+    transition: { duration: 0.18, ease: MOTION_EASE },
+  },
+};
+
+/** Collapsible panels, alerts, and expandable explanations. */
+export const collapseVariants: Variants = {
+  initial: { opacity: 0, y: -6, scale: 0.99 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.18, ease: MOTION_EASE },
   },
   exit: {
     opacity: 0,
     y: -4,
+    scale: 0.99,
     transition: { duration: 0.12, ease: MOTION_EASE },
   },
 };
@@ -48,8 +119,8 @@ export const staggerContainerVariants: Variants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.045,
-      delayChildren: 0.02,
+      staggerChildren: 0.04,
+      delayChildren: 0.015,
     },
   },
 };
@@ -111,6 +182,48 @@ export const toastItemVariants: Variants = {
   },
 };
 
+/** Lightweight GPU-only entrance for Assistant & user chat messages (zero layout shift). */
+export const messageVariants: Variants = {
+  initial: { opacity: 0, y: 8 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.2, ease: MOTION_EASE },
+  },
+};
+
+/** Smooth quiz step & results transitions. */
+export const quizStepVariants: Variants = {
+  initial: { opacity: 0, x: 14 },
+  animate: {
+    opacity: 1,
+    x: 0,
+    transition: { duration: 0.2, ease: MOTION_EASE },
+  },
+  exit: {
+    opacity: 0,
+    x: -14,
+    transition: { duration: 0.14, ease: MOTION_EASE },
+  },
+};
+
+/** Flashcard flip transition (smooth 3D rotateY with subtle lift). */
+export const flashcardFlipVariants: Variants = {
+  initial: { opacity: 0, rotateY: -72, scale: 0.97 },
+  animate: {
+    opacity: 1,
+    rotateY: 0,
+    scale: 1,
+    transition: { duration: 0.28, ease: MOTION_EASE },
+  },
+  exit: {
+    opacity: 0,
+    rotateY: 72,
+    scale: 0.97,
+    transition: { duration: 0.16, ease: MOTION_EASE },
+  },
+};
+
 export const roomTileVariants: Variants = {
   initial: { opacity: 0, scale: 0.96 },
   animate: {
@@ -138,7 +251,7 @@ export function AppMotionProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Gentle GPU-accelerated fade + slide-up page transition keyed by route path.
+ * Gentle GPU-accelerated fade + slide + micro-scale page transition keyed by route path.
  */
 export function PageTransition({
   routeKey,
@@ -163,7 +276,33 @@ export function PageTransition({
   );
 }
 
-/** Staggered entrance wrapper for dashboard widgets, course cards, and study groups. */
+/**
+ * Smooth full-screen workspace entrance wrapper (used for Assistant & full-canvas workspaces).
+ */
+export function WorkspaceTransition({
+  routeKey,
+  className,
+  children,
+}: {
+  routeKey: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  return (
+    <motion.div
+      key={routeKey}
+      initial={reduced ? { opacity: 1 } : 'initial'}
+      animate="animate"
+      variants={workspaceTransitionVariants}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** Staggered entrance wrapper for dashboard widgets, course cards, posts, and lists. */
 export function StaggerContainer({
   className,
   children,
@@ -187,6 +326,30 @@ export function StaggerContainer({
 export function StaggerItem({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <motion.div variants={staggerItemVariants} className={className}>
+      {children}
+    </motion.div>
+  );
+}
+
+/**
+ * Interactive motion card wrapper with subtle hover elevation and responsive tap feedback.
+ * Automatically disables transform motion when `prefers-reduced-motion` is enabled.
+ */
+export function MotionCard({
+  className,
+  children,
+  interactive = true,
+  ...rest
+}: HTMLMotionProps<'div'> & { interactive?: boolean }) {
+  const reduced = useReducedMotion();
+  return (
+    <motion.div
+      whileHover={interactive && !reduced ? { y: -2 } : undefined}
+      whileTap={interactive && !reduced ? { scale: 0.992 } : undefined}
+      transition={MOTION_FAST}
+      className={className}
+      {...rest}
+    >
       {children}
     </motion.div>
   );
@@ -226,7 +389,7 @@ export function AnimatedProgressBar({
   );
 }
 
-/** Subtle animated participant count badge for live study rooms. */
+/** Subtle animated numeric counter for metrics, scores, and live participant counts. */
 export function AnimatedCount({ value, className }: { value: number; className?: string }) {
   const reduced = useReducedMotion();
   return (
@@ -243,6 +406,42 @@ export function AnimatedCount({ value, className }: { value: number; className?:
           {value}
         </motion.span>
       </AnimatePresence>
+    </span>
+  );
+}
+
+/**
+ * Lightweight GPU-only typing/thinking indicator for AWAL Assistant responses.
+ * Respects reduced-motion preferences automatically.
+ */
+export function TypingDots({ className }: { className?: string }) {
+  const reduced = useReducedMotion();
+  return (
+    <span aria-hidden="true" className={cn('inline-flex items-center gap-1', className)}>
+      {[0, 1, 2].map((idx) => (
+        <motion.span
+          key={idx}
+          className="h-1.5 w-1.5 rounded-full bg-primary-500 dark:bg-highlightYellow"
+          animate={
+            reduced
+              ? { opacity: 0.7 }
+              : {
+                  opacity: [0.35, 1, 0.35],
+                  scale: [0.85, 1.15, 0.85],
+                }
+          }
+          transition={
+            reduced
+              ? { duration: 0 }
+              : {
+                  duration: 0.9,
+                  delay: idx * 0.16,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }
+          }
+        />
+      ))}
     </span>
   );
 }

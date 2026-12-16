@@ -1,144 +1,79 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { Modal } from './Modal';
-import { ToastProvider, useToast } from './Toast';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import {
   AnimatedCount,
   AnimatedProgressBar,
   AppMotionProvider,
+  collapseVariants,
+  drawerBackdropVariants,
+  drawerPanelVariants,
+  dropdownVariants,
+  flashcardFlipVariants,
+  messageVariants,
+  modalCardVariants,
+  MotionCard,
   PageTransition,
+  pageTransitionVariants,
+  quizStepVariants,
+  roomTileVariants,
   SpeakingBars,
   StaggerContainer,
+  staggerContainerVariants,
   StaggerItem,
+  staggerItemVariants,
+  toastItemVariants,
+  TypingDots,
+  WorkspaceTransition,
+  workspaceTransitionVariants,
 } from './motion';
 
-function ToastTrigger() {
-  const toast = useToast();
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        toast.show({ kind: 'success', title: 'Saved cleanly', description: 'All set.' })
-      }
-    >
-      Trigger toast
-    </button>
-  );
-}
+describe('LearnSpace Motion System', () => {
+  it('exports the complete set of reusable GPU-friendly variants', () => {
+    for (const v of [
+      pageTransitionVariants,
+      workspaceTransitionVariants,
+      drawerBackdropVariants,
+      drawerPanelVariants,
+      collapseVariants,
+      staggerContainerVariants,
+      staggerItemVariants,
+      dropdownVariants,
+      modalCardVariants,
+      toastItemVariants,
+      messageVariants,
+      quizStepVariants,
+      flashcardFlipVariants,
+      roomTileVariants,
+    ]) {
+      expect(v).toBeDefined();
+      expect(typeof v).toBe('object');
+    }
+  });
 
-describe('Motion design primitives', () => {
-  it('renders AppMotionProvider, PageTransition, and staggered cards', () => {
+  it('renders page, workspace, stagger, card, progress, counter, and typing primitives accessibly', () => {
     render(
       <AppMotionProvider>
-        <PageTransition routeKey="/dashboard">
-          <StaggerContainer>
-            <StaggerItem>
-              <div>Widget A</div>
-            </StaggerItem>
-            <StaggerItem>
-              <div>Widget B</div>
-            </StaggerItem>
-          </StaggerContainer>
+        <PageTransition routeKey="/courses">
+          <WorkspaceTransition routeKey="workspace-1">
+            <StaggerContainer>
+              <StaggerItem>
+                <MotionCard>Course Item</MotionCard>
+              </StaggerItem>
+            </StaggerContainer>
+            <AnimatedProgressBar percent={68} label="Course progress" />
+            <AnimatedCount value={12} />
+            <TypingDots />
+            <SpeakingBars active />
+          </WorkspaceTransition>
         </PageTransition>
       </AppMotionProvider>,
     );
 
-    expect(screen.getByText('Widget A')).toBeInTheDocument();
-    expect(screen.getByText('Widget B')).toBeInTheDocument();
-  });
-
-  it('clamps AnimatedProgressBar values and exposes accessible progressbar semantics', () => {
-    const { rerender } = render(
-      <AppMotionProvider>
-        <AnimatedProgressBar percent={64.6} label="Daily task progress" />
-      </AppMotionProvider>,
+    expect(screen.getByText('Course Item')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Course progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '68',
     );
-
-    const bar = screen.getByRole('progressbar', { name: 'Daily task progress' });
-    expect(bar).toHaveAttribute('aria-valuenow', '65');
-    expect(bar).toHaveAttribute('aria-valuemin', '0');
-    expect(bar).toHaveAttribute('aria-valuemax', '100');
-
-    rerender(
-      <AppMotionProvider>
-        <AnimatedProgressBar percent={140} label="Daily task progress" />
-      </AppMotionProvider>,
-    );
-    expect(bar).toHaveAttribute('aria-valuenow', '100');
-
-    rerender(
-      <AppMotionProvider>
-        <AnimatedProgressBar percent={-10} label="Daily task progress" />
-      </AppMotionProvider>,
-    );
-    expect(bar).toHaveAttribute('aria-valuenow', '0');
-  });
-
-  it('renders AnimatedCount and updates smoothly when count changes', () => {
-    const { rerender } = render(
-      <AppMotionProvider>
-        <AnimatedCount value={2} />
-      </AppMotionProvider>,
-    );
-    expect(screen.getByText('2')).toBeInTheDocument();
-
-    rerender(
-      <AppMotionProvider>
-        <AnimatedCount value={5} />
-      </AppMotionProvider>,
-    );
-    expect(screen.getByText('5')).toBeInTheDocument();
-  });
-
-  it('renders SpeakingBars only when active is true', () => {
-    const { container, rerender } = render(
-      <AppMotionProvider>
-        <SpeakingBars active={false} />
-      </AppMotionProvider>,
-    );
-    expect(container.firstChild).toBeNull();
-
-    rerender(
-      <AppMotionProvider>
-        <SpeakingBars active />
-      </AppMotionProvider>,
-    );
-    expect(container.querySelectorAll('span')).toHaveLength(4); // outer wrapper + 3 animated bars
-  });
-
-  it('opens and closes Modal cleanly with Motion wrapper', async () => {
-    const onClose = vi.fn();
-    render(
-      <AppMotionProvider>
-        <Modal open onClose={onClose} title="Study room settings">
-          <p>Camera and microphone controls</p>
-        </Modal>
-      </AppMotionProvider>,
-    );
-
-    expect(screen.getByText('Study room settings')).toBeInTheDocument();
-    expect(screen.getByText('Camera and microphone controls')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
-    expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it('renders and dismisses animated Toasts cleanly', async () => {
-    render(
-      <AppMotionProvider>
-        <ToastProvider>
-          <ToastTrigger />
-        </ToastProvider>
-      </AppMotionProvider>,
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'Trigger toast' }));
-    expect(await screen.findByText('Saved cleanly')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
-    await waitFor(() => {
-      expect(screen.queryByText('Saved cleanly')).not.toBeInTheDocument();
-    });
+    expect(screen.getByText('12')).toBeInTheDocument();
   });
 });

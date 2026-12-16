@@ -6,8 +6,11 @@ import {
   Avatar,
   BrandLogo,
   cn,
+  drawerBackdropVariants,
+  drawerPanelVariants,
   motion,
-  MOTION_EASE,
+  staggerContainerVariants,
+  staggerItemVariants,
   useReducedMotion,
   VerifiedBadge,
 } from '../../design';
@@ -121,20 +124,20 @@ export function WorkspaceDrawer() {
             key="workspace-drawer-backdrop"
             type="button"
             aria-label="Close navigation menu"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0.01 : 0.18, ease: MOTION_EASE }}
+            variants={drawerBackdropVariants}
+            initial={reduced ? { opacity: 1 } : 'initial'}
+            animate="animate"
+            exit="exit"
             onClick={close}
             className="fixed inset-0 bg-primary-950/45 backdrop-blur-sm"
           />
 
           <motion.aside
             key="workspace-drawer-panel"
-            initial={reduced ? { opacity: 0 } : { x: -296, opacity: 0.95 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={reduced ? { opacity: 0 } : { x: -296, opacity: 0.95 }}
-            transition={{ duration: reduced ? 0.01 : 0.22, ease: MOTION_EASE }}
+            variants={drawerPanelVariants}
+            initial={reduced ? { opacity: 0 } : 'initial'}
+            animate="animate"
+            exit="exit"
             className="glass-shell relative z-10 flex h-dvh w-[min(18.5rem,86vw)] flex-col overflow-hidden border-r shadow-2xl"
           >
             <div
@@ -165,21 +168,26 @@ export function WorkspaceDrawer() {
               </button>
             </div>
 
-            <nav
-              aria-label="Main"
-              className="relative z-10 flex-1 space-y-1 overflow-y-auto px-3 py-3"
-            >
+            <nav aria-label="Main" className="relative z-10 flex-1 overflow-y-auto px-3 py-3">
               <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted/80">
                 Workspaces
               </p>
-              {experience.nav.mainNav.map((item) => (
-                <DrawerLink
-                  key={item.to}
-                  item={item}
-                  badge={item.to === '/assistant' ? dueBadge : undefined}
-                  onNavigate={close}
-                />
-              ))}
+              <motion.div
+                variants={staggerContainerVariants}
+                initial={reduced ? 'visible' : 'hidden'}
+                animate="visible"
+                className="space-y-1"
+              >
+                {experience.nav.mainNav.map((item) => (
+                  <motion.div key={item.to} variants={staggerItemVariants}>
+                    <DrawerLink
+                      item={item}
+                      badge={item.to === '/assistant' ? dueBadge : undefined}
+                      onNavigate={close}
+                    />
+                  </motion.div>
+                ))}
+              </motion.div>
             </nav>
 
             <div

@@ -31,7 +31,18 @@ import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
 import { useWorkspaceNav } from '../../app/layouts/WorkspaceNavContext';
 import { ThemeToggle } from '../../app/ThemeToggle';
-import { Badge, Button, ErrorState, motion, MOTION_SPRING, useToast, cn } from '../../design';
+import {
+  AnimatePresence,
+  Badge,
+  Button,
+  drawerBackdropVariants,
+  ErrorState,
+  motion,
+  MOTION_FAST,
+  MOTION_SPRING,
+  useToast,
+  cn,
+} from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import {
   createConversation,
@@ -1242,14 +1253,21 @@ function UnifiedAssistantView({
       ) : null}
 
       {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen ? (
-        <button
-          type="button"
-          aria-label="Close sidebar overlay"
-          onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-20 bg-primary-900/45 backdrop-blur-sm md:hidden"
-        />
-      ) : null}
+      <AnimatePresence>
+        {sidebarOpen ? (
+          <motion.button
+            key="assistant-mobile-backdrop"
+            type="button"
+            aria-label="Close sidebar overlay"
+            variants={drawerBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-20 bg-primary-900/45 backdrop-blur-sm md:hidden"
+          />
+        ) : null}
+      </AnimatePresence>
 
       {/* Collapsible Left Sidebar */}
       <div
@@ -1736,7 +1754,13 @@ function UnifiedAssistantView({
 
         {/* VIEW 2: INTEGRATED DOCUMENT STUDIO (Upload, Manage, Past Questions, Slide Exam Generator) */}
         {view === 'documents' ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          <motion.div
+            key="assistant-view-documents"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={MOTION_FAST}
+            className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6"
+          >
             <div className="mx-auto max-w-6xl pb-12">
               <DocumentsPage
                 embedded
@@ -1756,12 +1780,18 @@ function UnifiedAssistantView({
                 }}
               />
             </div>
-          </div>
+          </motion.div>
         ) : null}
 
         {/* VIEW 3: INTEGRATED FLASHCARDS */}
         {view === 'flashcards' ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          <motion.div
+            key="assistant-view-flashcards"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={MOTION_FAST}
+            className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6"
+          >
             <div className="mx-auto max-w-6xl space-y-5 pb-12">
               {selectedDocument && selectedDocument.status === 'ready' ? (
                 <div className="glass-white flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
@@ -1791,12 +1821,18 @@ function UnifiedAssistantView({
               ) : null}
               <DecksTab initialDeckId={activeDeckId} />
             </div>
-          </div>
+          </motion.div>
         ) : null}
 
         {/* VIEW 4: INTEGRATED QUIZZES & PRACTICE EXAMINATIONS */}
         {view === 'quizzes' ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          <motion.div
+            key="assistant-view-quizzes"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={MOTION_FAST}
+            className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6"
+          >
             <div className="mx-auto max-w-6xl space-y-5 pb-12">
               <div className="glass-white flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
                 <div>
@@ -1815,7 +1851,7 @@ function UnifiedAssistantView({
               </div>
               <QuizzesTab />
             </div>
-          </div>
+          </motion.div>
         ) : null}
       </div>
 

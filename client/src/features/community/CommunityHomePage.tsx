@@ -24,7 +24,11 @@ import {
   ErrorState,
   GlassCard,
   Input,
+  motion,
+  MOTION_SPRING,
   Skeleton,
+  StaggerContainer,
+  StaggerItem,
   Textarea,
   useToast,
 } from '../../design';
@@ -464,20 +468,31 @@ export function CommunityHomePage() {
               { id: 'resources', label: 'Resources' },
               { id: 'bookmarks', label: 'Saved' },
             ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
-                filter === tab.id
-                  ? 'bg-primary-600 text-white'
-                  : 'border border-line bg-surface text-muted hover:bg-surface2 hover:text-fg'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ).map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={`relative rounded-xl px-3 py-1.5 text-xs font-medium transition-colors duration-fast ${
+                  active
+                    ? 'text-onPrimary'
+                    : 'border border-line bg-surface text-muted hover:bg-surface2 hover:text-fg'
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="community-feed-filter"
+                    transition={MOTION_SPRING}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-xl bg-primary-600 shadow-sm"
+                  />
+                ) : null}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="relative w-full sm:w-56">
@@ -526,16 +541,17 @@ export function CommunityHomePage() {
           />
         </Card>
       ) : (
-        <div className="space-y-4">
+        <StaggerContainer className="space-y-4">
           {feedPosts.map((post) => (
-            <FeedPostCard
-              key={post.id}
-              post={post}
-              onVote={(id) => void handleVote(id)}
-              onBookmark={(id) => void handleBookmark(id)}
-            />
+            <StaggerItem key={post.id}>
+              <FeedPostCard
+                post={post}
+                onVote={(id) => void handleVote(id)}
+                onBookmark={(id) => void handleBookmark(id)}
+              />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerContainer>
       )}
 
       <CommunityRulesModal

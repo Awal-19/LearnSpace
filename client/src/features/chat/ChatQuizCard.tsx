@@ -19,7 +19,19 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppPath } from '../../app/basePath';
-import { Badge, Button, cn, useToast } from '../../design';
+import {
+  AnimatedProgressBar,
+  AnimatePresence,
+  Badge,
+  Button,
+  cn,
+  dropdownVariants,
+  modalCardVariants,
+  motion,
+  quizStepVariants,
+  useReducedMotion,
+  useToast,
+} from '../../design';
 import {
   createFlashcardsFromMistakes,
   saveChatQuizDraft,
@@ -80,6 +92,7 @@ function formatCorrectAnswer(q: PublicQuizQuestion, key: unknown): string {
 export function ChatQuizCard({ quiz, onSendFollowUp }: ChatQuizCardProps) {
   const toast = useToast();
   const path = useAppPath();
+  const reduced = useReducedMotion();
 
   const initialDraft = (quiz.draftAnswers?.answers as Record<string, unknown> | undefined) ?? {};
   const initialElapsed =
@@ -349,32 +362,49 @@ export function ChatQuizCard({ quiz, onSendFollowUp }: ChatQuizCardProps) {
   if (result) {
     const wrongCount = result.results.filter((r) => !r.correct).length;
     return (
-      <section
+      <motion.section
         aria-label={`Quiz results: ${quiz.title}`}
+        variants={modalCardVariants}
+        initial={reduced ? false : 'initial'}
+        animate="animate"
         className="liquid-glass mt-3 w-full overflow-hidden rounded-2xl border border-[rgb(var(--color-input-border))]"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
-          <div className="min-w-0">
-            <h3 className="font-display text-base font-bold text-fg">{quiz.title}</h3>
-            <p className="mt-0.5 text-sm font-medium text-muted" aria-live="polite">
-              {result.summary}
-            </p>
+        <div className="space-y-2.5 border-b border-line px-4 py-3.5 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="font-display text-base font-bold text-fg">{quiz.title}</h3>
+              <p className="mt-0.5 text-sm font-medium text-muted" aria-live="polite">
+                {result.summary}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Badge
+                tone={
+                  result.percentage >= 70 ? 'success' : result.percentage >= 50 ? 'yellow' : 'coral'
+                }
+              >
+                {result.score}/{result.total} ({result.percentage}%)
+              </Badge>
+              {result.durationSeconds !== null ? (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {formatElapsed(result.durationSeconds)}
+                </span>
+              ) : null}
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Badge
-              tone={
-                result.percentage >= 70 ? 'success' : result.percentage >= 50 ? 'yellow' : 'coral'
-              }
-            >
-              {result.score}/{result.total} ({result.percentage}%)
-            </Badge>
-            {result.durationSeconds !== null ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                {formatElapsed(result.durationSeconds)}
-              </span>
-            ) : null}
-          </div>
+          <AnimatedProgressBar
+            percent={result.percentage}
+            label="Quiz score percentage"
+            className="h-1.5"
+            barClassName={
+              result.percentage >= 70
+                ? 'bg-success'
+                : result.percentage >= 50
+                  ? 'bg-highlightYellow'
+                  : 'bg-accentRedFill'
+            }
+          />
         </div>
 
         {/* Weak Topics */}
@@ -601,7 +631,7 @@ export function ChatQuizCard({ quiz, onSendFollowUp }: ChatQuizCardProps) {
             Export PDF
           </Button>
         </div>
-      </section>
+      </motion.section>
     );
   }
 
@@ -669,7 +699,13 @@ export function ChatQuizCard({ quiz, onSendFollowUp }: ChatQuizCardProps) {
           const selectedVal = answers[q.id];
 
           return (
-            <div key={q.id} className="py-4">
+            <motion.div
+              key={`${q.id}-${viewMode}`}
+              variants={viewMode === 'one' && !reduced ? quizStepVariants : undefined}
+              initial={viewMode === 'one' && !reduced ? 'initial' : false}
+              animate="animate"
+              className="py-4"
+            >
               <div className="mb-3 flex items-start gap-2 text-[15px] font-bold leading-snug text-fg">
                 <span className="shrink-0">{displayNumber}.</span>
                 <div className="min-w-0 flex-1">
@@ -784,22 +820,29 @@ export function ChatQuizCard({ quiz, onSendFollowUp }: ChatQuizCardProps) {
                   className="w-full rounded-xl border border-[rgb(var(--color-input-border))] bg-[rgb(var(--color-input-bg))] p-3.5 text-base font-medium text-fg placeholder:text-[rgb(var(--color-placeholder))] focus:border-primary-600 focus:outline-none"
                 />
               )}
-            </div>
+            </motion.div>
           );
         })}
       </div>
 
       {/* Floating scroll-down arrow when more questions are below */}
-      {hasMoreBelow && viewMode === 'all' ? (
-        <button
-          type="button"
-          onClick={() => scrollRef.current?.scrollBy({ top: 240, behavior: 'smooth' })}
-          aria-label="Scroll down for more questions"
-          className="glass-white absolute bottom-16 right-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[rgb(var(--color-input-border))] text-fg shadow-md hover:border-primary-600"
-        >
-          <ArrowDown className="h-4 w-4" aria-hidden="true" />
-        </button>
-      ) : null}
+      <AnimatePresence>
+        {hasMoreBelow && viewMode === 'all' ? (
+          <motion.button
+            key="quiz-scroll-down"
+            type="button"
+            variants={dropdownVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={() => scrollRef.current?.scrollBy({ top: 240, behavior: 'smooth' })}
+            aria-label="Scroll down for more questions"
+            className="glass-white absolute bottom-16 right-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[rgb(var(--color-input-border))] text-fg shadow-md hover:border-primary-600"
+          >
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+          </motion.button>
+        ) : null}
+      </AnimatePresence>
 
       {/* One-at-a-time pagination */}
       {viewMode === 'one' && activeQuestions.length > 1 ? (

@@ -5,11 +5,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { useAppPath } from '../../app/basePath';
 import {
+  AnimatePresence,
   Button,
   Card,
+  collapseVariants,
   EmptyState,
   ErrorState,
   Input,
+  motion,
+  MOTION_FAST,
   Skeleton,
   Spinner,
   Textarea,
@@ -500,87 +504,103 @@ export function NotesPage() {
             />
           </Card>
         ) : (
-          <Card className="p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
+          <motion.div
+            key={activeNote.id}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={MOTION_FAST}
+          >
+            <Card className="p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    loading={saving}
+                    onClick={() => void handleSaveNote()}
+                  >
+                    Save note
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={summarizing}
+                    onClick={() => void handleSummarize()}
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    Summarize with AI
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={makingDeck}
+                    onClick={() => void handleMakeFlashcards()}
+                  >
+                    <Layers className="h-4 w-4" aria-hidden="true" />
+                    Make flashcards from this
+                  </Button>
+                </div>
                 <Button
                   type="button"
                   size="sm"
-                  loading={saving}
-                  onClick={() => void handleSaveNote()}
+                  variant="ghost"
+                  onClick={() => void handleDeleteNote()}
                 >
-                  Save note
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  loading={summarizing}
-                  onClick={() => void handleSummarize()}
-                >
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  Summarize with AI
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  loading={makingDeck}
-                  onClick={() => void handleMakeFlashcards()}
-                >
-                  <Layers className="h-4 w-4" aria-hidden="true" />
-                  Make flashcards from this
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Delete
                 </Button>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => void handleDeleteNote()}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                Delete
-              </Button>
-            </div>
 
-            <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-              <Input label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-              <div>
-                <label htmlFor="note-course" className="mb-1.5 block text-sm font-medium text-fg">
-                  Course
-                </label>
-                <select
-                  id="note-course"
-                  value={courseId}
-                  onChange={(e) => setCourseId(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:text-sm"
-                >
-                  <option value="">Uncategorised</option>
-                  {(coursesQuery.data ?? []).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+                <Input label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
+                <div>
+                  <label htmlFor="note-course" className="mb-1.5 block text-sm font-medium text-fg">
+                    Course
+                  </label>
+                  <select
+                    id="note-course"
+                    value={courseId}
+                    onChange={(e) => setCourseId(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:text-sm"
+                  >
+                    <option value="">Uncategorised</option>
+                    {(coursesQuery.data ?? []).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-            </div>
 
-            <NoteDictationTextarea
-              body={body}
-              onChange={setBody}
-              vocabularyHints={(coursesQuery.data ?? []).map((c) => c.name)}
-            />
+              <NoteDictationTextarea
+                body={body}
+                onChange={setBody}
+                vocabularyHints={(coursesQuery.data ?? []).map((c) => c.name)}
+              />
 
-            {aiSummary ? (
-              <div className="rounded-xl border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-900/50 dark:bg-primary-950/20">
-                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary-700 dark:text-primary-300">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  AI Summary
-                </p>
-                <MarkdownContent content={aiSummary} />
-              </div>
-            ) : null}
-          </Card>
+              <AnimatePresence>
+                {aiSummary ? (
+                  <motion.div
+                    key="note-ai-summary"
+                    variants={collapseVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="rounded-xl border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-900/50 dark:bg-primary-950/20"
+                  >
+                    <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary-700 dark:text-primary-300">
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      AI Summary
+                    </p>
+                    <MarkdownContent content={aiSummary} />
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </Card>
+          </motion.div>
         )}
       </div>
     </div>

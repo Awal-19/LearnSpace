@@ -18,7 +18,17 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAppPath } from '../../app/basePath';
 import { useExperience } from '../../app/experience';
-import { Avatar, Badge, Button, Card, GlassCard, Skeleton, useToast } from '../../design';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  GlassCard,
+  motion,
+  MOTION_SPRING,
+  Skeleton,
+  useToast,
+} from '../../design';
 import { ApiError } from '../../lib/apiClient';
 import {
   fetchCommunityDashboard,
@@ -182,15 +192,27 @@ export function CommunityLayout({
                       title={label}
                       aria-label={label}
                       className={({ isActive }) =>
-                        `flex items-center ${focusMode ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2'} rounded-xl text-sm font-medium transition-all ${
+                        `relative flex items-center ${focusMode ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2'} rounded-xl text-sm font-medium transition-colors duration-fast ${
                           isActive
-                            ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
+                            ? 'text-onPrimary dark:text-onYellow'
                             : 'text-muted hover:bg-surface2 hover:text-fg'
                         }`
                       }
                     >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {!focusMode ? <span>{label}</span> : null}
+                      {({ isActive }) => (
+                        <>
+                          {isActive ? (
+                            <motion.span
+                              layoutId="community-sidebar-active"
+                              transition={MOTION_SPRING}
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 rounded-xl bg-primary-900 shadow-sm dark:bg-highlightYellow"
+                            />
+                          ) : null}
+                          <Icon className="relative z-10 h-4 w-4 shrink-0" aria-hidden="true" />
+                          {!focusMode ? <span className="relative z-10">{label}</span> : null}
+                        </>
+                      )}
                     </NavLink>
                   );
                 })}

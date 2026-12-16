@@ -19,7 +19,17 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppPath } from '../../app/basePath';
 import { useExperience } from '../../app/experience';
-import { Badge, Button, Card, EmptyState, Skeleton, useToast } from '../../design';
+import {
+  AnimatedProgressBar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Skeleton,
+  StaggerContainer,
+  StaggerItem,
+  useToast,
+} from '../../design';
 import { ApiError } from '../../lib/apiClient';
 import { CameraCaptureModal } from '../chat/CameraCaptureModal';
 import { formatBytes, prepareImageForUpload } from '../chat/imagePrep';
@@ -534,12 +544,11 @@ export function DocumentsPage({
                     </span>
                     <span>{detail.latestJob?.progress ?? 10}%</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
-                    <div
-                      className="h-full bg-primary-600 transition-all"
-                      style={{ width: `${detail.latestJob?.progress ?? 10}%` }}
-                    />
-                  </div>
+                  <AnimatedProgressBar
+                    percent={detail.latestJob?.progress ?? 10}
+                    label="Document extraction progress"
+                    className="bg-surface"
+                  />
                 </div>
               ) : null}
 
@@ -782,83 +791,82 @@ export function DocumentsPage({
           description="Upload a past exam paper, lecture slides, or notes above to get started."
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {docs.map((doc) => (
-            <Card
-              key={doc.id}
-              className="group flex flex-col justify-between p-5 transition-all duration-base ease-soft hover:-translate-y-0.5 hover:border-primary-400/60 hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-950/40 dark:text-primary-400">
-                      {doc.type === 'slides' ? (
-                        <Presentation className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <FileText className="h-4 w-4" aria-hidden="true" />
-                      )}
+            <StaggerItem key={doc.id} className="flex">
+              <Card className="group flex w-full flex-col justify-between p-5 transition-[transform,border-color,box-shadow] duration-base ease-soft hover:-translate-y-0.5 hover:border-primary-400/60 hover:shadow-md">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-950/40 dark:text-primary-400">
+                        {doc.type === 'slides' ? (
+                          <Presentation className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <FileText className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </div>
+                      <Badge tone={STATUS_TONE[doc.status]}>{doc.status}</Badge>
                     </div>
-                    <Badge tone={STATUS_TONE[doc.status]}>{doc.status}</Badge>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${doc.title}`}
+                      onClick={() => void handleDelete(doc.id)}
+                      className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-danger"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${doc.title}`}
-                    onClick={() => void handleDelete(doc.id)}
-                    className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-danger"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+
+                  <h3 className="mt-3 font-semibold text-fg line-clamp-1 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
+                    {doc.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {typeLabels[doc.type]} · {formatBytes(doc.sizeBytes)}
+                  </p>
+                  {doc.courseId && coursesMap.has(doc.courseId) ? (
+                    <div className="mt-2">
+                      <CourseBadge link course={coursesMap.get(doc.courseId)} />
+                    </div>
+                  ) : null}
                 </div>
 
-                <h3 className="mt-3 font-semibold text-fg line-clamp-1 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
-                  {doc.title}
-                </h3>
-                <p className="mt-0.5 text-xs text-muted">
-                  {typeLabels[doc.type]} · {formatBytes(doc.sizeBytes)}
-                </p>
-                {doc.courseId && coursesMap.has(doc.courseId) ? (
-                  <div className="mt-2">
-                    <CourseBadge link course={coursesMap.get(doc.courseId)} />
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                {onAskAssistantAboutDoc && doc.status === 'ready' ? (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {onAskAssistantAboutDoc && doc.status === 'ready' ? (
+                    <Button
+                      size="sm"
+                      variant="yellow"
+                      className="flex-1"
+                      onClick={() => onAskAssistantAboutDoc(doc)}
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                      Study in Chat
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
-                    variant="yellow"
-                    className="flex-1"
-                    onClick={() => onAskAssistantAboutDoc(doc)}
+                    variant={
+                      onAskAssistantAboutDoc && doc.status === 'ready' ? 'secondary' : 'primary'
+                    }
+                    className={onAskAssistantAboutDoc && doc.status === 'ready' ? '' : 'flex-1'}
+                    onClick={() => openDocument(doc.id)}
                   >
-                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                    Study in Chat
+                    {doc.type === 'past_question' ? 'Past Questions' : 'Open Studio'}
                   </Button>
-                ) : null}
-                <Button
-                  size="sm"
-                  variant={
-                    onAskAssistantAboutDoc && doc.status === 'ready' ? 'secondary' : 'primary'
-                  }
-                  className={onAskAssistantAboutDoc && doc.status === 'ready' ? '' : 'flex-1'}
-                  onClick={() => openDocument(doc.id)}
-                >
-                  {doc.type === 'past_question' ? 'Past Questions' : 'Open Studio'}
-                </Button>
-                {doc.status === 'failed' ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void handleRetryProcessing(doc.id)}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Retry
-                  </Button>
-                ) : null}
-              </div>
-            </Card>
+                  {doc.status === 'failed' ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleRetryProcessing(doc.id)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Retry
+                    </Button>
+                  ) : null}
+                </div>
+              </Card>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerContainer>
       )}
 
       <CameraCaptureModal

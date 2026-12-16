@@ -19,6 +19,7 @@ import {
   BrandLogo,
   Button,
   cn,
+  modalCardVariants,
   motion,
   MOTION_EASE,
   useReducedMotion,
@@ -499,48 +500,60 @@ export function AwalLiveOverlay({
             ) : null}
 
             {/* Clean Error / Disconnected Recovery Actions */}
-            {live.state === 'error' && live.error ? (
-              <div
-                role="alert"
-                className="mt-6 w-full max-w-md space-y-2.5 rounded-2xl border border-danger/35 bg-surface/90 p-4 text-left text-sm shadow-lg backdrop-blur-xl dark:bg-surface2/80"
-              >
-                <p className="font-bold text-danger">{live.error.message}</p>
-                {live.error.recoverySteps ? (
-                  <p className="text-xs leading-relaxed text-muted">{live.error.recoverySteps}</p>
-                ) : null}
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button size="sm" variant="yellow" pill onClick={() => void live.start()}>
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Retry
+            <AnimatePresence mode="wait">
+              {live.state === 'error' && live.error ? (
+                <motion.div
+                  key="awal-live-error"
+                  role="alert"
+                  variants={modalCardVariants}
+                  initial={reduced ? false : 'initial'}
+                  animate="animate"
+                  exit="exit"
+                  className="mt-6 w-full max-w-md space-y-2.5 rounded-2xl border border-danger/35 bg-surface/90 p-4 text-left text-sm shadow-lg backdrop-blur-xl dark:bg-surface2/80"
+                >
+                  <p className="font-bold text-danger">{live.error.message}</p>
+                  {live.error.recoverySteps ? (
+                    <p className="text-xs leading-relaxed text-muted">{live.error.recoverySteps}</p>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button size="sm" variant="yellow" pill onClick={() => void live.start()}>
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Retry
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      pill
+                      onClick={() => void handleEndAndReturn()}
+                    >
+                      Back to chat
+                    </Button>
+                  </div>
+                </motion.div>
+              ) : live.state === 'disconnected' ? (
+                <motion.div
+                  key="awal-live-disconnected"
+                  variants={modalCardVariants}
+                  initial={reduced ? false : 'initial'}
+                  animate="animate"
+                  exit="exit"
+                  className="mt-6 flex flex-wrap justify-center gap-2.5"
+                >
+                  <Button size="md" variant="yellow" pill onClick={() => void live.start()}>
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    Reconnect
                   </Button>
                   <Button
-                    size="sm"
+                    size="md"
                     variant="secondary"
                     pill
                     onClick={() => void handleEndAndReturn()}
                   >
                     Back to chat
                   </Button>
-                </div>
-              </div>
-            ) : null}
-
-            {live.state === 'disconnected' ? (
-              <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-                <Button size="md" variant="yellow" pill onClick={() => void live.start()}>
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                  Reconnect
-                </Button>
-                <Button
-                  size="md"
-                  variant="secondary"
-                  pill
-                  onClick={() => void handleEndAndReturn()}
-                >
-                  Back to chat
-                </Button>
-              </div>
-            ) : null}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
           </main>
 
           {/* Floating Glass Audio & Male Voice Settings Popover */}
@@ -679,7 +692,7 @@ export function AwalLiveOverlay({
                 aria-label={live.muted ? 'Unmute microphone' : 'Mute microphone'}
                 title={live.muted ? 'Unmute microphone' : 'Mute microphone'}
                 className={cn(
-                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
+                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-[transform,background-color,color] duration-fast active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
                   live.muted
                     ? 'bg-surface2 text-danger hover:bg-danger/15 dark:bg-onPrimary/15 dark:text-danger'
                     : 'bg-primary-900 text-onPrimary hover:bg-primary-800 dark:bg-onPrimary/18 dark:hover:bg-onPrimary/25',
@@ -723,7 +736,7 @@ export function AwalLiveOverlay({
                     : `Mute speaker (${Math.round(live.volume * 100)}%)`
                 }
                 className={cn(
-                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
+                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-[transform,background-color,color] duration-fast active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
                   live.volume === 0
                     ? 'bg-surface2 text-muted hover:text-fg dark:bg-onPrimary/12'
                     : 'bg-surface2 text-fg hover:bg-surface dark:bg-onPrimary/12 dark:text-onPrimary dark:hover:bg-onPrimary/20',
@@ -744,7 +757,7 @@ export function AwalLiveOverlay({
                 aria-label="Audio and voice settings"
                 title="Audio and voice settings"
                 className={cn(
-                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
+                  'inline-flex h-12 w-12 items-center justify-center rounded-full transition-[transform,background-color,color] duration-fast active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50',
                   devicesOpen
                     ? 'bg-primary-600 text-onPrimary shadow-sm'
                     : 'bg-surface2 text-fg hover:bg-surface dark:bg-onPrimary/12 dark:text-onPrimary dark:hover:bg-onPrimary/20',

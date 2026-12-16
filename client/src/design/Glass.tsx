@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useId,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type ReactNode,
@@ -8,6 +9,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { cn } from './cn';
 import { Modal } from './Modal';
+import { motion, MOTION_SPRING } from './motion';
 
 /** Translucent liquid-glass card matching the RYWB workspace aesthetic. */
 export function GlassCard({
@@ -130,7 +132,7 @@ export interface TabOption<T extends string> {
   icon?: LucideIcon;
 }
 
-/** Liquid-glass segmented pill tab bar with Sun Yellow active accent. */
+/** Liquid-glass segmented pill tab bar with animated sliding Sun Yellow / Primary active indicator. */
 export function Tabs<T extends string>({
   items,
   value,
@@ -144,6 +146,8 @@ export function Tabs<T extends string>({
   ariaLabel?: string;
   className?: string;
 }) {
+  const layoutGroupId = useId();
+
   return (
     <div
       role="tablist"
@@ -164,22 +168,30 @@ export function Tabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.id)}
             className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold leading-none transition-colors duration-base ease-soft',
+              'relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold leading-none transition-colors duration-fast ease-soft active:scale-[0.98]',
               active
-                ? 'bg-primary-600 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
+                ? 'text-onPrimary dark:text-onYellow'
                 : 'text-muted hover:bg-surface/60 hover:text-fg dark:hover:bg-onPrimary/[0.08]',
             )}
           >
+            {active ? (
+              <motion.span
+                layoutId={`tabs-pill-${layoutGroupId}`}
+                transition={MOTION_SPRING}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-lg bg-primary-600 shadow-sm dark:bg-highlightYellow"
+              />
+            ) : null}
             {Icon ? (
               <Icon
                 className={cn(
-                  'h-3.5 w-3.5',
+                  'relative z-10 h-3.5 w-3.5',
                   active ? 'text-highlightYellow dark:text-onYellow' : '',
                 )}
                 aria-hidden="true"
               />
             ) : null}
-            <span>{item.label}</span>
+            <span className="relative z-10">{item.label}</span>
           </button>
         );
       })}
@@ -226,7 +238,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
         ref={ref}
         type={type}
         className={cn(
-          'inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted transition-colors hover:bg-primary-50/70 hover:text-primary-600 dark:hover:bg-onPrimary/[0.08] dark:hover:text-highlightYellow',
+          'inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted transition-[transform,background-color,color] duration-fast ease-soft hover:-translate-y-[1px] hover:bg-primary-50/70 hover:text-primary-600 active:scale-[0.95] dark:hover:bg-onPrimary/[0.08] dark:hover:text-highlightYellow',
           className,
         )}
         {...rest}
