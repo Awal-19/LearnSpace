@@ -8,7 +8,6 @@ import {
   MessageSquarePlus,
   PanelLeftOpen,
   Trash2,
-  Wrench,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
@@ -66,12 +65,7 @@ import {
 } from '../documents/documentsApi';
 import { AssistantSidebar } from './AssistantSidebar';
 import { AwalLiveOverlay } from './live/AwalLiveOverlay';
-import {
-  PracticeExamModal,
-  StudyToolsPanel,
-  type PracticeExamConfig,
-  type StudyToolId,
-} from './StudyToolsPanel';
+import { PracticeExamModal, type PracticeExamConfig } from './StudyToolsPanel';
 
 export type AssistantWorkspaceView = 'chat' | 'documents' | 'flashcards' | 'quizzes';
 
@@ -122,7 +116,6 @@ function UnifiedAssistantView({
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [examModalOpen, setExamModalOpen] = useState(false);
   const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
   const [viewerTarget, setViewerTarget] = useState<DocumentViewerTarget | null>(null);
@@ -130,7 +123,6 @@ function UnifiedAssistantView({
 
   // Selected document (attached inside the ChatGPT-style composer for AWAL context)
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(initialDocId);
-  const [uploadingDoc, setUploadingDoc] = useState(false);
   const [uploadingDocuments, setUploadingDocuments] = useState<UploadingStudyDocument[]>([]);
   const [retryingDocId, setRetryingDocId] = useState<string | null>(null);
 
@@ -170,7 +162,6 @@ function UnifiedAssistantView({
   onSyncUrlRef.current = onSyncUrl;
   const messagesRef = useRef<ChatMessage[]>(messages);
   messagesRef.current = messages;
-  const quickDocInputRef = useRef<HTMLInputElement>(null);
   const localUploadedFilesRef = useRef<Map<string, File>>(new Map());
 
   const { isStreaming, send, stop } = useChatStream();
@@ -537,7 +528,6 @@ function UnifiedAssistantView({
       }
       const localId =
         existingLocalId ?? `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setUploadingDoc(true);
       setUploadingDocuments((prev) => {
         const exists = prev.some((d) => d.localId === localId);
         if (exists) {
@@ -608,8 +598,6 @@ function UnifiedAssistantView({
           title: 'Document upload failed',
           description: errorMsg,
         });
-      } finally {
-        setUploadingDoc(false);
       }
     },
     [convQuery.data?.conversation.courseId, qc, toast, user?.emailVerified],
@@ -1027,85 +1015,6 @@ function UnifiedAssistantView({
     }
   };
 
-  // All 9 Study Tools handler
-  const handleTriggerStudyTool = (toolId: StudyToolId) => {
-    const docReady = selectedDocument && selectedDocument.status === 'ready';
-    const docSuffix = docReady ? ` based strictly on "${selectedDocument.title}"` : '';
-    setToolsOpen(false);
-
-    switch (toolId) {
-      case 'summarise_notes':
-        if (docReady) {
-          void handleSend(
-            `Summarise "${selectedDocument.title}" into structured revision notes with page/slide references.`,
-            null,
-          );
-        } else {
-          setPrefillText('Summarise these notes into key revision points: ');
-        }
-        break;
-      case 'explain_topics':
-        if (docReady) {
-          void handleSend(
-            `Explain the main topics in "${selectedDocument.title}" step by step with simple analogies and examples.`,
-            null,
-          );
-        } else {
-          setPrefillText('Explain this topic clearly step by step with an example: ');
-        }
-        break;
-      case 'generate_flashcards':
-        if (docReady) {
-          void handleSend(`Create 10 flashcards from "${selectedDocument.title}".`, null);
-        } else {
-          setPrefillText('Create 10 flashcards on ');
-        }
-        break;
-      case 'generate_mcq':
-        void handleSend(
-          docReady
-            ? `Generate 10 multiple-choice questions${docSuffix}.`
-            : 'Generate 10 multiple-choice questions on our current topic.',
-          null,
-        );
-        break;
-      case 'generate_theory':
-        void handleSend(
-          docReady
-            ? `Generate 5 theory questions with marking schemes${docSuffix}.`
-            : 'Generate 5 theory questions with marking schemes on our current topic.',
-          null,
-        );
-        break;
-      case 'create_exam':
-        setExamModalOpen(true);
-        break;
-      case 'quiz_me':
-        void handleSend(
-          docReady ? `Quiz me with 10 questions${docSuffix}.` : 'Quiz me with 10 questions.',
-          'quiz_me',
-        );
-        break;
-      case 'mark_answers':
-        setPrefillText(
-          docReady
-            ? `Mark my answers using "${selectedDocument.title}" and show my score, corrections, and explanations:\n`
-            : 'Mark my answers below and give me a score, corrections, and explanations:\n',
-        );
-        break;
-      case 'explain_mistakes':
-        if (messages.length > 0) {
-          void handleSend(
-            `Review my recent answers and mistakes${docSuffix}, explain why each mistake happened, and show the correct reasoning step by step.`,
-            null,
-          );
-        } else {
-          setPrefillText('Here is what I got wrong — explain my mistakes step by step: ');
-        }
-        break;
-    }
-  };
-
   // Practice Exam Builder submit handler
   const handleStartPracticeExam = (config: PracticeExamConfig) => {
     const typePhraseMap: Record<PracticeExamConfig['questionType'], string> = {
@@ -1294,19 +1203,6 @@ function UnifiedAssistantView({
 
             {/* Right Controls */}
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-              <input
-                ref={quickDocInputRef}
-                type="file"
-                accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.csv,image/*"
-                className="sr-only"
-                aria-label="Upload document"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (file) void handleUploadLibraryDocument(file);
-                }}
-              />
-
               {courses.length > 0 ? (
                 <CourseSelect
                   ariaLabel="Conversation course context"
@@ -1318,33 +1214,6 @@ function UnifiedAssistantView({
                   className="hidden h-8 max-w-[155px] text-xs xl:block"
                 />
               ) : null}
-
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                loading={uploadingDoc}
-                disabled={!user?.emailVerified}
-                aria-label="Upload document"
-                onClick={() => quickDocInputRef.current?.click()}
-                className="h-9 min-w-[36px] rounded-full px-2.5 text-xs font-semibold sm:h-8 sm:px-3"
-              >
-                <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Upload</span>
-              </Button>
-
-              <Button
-                type="button"
-                size="sm"
-                variant={toolsOpen ? 'primary' : 'secondary'}
-                onClick={() => setToolsOpen((v) => !v)}
-                aria-expanded={toolsOpen}
-                aria-label="Study Tools"
-                className="h-9 min-w-[36px] rounded-full px-2.5 text-xs font-semibold sm:h-8 sm:px-3"
-              >
-                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Study Tools</span>
-              </Button>
 
               {activeId ? (
                 <Button
@@ -1375,16 +1244,6 @@ function UnifiedAssistantView({
             </div>
           ) : null}
         </header>
-
-        {/* Collapsible 9-Tool Study Tools Panel */}
-        <StudyToolsPanel
-          open={toolsOpen}
-          selectedDocument={selectedDocument}
-          disabled={!user?.emailVerified || isStreaming || isSubmitting}
-          generatingFlashcards={false}
-          onClose={() => setToolsOpen(false)}
-          onTriggerTool={handleTriggerStudyTool}
-        />
 
         {/* MAIN AWAL CONVERSATION WORKSPACE */}
         {convQuery.isError && messages.length === 0 ? (

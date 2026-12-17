@@ -11,7 +11,6 @@ import { ThemeProvider } from '../../app/ThemeProvider';
 import { AppMotionProvider, ToastProvider } from '../../design';
 import { setAccessToken } from '../../lib/apiClient';
 import { LegacyAssistantRedirect } from './LegacyAssistantRedirect';
-import { STUDY_TOOLS } from './StudyToolsPanel';
 import { UnifiedAssistantPage } from './UnifiedAssistantPage';
 
 function makeAuth(): AuthContextValue {
@@ -237,12 +236,14 @@ describe('Unified Assistant Navigation & Workspace', () => {
     expect(screen.getByText('Chat')).toBeInTheDocument();
     expect(screen.getByText('Chats')).toBeInTheDocument();
 
-    // Open Study Tools panel and confirm all 9 required tools exist
-    await user.click(screen.getByRole('button', { name: /Study Tools/i }));
-    expect(STUDY_TOOLS).toHaveLength(9);
-    for (const tool of STUDY_TOOLS) {
-      expect(screen.getByText(tool.label)).toBeInTheDocument();
-    }
+    // Top bar has Workspaces, Dashboard, Chat, and ThemeToggle, without Upload or Study Tools buttons
+    expect(screen.queryByRole('button', { name: /Upload document/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Study Tools/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Workspaces/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Dashboard/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Switch to dark mode|Switch to light mode/i }),
+    ).toBeInTheDocument();
 
     // Attach a previously uploaded document directly from the Composer paperclip menu
     await user.click(screen.getByRole('button', { name: 'Attach file, image, or photo' }));
