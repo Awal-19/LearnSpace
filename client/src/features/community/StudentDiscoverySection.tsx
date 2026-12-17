@@ -9,7 +9,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppPath } from '../../app/basePath';
 import {
@@ -41,7 +41,7 @@ import {
 import { StudentProfileModal } from './StudentProfileModal';
 
 const FILTER_OPTIONS: ReadonlyArray<{ id: DiscoveryFilterMode; label: string }> = [
-  { id: 'all', label: 'All Discoverable Students' },
+  { id: 'all', label: 'All Students' },
   { id: 'institution', label: 'My Institution' },
   { id: 'programme', label: 'My Programme' },
   { id: 'department', label: 'My Department' },
@@ -54,18 +54,30 @@ export function StudentDiscoverySection() {
   const qc = useQueryClient();
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filter, setFilter] = useState<DiscoveryFilterMode>('all');
   const [category, setCategory] = useState<string>('');
+  const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const discoverQuery = useQuery({
-    queryKey: ['community', 'students', 'discover', search, filter, category],
+    queryKey: ['community', 'students', 'discover', debouncedSearch, filter, category, page],
     queryFn: () =>
       discoverStudents({
-        q: search,
+        q: debouncedSearch,
         filter,
         category: category || undefined,
+        page,
+        limit: 12,
       }),
     staleTime: 15_000,
   });
@@ -122,9 +134,12 @@ export function StudentDiscoverySection() {
               </p>
             ) : null}
             <p className="mt-0.5 truncate text-xs text-muted">
-              {[student.programme, student.level].filter(Boolean).join(' · ') ||
+              {[student.programme, student.department, student.level].filter(Boolean).join(' · ') ||
                 'View public profile'}
             </p>
+            {student.bio ? (
+              <p className="mt-1 line-clamp-2 text-xs text-muted/90">{student.bio}</p>
+            ) : null}
           </div>
         </button>
 
@@ -167,7 +182,7 @@ export function StudentDiscoverySection() {
               }
             >
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              Pending
+              Request Sent
             </Button>
           ) : student.connectionStatus === 'pending_incoming' && student.connectionId ? (
             <div className="flex items-center gap-1.5">
@@ -183,7 +198,7 @@ export function StudentDiscoverySection() {
                 }
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                Accept
+                Accept Request
               </Button>
               <Button
                 size="sm"
@@ -201,10 +216,28 @@ export function StudentDiscoverySection() {
               </Button>
             </div>
           ) : (
-            <Badge tone="success">
-              <UserCheck className="mr-1 h-3 w-3" aria-hidden="true" />
-              Connected
-            </Badge>
+            <div className="flex items-center gap-1.5">
+              <Badge tone="success">
+                <UserCheck className="mr-1 h-3 w-3" aria-hidden="true" />
+                Connected
+              </Badge>
+              {student.connectionId ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busyId === student.id}
+                  onClick={() =>
+                    void runAction(
+                      student.id,
+                      () => removeStudentConnection(student.connectionId!),
+                      'Connection removed',
+                    )
+                  }
+                >
+                  Remove
+                </Button>
+              ) : null}
+            </div>
           )}
         </div>
       </Card>
@@ -246,7 +279,7 @@ export function StudentDiscoverySection() {
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-primary-500" aria-hidden="true" />
             <h2 className="font-display text-lg font-semibold text-fg">
-              People from Your Institution
+              Students from Your Institution
             </h2>
             {data?.myInstitution?.name ? (
               <Badge tone="neutral">{data.myInstitution.name}</Badge>
@@ -292,11 +325,15 @@ export function StudentDiscoverySection() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary-500" aria-hidden="true" />
-              <h2 className="font-display text-lg font-semibold text-fg">Discover Students</h2>
+              <h2 className="font-display text-lg font-semibold text-fg">
+                {filter === 'institution' && data?.myInstitution?.name
+                  ? `Students from Your Institution — ${data.myInstitution.name}`
+                  : 'Discover Students'}
+              </h2>
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative w-full sm:w-64">
+              <div className="relative w-full sm:w-80">
                 <Search
                   className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted"
                   aria-hidden="true"
@@ -305,8 +342,8 @@ export function StudentDiscoverySection() {
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by student name or school..."
-                  aria-label="Search students by name or institution"
+                  placeholder="Search students by name, institution or programme..."
+                  aria-label="Search students by name, institution or programme"
                   className="h-9 w-full rounded-full border border-line bg-surface pl-9 pr-3 text-xs text-fg placeholder:text-muted focus:border-primary-400 focus:outline-none"
                 />
               </div>
@@ -315,7 +352,10 @@ export function StudentDiscoverySection() {
                 <select
                   aria-label="Filter by institution category"
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
+                  onChange={(e) => {
+                    setCategory(e.target.value);
+                    setPage(1);
+                  }}
                   className="h-9 rounded-full border border-line bg-surface px-3 text-xs text-fg focus:border-primary-400 focus:outline-none"
                 >
                   <option value="">All Categories</option>
@@ -337,7 +377,10 @@ export function StudentDiscoverySection() {
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setFilter(opt.id)}
+                    onClick={() => {
+                      setFilter(opt.id);
+                      setPage(1);
+                    }}
                     className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                       active
                         ? 'border-primary-600 bg-primary-600/15 text-primary-700 dark:text-primary-300'
@@ -367,8 +410,37 @@ export function StudentDiscoverySection() {
             />
           </Card>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {data.students.map((student) => renderStudentCard(student))}
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {data.students.map((student) => renderStudentCard(student))}
+            </div>
+            {data.total > 12 || page > 1 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-muted">
+                <span>
+                  Page {data.page} · Showing {data.students.length} of {data.total} students
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={!data.hasMore}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
       </section>

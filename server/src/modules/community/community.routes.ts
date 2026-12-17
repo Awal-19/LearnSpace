@@ -149,6 +149,7 @@ export function communityRouter(deps: {
     q: z.string().trim().max(120).optional(),
     filter: z.enum(['all', 'institution', 'programme', 'department', 'level']).optional(),
     category: z.string().trim().max(40).optional(),
+    page: z.coerce.number().int().min(1).optional(),
     limit: z.coerce.number().int().min(1).max(60).optional(),
   });
 
@@ -182,6 +183,7 @@ export function communityRouter(deps: {
           q: q.q,
           filter: q.filter as DiscoveryFilterMode | undefined,
           category: q.category,
+          page: q.page,
           limit: q.limit,
         }),
       );

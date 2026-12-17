@@ -1245,3 +1245,31 @@ export function runAdminLiveRoomsHealthCheck() {
     method: 'POST',
   });
 }
+
+export interface AdminInstitutionRequest {
+  id: string;
+  name: string;
+  category: string;
+  country: string;
+  city: string | null;
+  status: 'pending' | 'approved' | 'rejected' | string;
+  notes: string | null;
+  requestedByEmail: string | null;
+  createdAt: string;
+}
+
+export function fetchAdminInstitutionRequests() {
+  return adminRequest<{ items: AdminInstitutionRequest[] }>('/institution-requests');
+}
+
+export function approveAdminInstitutionRequest(id: string) {
+  return adminRequest<{ ok: boolean }>(`/institution-requests/${id}/approve`, {
+    method: 'POST',
+  });
+}
+
+export function rejectAdminInstitutionRequest(id: string) {
+  return adminRequest<{ ok: boolean }>(`/institution-requests/${id}/reject`, {
+    method: 'POST',
+  });
+}

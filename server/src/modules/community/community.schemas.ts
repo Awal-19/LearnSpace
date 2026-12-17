@@ -17,6 +17,7 @@ export const listFeedQuerySchema = cursorQuerySchema.extend({
   filter: z
     .enum(['all', 'following', 'unanswered', 'trending', 'resources', 'bookmarks'])
     .default('all'),
+  scope: z.enum(['everyone', 'institution', 'connections']).default('everyone'),
   type: z.enum(['all', 'question', 'discussion', 'resource', 'announcement']).default('all'),
   communityId: z.string().uuid().optional(),
   q: z.string().trim().max(120).optional(),

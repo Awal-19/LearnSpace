@@ -278,6 +278,7 @@ export function fetchCommunityDashboard() {
 
 export function fetchCommunityFeed(params?: {
   filter?: 'all' | 'following' | 'unanswered' | 'trending' | 'resources' | 'bookmarks';
+  scope?: 'everyone' | 'institution' | 'connections';
   type?: 'all' | 'question' | 'discussion' | 'resource' | 'announcement';
   communityId?: string;
   q?: string;
@@ -286,6 +287,7 @@ export function fetchCommunityFeed(params?: {
 }) {
   const sp = new URLSearchParams();
   if (params?.filter) sp.set('filter', params.filter);
+  if (params?.scope) sp.set('scope', params.scope);
   if (params?.type) sp.set('type', params.type);
   if (params?.communityId) sp.set('communityId', params.communityId);
   if (params?.q) sp.set('q', params.q);
@@ -774,13 +776,13 @@ export interface DiscoverStudentCard {
   programme: string | null;
   department: string | null;
   level: string | null;
+  bio: string | null;
   connectionStatus: 'none' | 'pending_outgoing' | 'pending_incoming' | 'connected';
   connectionId: string | null;
   canDirectMessage: boolean;
 }
 
 export interface PublicStudentProfile extends DiscoverStudentCard {
-  bio: string | null;
   isMinorOrShs: boolean;
 }
 
@@ -795,6 +797,9 @@ export interface DiscoverStudentsResponse {
   };
   sameInstitution: DiscoverStudentCard[];
   students: DiscoverStudentCard[];
+  page: number;
+  total: number;
+  hasMore: boolean;
 }
 
 export interface StudentConnectionsResponse {
@@ -807,12 +812,14 @@ export function discoverStudents(params: {
   q?: string;
   filter?: DiscoveryFilterMode;
   category?: string;
+  page?: number;
   limit?: number;
 }) {
   const sp = new URLSearchParams();
   if (params.q?.trim()) sp.set('q', params.q.trim());
   if (params.filter) sp.set('filter', params.filter);
   if (params.category) sp.set('category', params.category);
+  if (params.page) sp.set('page', String(params.page));
   if (params.limit) sp.set('limit', String(params.limit));
   const qs = sp.toString();
   return request<DiscoverStudentsResponse>(`/community/students/discover${qs ? `?${qs}` : ''}`);

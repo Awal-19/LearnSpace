@@ -12,10 +12,13 @@ import { useState } from 'react';
 import { Badge, Button, GlassCard, Skeleton, useToast } from '../../design';
 import { ApiError } from '../../lib/apiClient';
 import {
+  approveAdminInstitutionRequest,
   fetchAdminErrorLogs,
+  fetchAdminInstitutionRequests,
   fetchAdminLiveRoomsHealth,
   fetchAdminLoginHistory,
   fetchAdminSystemHealth,
+  rejectAdminInstitutionRequest,
   runAdminLiveRoomsHealthCheck,
   type AdminLiveRoomsHealthResponse,
 } from './adminApi';
@@ -52,6 +55,36 @@ export function AdminSystemPage() {
     queryKey: ['admin', 'error-logs'],
     queryFn: fetchAdminErrorLogs,
   });
+  const institutionRequestsQuery = useQuery({
+    queryKey: ['admin', 'institution-requests'],
+    queryFn: fetchAdminInstitutionRequests,
+  });
+  const [busyInstReqId, setBusyInstReqId] = useState<string | null>(null);
+
+  const handleInstitutionRequestAction = async (id: string, action: 'approve' | 'reject') => {
+    setBusyInstReqId(id);
+    try {
+      if (action === 'approve') {
+        await approveAdminInstitutionRequest(id);
+      } else {
+        await rejectAdminInstitutionRequest(id);
+      }
+      await qc.invalidateQueries({ queryKey: ['admin', 'institution-requests'] });
+      toast.show({
+        kind: 'success',
+        title:
+          action === 'approve' ? 'Institution approved & added' : 'Institution request rejected',
+      });
+    } catch (err) {
+      toast.show({
+        kind: 'error',
+        title: 'Could not update institution request',
+        description: err instanceof ApiError ? err.message : 'Please try again.',
+      });
+    } finally {
+      setBusyInstReqId(null);
+    }
+  };
 
   const roomHealth = liveRoomsResult ?? roomsHealthQuery.data;
 
@@ -473,6 +506,80 @@ export function AdminSystemPage() {
           )}
         </GlassCard>
       </div>
+
+      <GlassCard className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-semibold">Institution Requests</h2>
+            <p className="text-xs text-muted">
+              Review student requests to add missing schools, colleges or universities.
+            </p>
+          </div>
+          <Badge tone="neutral">
+            {institutionRequestsQuery.data?.items.filter((i) => i.status === 'pending').length ?? 0}{' '}
+            pending
+          </Badge>
+        </div>
+
+        {institutionRequestsQuery.isLoading ? (
+          <Skeleton className="mt-3 h-28" />
+        ) : (institutionRequestsQuery.data?.items.length ?? 0) === 0 ? (
+          <p className="mt-3 text-sm text-muted">No institution requests submitted yet.</p>
+        ) : (
+          <ul className="mt-3 max-h-80 divide-y divide-line overflow-y-auto text-xs">
+            {institutionRequestsQuery.data!.items.map((reqItem) => (
+              <li
+                key={reqItem.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-fg">{reqItem.name}</span>
+                    <Badge tone="neutral">{reqItem.category}</Badge>
+                    <Badge
+                      tone={
+                        reqItem.status === 'approved'
+                          ? 'success'
+                          : reqItem.status === 'rejected'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    >
+                      {reqItem.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-0.5 text-muted">
+                    {[reqItem.city, reqItem.country, reqItem.requestedByEmail]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                  {reqItem.notes ? <p className="mt-0.5 text-muted">{reqItem.notes}</p> : null}
+                </div>
+
+                {reqItem.status === 'pending' ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      loading={busyInstReqId === reqItem.id}
+                      onClick={() => void handleInstitutionRequestAction(reqItem.id, 'approve')}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busyInstReqId === reqItem.id}
+                      onClick={() => void handleInstitutionRequestAction(reqItem.id, 'reject')}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </GlassCard>
 
       {(healthQuery.data?.recentEmailErrors?.length ?? 0) > 0 ? (
         <GlassCard className="p-5">

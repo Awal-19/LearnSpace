@@ -48,6 +48,7 @@ import { CommunityRulesModal } from './CommunityRulesModal';
 import { FeedPostCard } from './FeedPostCard';
 
 type FeedFilter = 'all' | 'following' | 'unanswered' | 'trending' | 'resources' | 'bookmarks';
+type FeedScope = 'everyone' | 'institution' | 'connections';
 
 export function CommunityHomePage() {
   const path = useAppPath();
@@ -59,6 +60,7 @@ export function CommunityHomePage() {
 
   const [rulesOpen, setRulesOpen] = useState(false);
   const [filter, setFilter] = useState<FeedFilter>('all');
+  const [scope, setScope] = useState<FeedScope>('everyone');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Quick Post Composer state
@@ -104,10 +106,11 @@ export function CommunityHomePage() {
   });
 
   const feedQuery = useQuery({
-    queryKey: ['community', 'feed', filter, searchQuery],
+    queryKey: ['community', 'feed', filter, scope, searchQuery],
     queryFn: () =>
       fetchCommunityFeed({
         filter,
+        scope,
         q: searchQuery.trim() || undefined,
       }),
     staleTime: 15_000,
@@ -457,57 +460,87 @@ export function CommunityHomePage() {
       ) : null}
 
       {/* Central Community Feed Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: 'All Feed' },
+                { id: 'following', label: 'Following' },
+                { id: 'unanswered', label: 'Unanswered' },
+                { id: 'trending', label: 'Trending' },
+                { id: 'resources', label: 'Resources' },
+                { id: 'bookmarks', label: 'Saved' },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={`relative rounded-xl px-3 py-1.5 text-xs font-medium transition-colors duration-fast ${
+                    active
+                      ? 'text-onPrimary'
+                      : 'border border-line bg-surface text-muted hover:bg-surface2 hover:text-fg'
+                  }`}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="community-feed-filter"
+                      transition={MOTION_SPRING}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-xl bg-primary-600 shadow-sm"
+                    />
+                  ) : null}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-56">
+            <Search
+              className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search discussions..."
+              aria-label="Search community feed"
+              className="h-9 w-full rounded-xl border border-line bg-surface pl-8 pr-3 text-xs text-fg placeholder:text-muted focus:border-primary-400 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Feed Scope Filter */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="mr-1 font-medium text-muted">Scope:</span>
           {(
             [
-              { id: 'all', label: 'All Feed' },
-              { id: 'following', label: 'Following' },
-              { id: 'unanswered', label: 'Unanswered' },
-              { id: 'trending', label: 'Trending' },
-              { id: 'resources', label: 'Resources' },
-              { id: 'bookmarks', label: 'Saved' },
+              { id: 'everyone', label: 'Everyone' },
+              { id: 'institution', label: 'My Institution' },
+              { id: 'connections', label: 'My Connections' },
             ] as const
-          ).map((tab) => {
-            const active = filter === tab.id;
+          ).map((s) => {
+            const active = scope === s.id;
             return (
               <button
-                key={tab.id}
+                key={s.id}
                 type="button"
-                onClick={() => setFilter(tab.id)}
-                className={`relative rounded-xl px-3 py-1.5 text-xs font-medium transition-colors duration-fast ${
+                onClick={() => setScope(s.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                   active
-                    ? 'text-onPrimary'
-                    : 'border border-line bg-surface text-muted hover:bg-surface2 hover:text-fg'
+                    ? 'border-primary-600 bg-primary-600/15 text-primary-700 dark:text-primary-300'
+                    : 'border-line bg-surface text-muted hover:text-fg'
                 }`}
               >
-                {active ? (
-                  <motion.span
-                    layoutId="community-feed-filter"
-                    transition={MOTION_SPRING}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-xl bg-primary-600 shadow-sm"
-                  />
-                ) : null}
-                <span className="relative z-10">{tab.label}</span>
+                {s.label}
               </button>
             );
           })}
-        </div>
-
-        <div className="relative w-full sm:w-56">
-          <Search
-            className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search discussions..."
-            aria-label="Search community feed"
-            className="h-9 w-full rounded-xl border border-line bg-surface pl-8 pr-3 text-xs text-fg placeholder:text-muted focus:border-primary-400 focus:outline-none"
-          />
         </div>
       </div>
 

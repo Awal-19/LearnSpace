@@ -58,7 +58,7 @@ export function DiscoveryPrivacyCard() {
           <Eye className="h-4 w-4" aria-hidden="true" />
         </span>
         <div>
-          <h2 className="text-lg font-semibold text-fg">Student Discovery &amp; Privacy</h2>
+          <h2 className="text-lg font-semibold text-fg">Community Privacy</h2>
           <p className="mt-1 text-sm text-muted">
             Control whether other students in Community can discover you and which academic details
             appear on your public profile. Your email, index number, notes, documents, and grades

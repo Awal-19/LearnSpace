@@ -373,6 +373,7 @@ export function createCommunityHubService(deps: CommunityHubCoreDeps) {
       userId: string,
       params: {
         filter?: 'all' | 'following' | 'unanswered' | 'trending' | 'resources' | 'bookmarks';
+        scope?: 'everyone' | 'institution' | 'connections';
         type?: 'all' | 'question' | 'discussion' | 'resource' | 'announcement';
         communityId?: string;
         q?: string;
@@ -398,12 +399,63 @@ export function createCommunityHubService(deps: CommunityHubCoreDeps) {
         return { items: [], nextCursor: null };
       }
 
+      let connectionAuthorIds: string[] | null = null;
+      if (params.scope === 'connections') {
+        const conns = await prisma.studentConnection.findMany({
+          where: {
+            status: 'accepted',
+            OR: [{ requesterId: userId }, { recipientId: userId }],
+          },
+          select: { requesterId: true, recipientId: true },
+        });
+        connectionAuthorIds = conns.map((c) =>
+          c.requesterId === userId ? c.recipientId : c.requesterId,
+        );
+        if (connectionAuthorIds.length === 0) {
+          return { items: [], nextCursor: null };
+        }
+      }
+
+      let viewerInstId: string | null = null;
+      if (params.scope === 'institution') {
+        const vRow = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { institutionId: true },
+        });
+        viewerInstId = vRow?.institutionId ?? null;
+        if (!viewerInstId) {
+          return { items: [], nextCursor: null };
+        }
+      }
+
       const where: Record<string, unknown> = {
         hidden: false,
-        community: { learnerScope: user.learnerType },
+        community: {
+          learnerScope:
+            user.learnerType === 'shs'
+              ? 'shs'
+              : {
+                  in: [
+                    'university',
+                    'teacher_training',
+                    'nursing_training',
+                    'midwifery_training',
+                    'health_training',
+                    'other_college',
+                  ],
+                },
+        },
         ...(params.communityId ? { communityId: params.communityId } : {}),
         ...(blockedList.length ? { authorId: { notIn: blockedList } } : {}),
       };
+
+      if (params.scope === 'connections' && connectionAuthorIds) {
+        where.authorId = { in: connectionAuthorIds.filter((id) => !blockedIds.has(id)) };
+        where.isAnonymous = false;
+      } else if (params.scope === 'institution' && viewerInstId) {
+        where.author = { institutionId: viewerInstId };
+        where.isAnonymous = false;
+      }
 
       if (params.type && params.type !== 'all') {
         where.type = params.type;

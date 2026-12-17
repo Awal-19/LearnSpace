@@ -46,6 +46,16 @@ const CommunityDiscoverPage = lazy(() =>
     default: m.CommunityDiscoverPage,
   })),
 );
+const CommunityConnectionsPage = lazy(() =>
+  import('../features/community/CommunityConnectionsPage').then((m) => ({
+    default: m.CommunityConnectionsPage,
+  })),
+);
+const CommunityRequestsPage = lazy(() =>
+  import('../features/community/CommunityRequestsPage').then((m) => ({
+    default: m.CommunityRequestsPage,
+  })),
+);
 const CommunityGroupsHubPage = lazy(() =>
   import('../features/community/CommunityGroupsHubPage').then((m) => ({
     default: m.CommunityGroupsHubPage,
@@ -275,6 +285,14 @@ export const appRoutes: RouteObject[] = [
   {
     path: 'community/discover',
     element: withSuspense(<CommunityDiscoverPage />),
+  },
+  {
+    path: 'community/connections',
+    element: withSuspense(<CommunityConnectionsPage />),
+  },
+  {
+    path: 'community/requests',
+    element: withSuspense(<CommunityRequestsPage />),
   },
   {
     path: 'community/groups',

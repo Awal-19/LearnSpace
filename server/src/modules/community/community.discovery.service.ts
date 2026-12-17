@@ -34,13 +34,13 @@ export interface DiscoverStudentCard {
   programme: string | null;
   department: string | null;
   level: string | null;
+  bio: string | null;
   connectionStatus: 'none' | 'pending_outgoing' | 'pending_incoming' | 'connected';
   connectionId: string | null;
   canDirectMessage: boolean;
 }
 
 export interface PublicStudentProfile extends DiscoverStudentCard {
-  bio: string | null;
   isMinorOrShs: boolean;
 }
 
@@ -132,6 +132,7 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
       department: string | null;
       level: string | null;
       schoolYear: string | null;
+      bio?: string | null;
       discoveryPreference: Partial<DiscoveryPrivacySettings> | null;
     },
     viewerIsMinorOrShs: boolean,
@@ -152,6 +153,7 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
       programme: pref.showProgramme ? u.programme : null,
       department: pref.showDepartment && u.learnerType !== 'shs' ? u.department : null,
       level: pref.showLevel ? rawLevel : null,
+      bio: pref.showBio ? (u.bio ?? null) : null,
       connectionStatus: conn?.status ?? 'none',
       connectionId: conn?.id ?? null,
       canDirectMessage: conn?.status === 'connected' && !viewerIsMinorOrShs && !targetMinorOrShs,
@@ -188,6 +190,7 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
         q?: string;
         filter?: DiscoveryFilterMode;
         category?: string;
+        page?: number;
         limit?: number;
       },
     ) {
@@ -212,7 +215,8 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
       const viewerMinorOrShs = isMinorOrShs(viewer);
       const blockedIds = await getBlockedUserIds(viewerId);
       const excludeIds = [viewerId, ...Array.from(blockedIds)];
-      const limit = Math.min(Math.max(params.limit ?? 30, 1), 60);
+      const page = Math.max(1, params.page ?? 1);
+      const limit = Math.min(Math.max(params.limit ?? 24, 1), 60);
       const filterMode: DiscoveryFilterMode = params.filter ?? 'all';
       const q = (params.q ?? '').trim().toLowerCase();
 
@@ -241,6 +245,7 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
         select: {
           id: true,
           name: true,
+          bio: true,
           avatarUrl: true,
           learnerType: true,
           ageGroup: true,
@@ -298,7 +303,8 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
         if (q) {
           const nameMatch = u.name.toLowerCase().includes(q);
           const instMatch = pref.showInstitution && instName.includes(q);
-          if (!nameMatch && !instMatch) return false;
+          const progMatch = pref.showProgramme && (u.programme ?? '').toLowerCase().includes(q);
+          if (!nameMatch && !instMatch && !progMatch) return false;
         }
         return true;
       });
@@ -310,7 +316,10 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
           })
         : [];
 
-      const sliced = filtered.slice(0, limit);
+      const total = filtered.length;
+      const offset = (page - 1) * limit;
+      const sliced = filtered.slice(offset, offset + limit);
+      const hasMore = offset + sliced.length < total;
       const slicedSameInst = sameInstCandidates.slice(0, 12);
       const allTargetIds = Array.from(
         new Set([...sliced.map((u) => u.id), ...slicedSameInst.map((u) => u.id)]),
@@ -335,6 +344,9 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
           formatCard(u, viewerMinorOrShs, connMap.get(u.id)),
         ),
         students: sliced.map((u) => formatCard(u, viewerMinorOrShs, connMap.get(u.id))),
+        page,
+        total,
+        hasMore,
       };
     },
 
@@ -416,7 +428,6 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
       return {
         ...card,
         connectionId: conn?.id ?? null,
-        bio: pref.showBio ? target.bio : null,
         isMinorOrShs: targetMinorOrShs,
       };
     },
@@ -514,7 +525,7 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
       const [viewer, target] = await Promise.all([
         prisma.user.findUnique({
           where: { id: viewerId },
-          select: { id: true, learnerType: true, ageGroup: true },
+          select: { id: true, name: true, learnerType: true, ageGroup: true },
         }),
         prisma.user.findUnique({
           where: { id: targetUserId },
@@ -568,10 +579,24 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
         return reRequested;
       }
 
-      return prisma.studentConnection.create({
+      const created = await prisma.studentConnection.create({
         data: { requesterId: viewerId, recipientId: targetUserId, status: 'pending' },
         select: { id: true, status: true },
       });
+
+      await prisma.notification
+        .create({
+          data: {
+            userId: targetUserId,
+            type: 'system',
+            title: 'New connection request',
+            body: `${viewer.name} sent you a connection request.`,
+            actionUrl: '/community/requests',
+          },
+        })
+        .catch(() => undefined);
+
+      return created;
     },
 
     async respondConnection(viewerId: string, connectionId: string, action: 'accept' | 'decline') {
@@ -580,11 +605,31 @@ export function createCommunityDiscoveryService(prisma: PrismaClient) {
         throw new AppError('NOT_FOUND', 'Connection request not found.');
       }
       const nextStatus: ConnectionStatus = action === 'accept' ? 'accepted' : 'declined';
-      return prisma.studentConnection.update({
+      const updated = await prisma.studentConnection.update({
         where: { id: connectionId },
         data: { status: nextStatus },
         select: { id: true, status: true },
       });
+
+      const recipient = await prisma.user
+        .findUnique({ where: { id: viewerId }, select: { name: true } })
+        .catch(() => null);
+      await prisma.notification
+        .create({
+          data: {
+            userId: conn.requesterId,
+            type: 'system',
+            title: action === 'accept' ? 'Connection accepted' : 'Connection request declined',
+            body:
+              action === 'accept'
+                ? `${recipient?.name ?? 'A student'} accepted your connection request.`
+                : `${recipient?.name ?? 'A student'} declined your connection request.`,
+            actionUrl: action === 'accept' ? '/community/connections' : '/community/discover',
+          },
+        })
+        .catch(() => undefined);
+
+      return updated;
     },
 
     async cancelOrRemoveConnection(viewerId: string, connectionId: string) {

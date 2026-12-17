@@ -1756,6 +1756,97 @@ export function adminRouter({ admin, prisma, env, videos, rooms }: AdminRouterDe
     }),
   );
 
+  // Admin: review & approve/reject student institution requests
+  router.get(
+    '/institution-requests',
+    manageInstitutions,
+    asyncHandler(async (_req, res) => {
+      const items = prisma.institutionRequest?.findMany
+        ? await prisma.institutionRequest.findMany({
+            orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+            take: 100,
+          })
+        : [];
+      res.json({ items });
+    }),
+  );
+
+  router.post(
+    '/institution-requests/:id/approve',
+    manageInstitutions,
+    asyncHandler(async (req, res) => {
+      const parsedId = uuidParamSchema.safeParse(req.params.id);
+      if (!parsedId.success) throw new AppError('NOT_FOUND', 'Request not found');
+      const reqRow = await prisma.institutionRequest.findUnique({ where: { id: parsedId.data } });
+      if (!reqRow) throw new AppError('NOT_FOUND', 'Request not found');
+
+      const catCfg = INSTITUTION_CATEGORY_CONFIGS[reqRow.category];
+      const [createdInst] = await prisma.$transaction([
+        prisma.academicInstitution.upsert({
+          where: {
+            category_country_name: {
+              category: reqRow.category,
+              country: 'Ghana',
+              name: reqRow.name,
+            },
+          },
+          create: {
+            category: reqRow.category,
+            country: 'Ghana',
+            name: reqRow.name,
+            departments: [...catCfg.defaultDepartments],
+            programmes: [...catCfg.defaultProgrammes],
+            levels: [...catCfg.defaultLevels],
+            periods: [...catCfg.defaultPeriods],
+            isActive: true,
+          },
+          update: { isActive: true },
+        }),
+        prisma.institutionRequest.update({
+          where: { id: reqRow.id },
+          data: { status: 'approved' },
+        }),
+      ]);
+
+      await recordAuditLog(prisma, {
+        actorId: req.user!.id,
+        action: 'admin.institution_request_approve',
+        targetType: 'institution_request',
+        targetId: reqRow.id,
+        ip: req.ip,
+        metadata: { institutionId: createdInst.id, name: createdInst.name },
+      });
+
+      res.json({ ok: true, institution: createdInst });
+    }),
+  );
+
+  router.post(
+    '/institution-requests/:id/reject',
+    manageInstitutions,
+    asyncHandler(async (req, res) => {
+      const parsedId = uuidParamSchema.safeParse(req.params.id);
+      if (!parsedId.success) throw new AppError('NOT_FOUND', 'Request not found');
+      const reqRow = await prisma.institutionRequest.findUnique({ where: { id: parsedId.data } });
+      if (!reqRow) throw new AppError('NOT_FOUND', 'Request not found');
+
+      await prisma.institutionRequest.update({
+        where: { id: reqRow.id },
+        data: { status: 'rejected' },
+      });
+
+      await recordAuditLog(prisma, {
+        actorId: req.user!.id,
+        action: 'admin.institution_request_reject',
+        targetType: 'institution_request',
+        targetId: reqRow.id,
+        ip: req.ip,
+      });
+
+      res.json({ ok: true });
+    }),
+  );
+
   return router;
 }
 

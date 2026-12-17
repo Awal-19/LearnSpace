@@ -40,9 +40,11 @@ import {
 import { CommunityRulesModal } from './CommunityRulesModal';
 
 const COMMUNITY_NAV = [
-  { to: '/community', label: 'Home', icon: Home, end: true },
+  { to: '/community', label: 'Community Feed', icon: Home, end: true },
+  { to: '/community/discover', label: 'Discover Students', icon: Compass },
+  { to: '/community/connections', label: 'My Connections', icon: UserCheck },
+  { to: '/community/requests', label: 'Connection Requests', icon: UserPlus },
   { to: '/community/videos', label: 'Videos', shsLabel: 'Learn', icon: Film },
-  { to: '/community/discover', label: 'Discover', icon: Compass },
   { to: '/community/groups', label: 'Study Groups', icon: Users },
   { to: '/community/discussions', label: 'Discussions', icon: MessageSquare },
   { to: '/community/leaderboard', label: 'Leaderboard', icon: Trophy },
