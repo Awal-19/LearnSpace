@@ -187,8 +187,6 @@ export function SearchableCombobox({
         >
           {loading ? (
             <li className="px-3 py-2.5 text-xs text-muted">Searching...</li>
-          ) : options.length === 0 && !showManualOption ? (
-            <li className="px-3 py-2.5 text-xs text-muted">{emptyMessage}</li>
           ) : (
             <>
               {options.map((opt, idx) => (
