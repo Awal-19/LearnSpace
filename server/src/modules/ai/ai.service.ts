@@ -46,6 +46,16 @@ import {
   submitChatQuiz,
 } from './chatQuiz.service';
 import {
+  appendDeckMarker,
+  extractDeckMarker,
+  findSavedDeckForChat,
+  generateAndSaveChatFlashcards,
+  hydrateDeckForChat,
+  parseFlashcardIntent,
+  stripDeckMarker,
+  type PublicChatFlashcardDeck,
+} from './chatFlashcards';
+import {
   generateStructuredQuizWithRetries,
   parseQuizIntent,
   type PublicChatQuiz,
@@ -79,6 +89,7 @@ export interface PublicMessage {
   action: AiAction | null;
   attachments?: PublicAttachment[];
   quiz?: PublicChatQuiz | null;
+  flashcards?: PublicChatFlashcardDeck | null;
   createdAt: Date;
 }
 
@@ -103,6 +114,7 @@ export interface StreamSink {
   onReasoning?: (text: string) => void;
   onQuizStatus?: (data: { message: string; progress?: number; total?: number }) => void;
   onQuiz?: (quiz: PublicChatQuiz) => void;
+  onFlashcards?: (deck: PublicChatFlashcardDeck) => void;
   onDone: (data: {
     messageId: string;
     usage: TokenUsage;
@@ -125,17 +137,19 @@ function toPublicConversation(c: Conversation): PublicConversation {
 function toPublicMessage(
   m: Message & { attachments?: MessageAttachment[] },
   quiz?: PublicChatQuiz | null,
+  flashcards?: PublicChatFlashcardDeck | null,
 ): PublicMessage {
   return {
     id: m.id,
     role: m.role,
-    content: m.content,
+    content: stripDeckMarker(m.content),
     status: m.status,
     action: m.action,
     ...(m.attachments && m.attachments.length > 0
       ? { attachments: m.attachments.map(toPublicAttachment) }
       : {}),
     ...(quiz ? { quiz } : {}),
+    ...(flashcards ? { flashcards } : {}),
     createdAt: m.createdAt,
   };
 }
@@ -492,9 +506,20 @@ export function createAiService({
         }
       }
 
+      const deckByMsgId = new Map<string, PublicChatFlashcardDeck>();
+      for (const m of sliced) {
+        const deckId = extractDeckMarker(m.content);
+        if (deckId) {
+          const hydratedDeck = await hydrateDeckForChat(prisma, userId, deckId).catch(() => null);
+          if (hydratedDeck) deckByMsgId.set(m.id, hydratedDeck);
+        }
+      }
+
       return {
         conversation: toPublicConversation(conv),
-        messages: sliced.map((m) => toPublicMessage(m, quizByMsgId.get(m.id) ?? null)),
+        messages: sliced.map((m) =>
+          toPublicMessage(m, quizByMsgId.get(m.id) ?? null, deckByMsgId.get(m.id) ?? null),
+        ),
         hasMore,
       };
     },
@@ -688,6 +713,45 @@ export function createAiService({
           input.content,
           input.action,
         );
+      } else if (
+        input.content.trim().length > 0 &&
+        prisma.document?.findMany &&
+        /\b(my\s+(?:uploaded\s+|latest\s+|recent\s+)?(?:document|file|pdf|slides?|notes?|handout|past\s+questions?)|this\s+(?:document|pdf|file|slides?)|uploaded\s+(?:document|file|pdf|slides?))\b/i.test(
+          input.content,
+        )
+      ) {
+        // Automatically ground on the student's matching or most recent ready uploaded document
+        const recentDocs = await prisma.document
+          .findMany({
+            where: { userId, status: 'ready' },
+            orderBy: { createdAt: 'desc' },
+            take: 8,
+            select: {
+              id: true,
+              title: true,
+              originalName: true,
+              pageCount: true,
+              status: true,
+              extractedText: true,
+              pagesJson: true,
+            },
+          })
+          .catch(() => []);
+        if (recentDocs.length > 0) {
+          const lowerPrompt = input.content.toLowerCase();
+          const matched =
+            recentDocs.find((d) => {
+              const t = d.title.toLowerCase();
+              return t.length >= 4 && lowerPrompt.includes(t);
+            }) ?? recentDocs[0]!;
+          selectedStudyDoc = matched;
+          selectedDocPages = retrieveRelevantDocumentPages(
+            matched.pagesJson,
+            matched.extractedText,
+            input.content,
+            input.action,
+          );
+        }
       }
 
       const convCourseId = (conv as { courseId?: string | null }).courseId ?? null;
@@ -839,14 +903,203 @@ export function createAiService({
           }
         }
       }
+      // Provide saved learning materials index when the user asks about their saved library / study history
+      let savedMaterialsContext = '';
+      if (
+        /\b(my\s+(?:saved|uploaded|previous|recent)?\s*(?:documents?|files?|pdfs?|slides?|flashcards?|decks?|quizzes?|exams?|materials?|study\s+history)|what\s+(?:documents?|files?|flashcards?|decks?|quizzes?)\s+do\s+i\s+have|what\s+have\s+i\s+studied)\b/i.test(
+          input.content,
+        )
+      ) {
+        const [savedDocs, savedDecks, savedQuizzes] = await Promise.all([
+          prisma.document?.findMany
+            ? prisma.document
+                .findMany({
+                  where: { userId },
+                  orderBy: { createdAt: 'desc' },
+                  take: 10,
+                  select: { title: true, type: true, status: true, pageCount: true },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          prisma.deck?.findMany
+            ? prisma.deck
+                .findMany({
+                  where: { userId },
+                  orderBy: { updatedAt: 'desc' },
+                  take: 10,
+                  select: { title: true, topic: true, _count: { select: { cards: true } } },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          prisma.quiz?.findMany
+            ? prisma.quiz
+                .findMany({
+                  where: { userId },
+                  orderBy: { createdAt: 'desc' },
+                  take: 10,
+                  select: { title: true, topic: true },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        const summaryLines: string[] = [];
+        if (savedDocs.length > 0) {
+          summaryLines.push(
+            `Uploaded documents (${savedDocs.length}): ${savedDocs
+              .map(
+                (d) => `"${d.title}" (${d.status}${d.pageCount ? `, ${d.pageCount} pages` : ''})`,
+              )
+              .join('; ')}`,
+          );
+        }
+        if (savedDecks.length > 0) {
+          summaryLines.push(
+            `Saved flashcard decks (${savedDecks.length}): ${savedDecks
+              .map((d) => `"${d.title}" (${d._count.cards} cards)`)
+              .join('; ')}`,
+          );
+        }
+        if (savedQuizzes.length > 0) {
+          summaryLines.push(
+            `Saved quizzes (${savedQuizzes.length}): ${savedQuizzes
+              .map((q) => `"${q.title}"`)
+              .join('; ')}`,
+          );
+        }
+        if (summaryLines.length > 0) {
+          savedMaterialsContext = wrapUntrustedContext(
+            'lecture_notes',
+            `Student's saved LearnSpace materials:\n${summaryLines.join('\n')}`,
+            { name: 'saved_learning_materials' },
+          );
+        }
+      }
+
       const textParts = [
         selectedDocumentContext,
         ragContext,
         courseResourcesContext,
+        savedMaterialsContext,
         ...docSections,
         basePromptText,
       ].filter(Boolean);
       const combinedText = textParts.join('\n\n');
+
+      // Interactive in-chat flashcard generation & saved deck review when requested
+      const flashcardIntent = parseFlashcardIntent(input.content);
+      if (flashcardIntent && typeof prisma.deck?.findMany === 'function') {
+        if (flashcardIntent.mode === 'review') {
+          const { deck, leadIn } = await findSavedDeckForChat(
+            prisma,
+            userId,
+            flashcardIntent.topicHint,
+          );
+          const storedContent = deck ? appendDeckMarker(leadIn, deck.deckId) : leadIn;
+          sink.onDelta(leadIn);
+          if (deck) sink.onFlashcards?.(deck);
+          await prisma.$transaction([
+            prisma.message.update({
+              where: { id: assistantMessage.id },
+              data: { content: storedContent, status: 'complete' },
+            }),
+            prisma.conversation.update({
+              where: { id: conv.id },
+              data: {
+                ...(conv.title === 'New chat' && deck
+                  ? { title: `Flashcards: ${deck.title}`.slice(0, 80) }
+                  : {}),
+                updatedAt: new Date(),
+              },
+            }),
+          ]);
+          sink.onDone({
+            messageId: assistantMessage.id,
+            usage: { inputTokens: 0, outputTokens: 0 },
+            promptVersion: activePromptVersion,
+          });
+          return;
+        }
+
+        sink.onQuizStatus?.({
+          message: `Creating ${flashcardIntent.count} interactive flashcards...`,
+          progress: 0,
+          total: flashcardIntent.count,
+        });
+
+        const releaseConcurrency = acquireAiConcurrency(userId);
+        try {
+          const contextForCards = [
+            selectedDocumentContext,
+            ragContext,
+            courseResourcesContext,
+            ...docSections,
+            priorLlmMessages
+              .slice(-4)
+              .map(
+                (m) => `${m.role}: ${typeof m.content === 'string' ? m.content.slice(0, 600) : ''}`,
+              )
+              .join('\n'),
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+
+          const generated = await generateAndSaveChatFlashcards({
+            prisma,
+            llm,
+            userId,
+            userPrompt: input.content.trim(),
+            contextMaterial: contextForCards,
+            documentId: selectedStudyDoc?.id ?? null,
+            documentTitle: selectedStudyDoc?.title ?? null,
+            courseId: convCourseId,
+            learnerType: isShs ? 'shs' : 'university',
+            intent: flashcardIntent,
+            signal,
+          });
+
+          const storedContent = appendDeckMarker(generated.leadIn, generated.deck.deckId);
+          sink.onDelta(generated.leadIn);
+          sink.onFlashcards?.(generated.deck);
+          const nextTitle =
+            conv.title === 'New chat'
+              ? `Flashcards: ${generated.deck.title}`.slice(0, 80)
+              : undefined;
+          await prisma.$transaction([
+            prisma.message.update({
+              where: { id: assistantMessage.id },
+              data: { content: storedContent, status: 'complete' },
+            }),
+            prisma.conversation.update({
+              where: { id: conv.id },
+              data: {
+                ...(nextTitle ? { title: nextTitle } : {}),
+                updatedAt: new Date(),
+              },
+            }),
+          ]);
+          sink.onDone({
+            messageId: assistantMessage.id,
+            usage: generated.usage,
+            ...(nextTitle ? { title: nextTitle } : {}),
+            promptVersion: activePromptVersion,
+          });
+          return;
+        } catch (err) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'Could not generate flashcards right now. Please try again.';
+          logger.warn({ err, userId }, 'In-chat flashcard generation failed');
+          await prisma.message.update({
+            where: { id: assistantMessage.id },
+            data: { content: '', status: 'error' },
+          });
+          sink.onError('AI_ERROR', message);
+          return;
+        } finally {
+          releaseConcurrency();
+        }
+      }
 
       // Interactive in-chat quiz generation when requested
       const hasPriorQuiz = prisma.quiz?.count

@@ -320,7 +320,11 @@ export function useAwalLiveVoice({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const vadRecordingChunksRef = useRef<Blob[]>([]);
   const vadSilenceStartedAtRef = useRef<number | null>(null);
+  const vadSpeechStartedAtRef = useRef<number>(0);
   const vadHasSpeechRef = useRef(false);
+  const vadEnabledRef = useRef(false);
+  const vadFailureCountRef = useRef(0);
+  const startSpeechLoopRef = useRef<(() => boolean) | null>(null);
 
   // OpenAI Realtime transcript tracking
   const realtimeUnsavedTurnsRef = useRef<Array<{ role: 'user' | 'assistant'; content: string }>>(
@@ -886,9 +890,10 @@ export function useAwalLiveVoice({
             }
           }
 
-          // Fallback VAD segmentation for browsers without SpeechRecognition (e.g. Firefox)
+          // Multilingual server VAD segmentation (or Firefox fallback)
           if (
             useFallbackVadRecorder &&
+            vadEnabledRef.current &&
             sess.engine === 'learnspace_live' &&
             stateRef.current === 'listening' &&
             !mutedRef.current
@@ -899,6 +904,7 @@ export function useAwalLiveVoice({
               vadSilenceStartedAtRef.current = null;
               if (!vadHasSpeechRef.current && typeof MediaRecorder !== 'undefined') {
                 vadHasSpeechRef.current = true;
+                vadSpeechStartedAtRef.current = performance.now();
                 vadRecordingChunksRef.current = [];
                 const mime = pickSupportedAudioMime();
                 const rec = mime
@@ -911,6 +917,10 @@ export function useAwalLiveVoice({
                   const blob = new Blob(vadRecordingChunksRef.current, {
                     type: mime || 'audio/webm',
                   });
+                  const elapsedSecs = Math.max(
+                    1,
+                    Math.round((performance.now() - vadSpeechStartedAtRef.current) / 1000),
+                  );
                   vadRecordingChunksRef.current = [];
                   vadHasSpeechRef.current = false;
                   if (blob.size < 1200 || disposedRef.current) return;
@@ -919,15 +929,21 @@ export function useAwalLiveVoice({
                     const res = await transcribeAudio({
                       blob,
                       mimeType: mime || 'audio/webm',
-                      language: 'en-US',
-                      durationSeconds: 3,
+                      language: 'auto',
+                      durationSeconds: elapsedSecs,
                     });
+                    vadFailureCountRef.current = 0;
                     if (res.text?.trim()) {
                       void sendLearnSpaceLiveTurn(res.text.trim());
                     } else {
                       setVoiceState('listening');
                     }
                   } catch {
+                    vadFailureCountRef.current += 1;
+                    // If server transcription repeatedly fails, fall back cleanly to browser speech recognition
+                    if (vadFailureCountRef.current >= 2 && startSpeechLoopRef.current?.()) {
+                      vadEnabledRef.current = false;
+                    }
                     setVoiceState('listening');
                   }
                 };
@@ -965,7 +981,7 @@ export function useAwalLiveVoice({
     const rec = new Ctor() as unknown as SpeechRecLike;
     rec.continuous = true;
     rec.interimResults = true;
-    rec.lang = 'en-US';
+    rec.lang = (typeof navigator !== 'undefined' && navigator.language) || '';
 
     rec.onresult = (event) => {
       if (mutedRef.current || disposedRef.current) return;
@@ -1365,9 +1381,18 @@ export function useAwalLiveVoice({
         startAudioMonitor(micStream, sess, false);
         await connectOpenAiRealtime(sess, micStream);
       } else {
-        const speechStarted = startSpeechRecognitionLoop();
-        const useFallbackVad = !speechStarted && sess.serverTranscribeAvailable;
-        if (!speechStarted && !useFallbackVad) {
+        // Prefer server multilingual VAD transcription whenever available so AWAL Live
+        // automatically detects any spoken language (English, French, Spanish, Twi, etc.)
+        // without locking to a single browser locale; fall back to browser SpeechRecognition otherwise.
+        startSpeechLoopRef.current = startSpeechRecognitionLoop;
+        const preferMultilingualServerVad =
+          sess.serverTranscribeAvailable && typeof MediaRecorder !== 'undefined';
+        vadFailureCountRef.current = 0;
+        const speechStarted = preferMultilingualServerVad ? false : startSpeechRecognitionLoop();
+        const useServerVad =
+          preferMultilingualServerVad || (!speechStarted && sess.serverTranscribeAvailable);
+        vadEnabledRef.current = useServerVad;
+        if (!speechStarted && !useServerVad) {
           stopAllMediaAndTimers();
           setError({
             code: 'unsupported',
@@ -1377,7 +1402,7 @@ export function useAwalLiveVoice({
           setVoiceState('error');
           return;
         }
-        startAudioMonitor(micStream, sess, useFallbackVad);
+        startAudioMonitor(micStream, sess, useServerVad);
         setVoiceState('listening');
       }
     } catch (err) {

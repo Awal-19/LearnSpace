@@ -178,10 +178,19 @@ describe('Unified Assistant Navigation & Workspace', () => {
     ).toBeInTheDocument();
 
     // Clean composer: exact placeholder & no Short/Normal/Detailed selector
-    expect(screen.getByPlaceholderText('Ask AWAL anything.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Ask AWAL')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Response style' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Shorter' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'More detail' })).not.toBeInTheDocument();
+
+    // Separate Documents, Flashcards, Quizzes & Exams top tabs and Docs/Study sidebar tabs are removed
+    expect(screen.queryByRole('tab', { name: /Documents/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Flashcards/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Quizzes & Exams/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Docs/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Study/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Chat')).toBeInTheDocument();
+    expect(screen.getByText('Chats')).toBeInTheDocument();
 
     // Open Study Tools panel and confirm all 9 required tools exist
     await user.click(screen.getByRole('button', { name: /Study Tools/i }));
@@ -190,9 +199,9 @@ describe('Unified Assistant Navigation & Workspace', () => {
       expect(screen.getByText(tool.label)).toBeInTheDocument();
     }
 
-    // Switch sidebar to Docs tab and select the ready document -> automatic suggestions appear
-    await user.click(screen.getByRole('tab', { name: /Docs/i }));
-    await user.click(await screen.findByText('Cell Biology Lecture Slides'));
+    // Attach a previously uploaded document directly from the Composer paperclip menu
+    await user.click(screen.getByRole('button', { name: 'Attach file, image, or photo' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Cell Biology Lecture Slides' }));
 
     await waitFor(() => {
       expect(screen.getByText('Summarise this document')).toBeInTheDocument();
@@ -201,6 +210,18 @@ describe('Unified Assistant Navigation & Workspace', () => {
       expect(screen.getByText('Generate flashcards')).toBeInTheDocument();
       expect(screen.getByText('Create an examination')).toBeInTheDocument();
       expect(screen.getByText('Ask questions about this document')).toBeInTheDocument();
+    });
+
+    // Old top "Active document:" bar is removed; document renders inside the ChatGPT-style composer
+    expect(screen.queryByText('Active document:')).not.toBeInTheDocument();
+    const composerDocCard = screen.getByTestId('composer-document-attachment');
+    expect(composerDocCard).toHaveTextContent('Cell Biology Lecture Slides');
+    expect(composerDocCard).toHaveTextContent('PPTX · 14 slides');
+
+    // Clicking the remove (X) button detaches the document from the composer
+    await user.click(screen.getByRole('button', { name: 'Remove Cell Biology Lecture Slides' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('composer-document-attachment')).not.toBeInTheDocument();
     });
   });
 

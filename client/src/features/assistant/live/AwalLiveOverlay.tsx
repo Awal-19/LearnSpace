@@ -19,6 +19,7 @@ import {
   BrandLogo,
   Button,
   cn,
+  dropdownVariants,
   modalCardVariants,
   motion,
   MOTION_EASE,
@@ -157,8 +158,8 @@ function PremiumVoiceOrb({
         }}
         transition={
           isSpeaking
-            ? { duration: 0.12, ease: MOTION_EASE }
-            : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
+            ? { duration: 0.08, ease: MOTION_EASE }
+            : { duration: 2.8, repeat: Infinity, ease: 'easeInOut' }
         }
         className="pointer-events-none absolute inset-0 rounded-full blur-3xl"
         style={{
@@ -193,8 +194,8 @@ function PremiumVoiceOrb({
         }}
         transition={
           isThinking
-            ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
-            : { duration: 0.14, ease: MOTION_EASE }
+            ? { duration: 2.0, repeat: Infinity, ease: 'easeInOut' }
+            : { duration: 0.09, ease: MOTION_EASE }
         }
         className={cn(
           'pointer-events-none absolute inset-4 rounded-full border',
@@ -218,7 +219,7 @@ function PremiumVoiceOrb({
                 : 1,
           opacity: isDormant ? 0.08 : isSpeaking ? 0.42 : 0.22,
         }}
-        transition={{ duration: 0.16, ease: MOTION_EASE }}
+        transition={{ duration: 0.1, ease: MOTION_EASE }}
         className={cn(
           'pointer-events-none absolute inset-9 rounded-full border',
           isSpeaking
@@ -248,7 +249,7 @@ function PremiumVoiceOrb({
         animate={{
           scale: coreScale,
         }}
-        transition={{ duration: 0.14, ease: MOTION_EASE }}
+        transition={{ duration: 0.08, ease: MOTION_EASE }}
         className={cn(
           'relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-full shadow-2xl sm:h-52 sm:w-52',
           isDormant ? 'opacity-75 grayscale-[35%]' : 'opacity-100',
@@ -278,7 +279,7 @@ function PremiumVoiceOrb({
                 repeat: Infinity,
                 ease: 'linear',
               },
-              scale: { duration: 0.16, ease: MOTION_EASE },
+              scale: { duration: 0.09, ease: MOTION_EASE },
             }}
             className="pointer-events-none absolute -inset-6 opacity-60 blur-xl"
             style={{
@@ -316,7 +317,7 @@ function PremiumVoiceOrb({
                   <motion.span
                     key={idx}
                     animate={{ scaleY: targetScale }}
-                    transition={{ duration: 0.09, ease: 'easeOut' }}
+                    transition={{ duration: 0.055, ease: 'easeOut' }}
                     className={cn(
                       'h-11 w-1.5 origin-center rounded-full shadow-xs',
                       isSpeaking ? 'bg-onPrimary' : 'bg-onPrimary/85',
@@ -407,10 +408,10 @@ export function AwalLiveOverlay({
           role="dialog"
           aria-modal="true"
           aria-label="AWAL Live Voice Conversation"
-          initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.99 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
-          transition={{ duration: 0.22, ease: MOTION_EASE }}
+          exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.99 }}
+          transition={{ duration: 0.18, ease: MOTION_EASE }}
           className="fixed inset-0 z-[100] flex h-dvh w-screen flex-col overflow-hidden bg-app/95 backdrop-blur-3xl dark:bg-primary-950/96"
         >
           {/* Subtle Full-Canvas Ambient Lighting Backdrop */}
@@ -480,9 +481,9 @@ export function AwalLiveOverlay({
 
             <motion.div
               key={displayLabel}
-              initial={{ opacity: 0, y: 4 }}
+              initial={{ opacity: 0, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18, ease: MOTION_EASE }}
+              transition={{ duration: 0.12, ease: MOTION_EASE }}
               className="mt-6 max-w-md space-y-1.5"
             >
               <h2 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl dark:text-onPrimary">
@@ -560,10 +561,10 @@ export function AwalLiveOverlay({
           <AnimatePresence>
             {devicesOpen ? (
               <motion.div
-                initial={{ opacity: 0, y: 12, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.97 }}
-                transition={{ duration: 0.16, ease: MOTION_EASE }}
+                variants={dropdownVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
                 className="relative z-20 mx-auto mb-3 w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-line/80 bg-surface/95 p-5 shadow-2xl backdrop-blur-2xl dark:border-onPrimary/16 dark:bg-primary-950/95"
               >
                 <div className="mb-3.5 flex items-center justify-between">
@@ -711,10 +712,10 @@ export function AwalLiveOverlay({
                   <motion.button
                     key="interrupt-btn"
                     type="button"
-                    initial={{ opacity: 0, scale: 0.8 }}
+                    initial={{ opacity: 0, scale: 0.85 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    transition={{ duration: 0.14, ease: MOTION_EASE }}
+                    exit={{ opacity: 0, scale: 0.85 }}
+                    transition={{ duration: 0.1, ease: MOTION_EASE }}
                     onClick={live.interrupt}
                     aria-label="Interrupt AWAL"
                     title="Interrupt AWAL"

@@ -91,6 +91,31 @@ export interface PublicChatQuiz {
   latestAttempt: PublicQuizAttemptResult | null;
 }
 
+export interface PublicChatFlashcard {
+  id: string;
+  front: string;
+  back: string;
+  topic: string | null;
+  position: number;
+  mastered: boolean;
+  intervalHints: {
+    again: string;
+    hard: string;
+    good: string;
+    easy: string;
+  };
+}
+
+export interface PublicChatFlashcardDeck {
+  deckId: string;
+  title: string;
+  topic: string | null;
+  sourceLabel: string | null;
+  cardCount: number;
+  cards: PublicChatFlashcard[];
+  savedDecks?: Array<{ id: string; title: string; cardCount: number }>;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -104,6 +129,7 @@ export interface ChatMessage {
   attachments?: MessageAttachment[];
   quizStatus?: { message: string; progress?: number; total?: number } | null;
   quiz?: PublicChatQuiz | null;
+  flashcards?: PublicChatFlashcardDeck | null;
   errorMessage?: string;
 }
 

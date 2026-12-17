@@ -100,7 +100,7 @@ export interface PublicChatQuiz {
 }
 
 const QUIZ_TRIGGER_RE =
-  /\b(quiz\s+me|make\s+(?:a\s+)?(?:quiz|practice\s+exam(?:ination)?|\d+\s+.*?(?:questions?|mcqs?|objectives?))|(?:create|generate|give\s+me)\s+(?:an?\s+)?(?:[\w-]+\s+){0,5}?(?:quiz|practice\s+exam(?:ination)?|exam(?:ination)?|practice\s+questions?|multiple[- ]?choice|objective|mcqs?|true\s+or\s+false|fill[- ]in[- ]the[- ]blank|short[- ]answer|theory|essay)|test\s+me\s+on|\d+\s+(?:objective|mcq|multiple[- ]choice|true\s*(?:\/|or)\s*false|fill[- ]in[- ]the[- ]blank|short[- ]answer|theory|practice\s+exam)\s+questions?)\b/i;
+  /\b(quiz\s+me|make\s+(?:a\s+)?(?:quiz|practice\s+exam(?:ination)?|\d+\s+.*?(?:questions?|mcqs?|objectives?))|(?:create|generate|give\s+me)\s+(?:an?\s+)?(?:[\w-]+\s+){0,5}?(?:quiz|practice\s+exam(?:ination)?|exam(?:ination)?|test|practice\s+questions?|multiple[- ]?choice|objective|mcqs?|true\s+or\s+false|fill[- ]in[- ]the[- ]blank|short[- ]answer|theory|essay)|give\s+me\s+another\s+(?:quiz|test|exam)|test\s+(?:me|my\s+understanding)|\d+\s+(?:objective|mcq|multiple[- ]choice|true\s*(?:\/|or)\s*false|fill[- ]in[- ]the[- ]blank|short[- ]answer|theory|practice\s+exam)\s+questions?)\b/i;
 
 const FOLLOW_UP_EDIT_RE =
   /^(?:make\s+it\s+\d+|make\s+(?:them|it)\s+(?:harder|easier|more\s+challenging|simpler)|(?:harder|easier)\s*(?:quiz|questions?)?|only\s+chapter\s+\d+.*|switch\s+to\s+(?:true\s+or\s+false|fill\s+in\s+the\s+blank|objective|multiple[- ]choice|short\s+answer|theory))$/i;
@@ -132,7 +132,10 @@ export function parseQuizIntent(
   if (count > 30) count = 30;
 
   let questionType: QuizQuestionType | 'mixed' = 'single_choice';
-  if (/\bmixed\b/i.test(trimmed)) {
+  const asksBothMcqAndTheory =
+    /\b(mcqs?|multiple[- ]?choice|objective)\b/i.test(trimmed) &&
+    /\b(theory|essay|written)\b/i.test(trimmed);
+  if (/\bmixed\b/i.test(trimmed) || asksBothMcqAndTheory) {
     questionType = 'mixed';
   } else if (/\b(true\s*(?:or|\/)\s*false|t\/f)\b/i.test(trimmed)) {
     questionType = 'true_false';

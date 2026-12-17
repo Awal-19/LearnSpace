@@ -219,6 +219,10 @@ export function aiRouter({
           ensureStreamHeaders();
           writeSse(res, 'quiz', quiz);
         },
+        onFlashcards(deck) {
+          ensureStreamHeaders();
+          writeSse(res, 'flashcards', deck);
+        },
         onDone(done) {
           ensureStreamHeaders();
           writeSse(res, 'done', done);

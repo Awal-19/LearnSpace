@@ -1,10 +1,14 @@
 import {
+  AlertCircle,
   ArrowUp,
   AudioLines,
   Camera,
+  FileSpreadsheet,
   FileText,
   Image as ImageIcon,
+  Loader2,
   Paperclip,
+  Presentation,
   RotateCcw,
   Square,
   X,
@@ -20,6 +24,13 @@ import {
 } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useExperience } from '../../app/experience';
+import {
+  AnimatePresence,
+  dropdownVariants,
+  motion,
+  MOTION_FAST,
+  useReducedMotion,
+} from '../../design';
 import { listCourses } from '../courses/coursesApi';
 import { DictationMicButton, DictationStatusBar } from '../dictation/DictationControls';
 import { useDictation } from '../dictation/useDictation';
@@ -40,22 +51,292 @@ export interface DraftAttachment {
   uploaded?: MessageAttachment;
 }
 
+export interface ComposerStudyDocument {
+  id: string;
+  title: string;
+  originalName: string;
+  mimeType: string;
+  type: 'past_question' | 'slides' | 'notes';
+  sizeBytes: number;
+  pageCount: number;
+  status: 'uploaded' | 'extracting' | 'ready' | 'failed';
+  errorMessage?: string | null;
+}
+
+export interface UploadingStudyDocument {
+  localId: string;
+  file: File;
+  progress: number;
+  status: 'uploading' | 'error';
+  error?: string;
+}
+
 interface ComposerProps {
   disabled?: boolean;
   isStreaming: boolean;
   isEmptyConversation?: boolean;
   attachments: DraftAttachment[];
+  attachedDocument?: ComposerStudyDocument | null;
+  savedDocuments?: ComposerStudyDocument[];
+  uploadingDocuments?: UploadingStudyDocument[];
+  retryingDocumentId?: string | null;
   prefillText?: string;
   onPrefillConsumed?: () => void;
   onFilesSelected: (files: File[]) => void;
   onRemoveAttachment: (localId: string) => void;
   onRetryAttachment?: (localId: string) => void;
+  onSelectSavedDocument?: (doc: ComposerStudyDocument) => void;
+  onRemoveDocument?: () => void;
+  onRetryDocument?: (id: string) => void;
+  onDismissUploadingDocument?: (localId: string) => void;
+  onRetryUploadingDocument?: (localId: string) => void;
   onSend: (content: string, action: AiAction | null) => void;
   onStop: () => void;
   onOpenLiveVoice?: () => void;
   responseStyle?: ResponseStyle;
   onResponseStyleChange?: (style: ResponseStyle) => void;
 }
+
+function getFileTypeMeta(fileName: string, mimeType: string) {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.pdf') || mimeType === 'application/pdf') {
+    return {
+      label: 'PDF',
+      Icon: FileText,
+      toneClass: 'bg-coral-100 text-accentRed dark:bg-coral-500/20 dark:text-accentRed',
+    };
+  }
+  if (
+    lower.endsWith('.pptx') ||
+    lower.endsWith('.ppt') ||
+    mimeType.includes('presentation') ||
+    mimeType.includes('powerpoint')
+  ) {
+    return {
+      label: lower.endsWith('.ppt') ? 'PPT' : 'PPTX',
+      Icon: Presentation,
+      toneClass:
+        'bg-yellow-100 text-highlightYellowText dark:bg-yellow-400/20 dark:text-highlightYellow',
+    };
+  }
+  if (
+    lower.endsWith('.docx') ||
+    lower.endsWith('.doc') ||
+    mimeType.includes('wordprocessing') ||
+    mimeType === 'application/msword'
+  ) {
+    return {
+      label: lower.endsWith('.doc') ? 'DOC' : 'DOCX',
+      Icon: FileText,
+      toneClass: 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300',
+    };
+  }
+  if (lower.endsWith('.csv') || mimeType === 'text/csv') {
+    return {
+      label: 'CSV',
+      Icon: FileSpreadsheet,
+      toneClass: 'bg-successScale-100 text-success dark:bg-successScale-500/20 dark:text-success',
+    };
+  }
+  const ext = lower.includes('.') ? lower.split('.').pop()?.toUpperCase() : '';
+  return {
+    label: ext && ext.length <= 5 ? ext : 'FILE',
+    Icon: FileText,
+    toneClass: 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300',
+  };
+}
+
+const StudyDocumentAttachmentCard = memo(function StudyDocumentAttachmentCard({
+  doc,
+  retrying,
+  onRemove,
+  onRetry,
+}: {
+  doc: ComposerStudyDocument;
+  retrying?: boolean;
+  onRemove?: () => void;
+  onRetry?: (id: string) => void;
+}) {
+  const reduced = useReducedMotion();
+  const isProcessing = doc.status === 'uploaded' || doc.status === 'extracting';
+  const isFailed = doc.status === 'failed';
+  const { label, Icon, toneClass } = getFileTypeMeta(doc.originalName || doc.title, doc.mimeType);
+
+  const unitLabel = doc.type === 'slides' ? 'slide' : 'page';
+  const infoText = isProcessing
+    ? `${label} · Processing…`
+    : isFailed
+      ? doc.errorMessage || 'Processing failed'
+      : doc.pageCount > 0
+        ? `${label} · ${doc.pageCount} ${unitLabel}${doc.pageCount === 1 ? '' : 's'}`
+        : `${label} · ${formatBytes(doc.sizeBytes)}`;
+
+  return (
+    <motion.div
+      layout="position"
+      initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.94, y: 4 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 2 }}
+      transition={MOTION_FAST}
+      data-testid="composer-document-attachment"
+      className={`group relative flex h-14 max-w-[270px] items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-xs shadow-xs transition-colors ${
+        isFailed
+          ? 'border-danger/50 bg-danger/10 text-danger'
+          : 'border-line/85 bg-surface/95 text-fg dark:border-onPrimary/16 dark:bg-surface2/90'
+      }`}
+    >
+      <div
+        className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+          isFailed ? 'bg-danger/15 text-danger' : toneClass
+        }`}
+      >
+        {isProcessing ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : isFailed ? (
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1 pr-1">
+        <p className="truncate font-semibold leading-tight text-fg" title={doc.title}>
+          {doc.title}
+        </p>
+        <p
+          className={`mt-0.5 truncate text-[11px] font-medium ${
+            isFailed ? 'text-danger' : 'text-muted'
+          }`}
+          title={infoText}
+        >
+          {infoText}
+        </p>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-0.5">
+        {isFailed && onRetry ? (
+          <button
+            type="button"
+            disabled={retrying}
+            aria-label={`Retry processing ${doc.title}`}
+            title="Retry processing"
+            onClick={() => onRetry(doc.id)}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/15 disabled:opacity-40"
+          >
+            <RotateCcw
+              className={`h-3.5 w-3.5 ${retrying ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+        ) : null}
+        {onRemove ? (
+          <button
+            type="button"
+            aria-label={`Remove ${doc.title}`}
+            title="Remove document"
+            onClick={onRemove}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-fg dark:hover:bg-onPrimary/12"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+    </motion.div>
+  );
+});
+
+const UploadingStudyDocumentCard = memo(function UploadingStudyDocumentCard({
+  item,
+  onDismiss,
+  onRetry,
+}: {
+  item: UploadingStudyDocument;
+  onDismiss?: (localId: string) => void;
+  onRetry?: (localId: string) => void;
+}) {
+  const reduced = useReducedMotion();
+  const isError = item.status === 'error';
+  const { label, Icon, toneClass } = getFileTypeMeta(item.file.name, item.file.type);
+
+  return (
+    <motion.div
+      layout="position"
+      initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.94, y: 4 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 2 }}
+      transition={MOTION_FAST}
+      data-testid="composer-uploading-document"
+      className={`relative flex h-14 max-w-[270px] items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-xs shadow-xs ${
+        isError
+          ? 'border-danger/50 bg-danger/10 text-danger'
+          : 'border-line/85 bg-surface/95 text-fg dark:border-onPrimary/16 dark:bg-surface2/90'
+      }`}
+    >
+      <div
+        className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl ${
+          isError ? 'bg-danger/15 text-danger' : toneClass
+        }`}
+      >
+        {isError ? (
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <>
+            <Icon className="h-4 w-4 opacity-40" aria-hidden="true" />
+            <Loader2 className="absolute h-4 w-4 animate-spin" aria-hidden="true" />
+          </>
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1 pr-1">
+        <p className="truncate font-semibold leading-tight text-fg" title={item.file.name}>
+          {item.file.name}
+        </p>
+        {isError ? (
+          <p className="mt-0.5 truncate text-[11px] font-medium text-danger" title={item.error}>
+            {item.error ?? 'Upload failed'}
+          </p>
+        ) : (
+          <div className="mt-1 space-y-1">
+            <p className="truncate text-[11px] font-medium text-muted tabular-nums">
+              {label} · {item.progress > 0 ? `Uploading ${item.progress}%` : 'Uploading…'}
+            </p>
+            <div className="h-1 w-full overflow-hidden rounded-full bg-surface2">
+              <div
+                className="h-full rounded-full bg-primary-600 transition-[width] duration-100 motion-reduce:transition-none"
+                style={{ width: `${Math.max(8, item.progress)}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-0.5">
+        {isError && onRetry ? (
+          <button
+            type="button"
+            aria-label={`Retry uploading ${item.file.name}`}
+            title="Retry upload"
+            onClick={() => onRetry(item.localId)}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/15"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
+        {onDismiss ? (
+          <button
+            type="button"
+            aria-label={`Remove ${item.file.name}`}
+            title={isError ? 'Dismiss' : 'Cancel'}
+            onClick={() => onDismiss(item.localId)}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-fg dark:hover:bg-onPrimary/12"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+    </motion.div>
+  );
+});
 
 const DraftAttachmentChip = memo(function DraftAttachmentChip({
   att,
@@ -66,40 +347,51 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
   onRemove: (localId: string) => void;
   onRetry?: (localId: string) => void;
 }) {
+  const reduced = useReducedMotion();
   const isBusy = att.status === 'uploading' || att.status === 'preparing';
+  const { label, Icon, toneClass } = getFileTypeMeta(att.file.name, att.file.type);
   const statusText =
     att.status === 'preparing'
       ? att.showPreparing
-        ? 'Preparing...'
+        ? 'Preparing…'
         : formatBytes(att.file.size)
       : att.status === 'uploading'
         ? `Uploading ${att.progress}%`
         : att.status === 'error'
           ? (att.error ?? 'Upload failed')
-          : formatBytes(att.file.size);
+          : `${att.kind === 'image' ? 'Image' : label} · ${formatBytes(att.file.size)}`;
 
   return (
-    <div
-      className={`motion-safe:animate-fade-up relative flex h-14 items-center gap-2.5 rounded-xl border px-2 py-1.5 text-xs shadow-sm ${
+    <motion.div
+      layout="position"
+      initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.94, y: 4 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 2 }}
+      transition={MOTION_FAST}
+      className={`relative flex h-14 max-w-[260px] items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-xs shadow-xs ${
         att.status === 'error'
           ? 'border-danger/50 bg-danger/10 text-danger'
-          : 'border-line/80 bg-app text-fg dark:bg-surface'
+          : 'border-line/85 bg-surface/95 text-fg dark:border-onPrimary/16 dark:bg-surface2/90'
       }`}
     >
-      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary-50 dark:bg-surface2">
+      <div
+        className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl ${
+          att.previewUrl ? 'bg-surface2' : toneClass
+        }`}
+      >
         {att.previewUrl ? (
           <img src={att.previewUrl} alt={att.file.name} className="h-full w-full object-cover" />
         ) : (
-          <FileText className="h-5 w-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+          <Icon className="h-4 w-4" aria-hidden="true" />
         )}
         {isBusy ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-primary-900/55 px-1">
-            <span className="text-[10px] font-semibold text-white tabular-nums">
-              {att.status === 'preparing' && att.showPreparing ? '...' : `${att.progress}%`}
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-primary-950/65 px-1">
+            <span className="text-[10px] font-semibold text-onPrimary tabular-nums">
+              {att.status === 'preparing' && att.showPreparing ? '…' : `${att.progress}%`}
             </span>
-            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/30">
+            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-onPrimary/30">
               <div
-                className="h-full bg-white transition-[width] duration-100 motion-reduce:transition-none"
+                className="h-full bg-onPrimary transition-[width] duration-100 motion-reduce:transition-none"
                 style={{ width: `${att.progress}%` }}
               />
             </div>
@@ -107,9 +399,11 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
         ) : null}
       </div>
 
-      <div className="w-[132px] min-w-0">
-        <p className="truncate font-medium">{att.file.name}</p>
-        <p className="truncate text-[11px] text-muted" title={statusText}>
+      <div className="min-w-0 flex-1 pr-1">
+        <p className="truncate font-semibold leading-tight text-fg" title={att.file.name}>
+          {att.file.name}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] font-medium text-muted" title={statusText}>
           {statusText}
         </p>
       </div>
@@ -120,7 +414,7 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
             type="button"
             aria-label={`Retry ${att.file.name}`}
             onClick={() => onRetry(att.localId)}
-            className="rounded-lg p-1 text-danger hover:bg-danger/15"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/15"
             title="Retry upload"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -130,13 +424,13 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
           type="button"
           aria-label={`Remove ${att.file.name}`}
           onClick={() => onRemove(att.localId)}
-          className="rounded-lg p-1 text-muted hover:bg-surface2 hover:text-fg"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-fg dark:hover:bg-onPrimary/12"
           title={isBusy ? 'Cancel upload' : 'Remove'}
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 });
 
@@ -150,11 +444,20 @@ export function Composer({
   isStreaming,
   isEmptyConversation = false,
   attachments,
+  attachedDocument = null,
+  savedDocuments = [],
+  uploadingDocuments = [],
+  retryingDocumentId = null,
   prefillText,
   onPrefillConsumed,
   onFilesSelected,
   onRemoveAttachment,
   onRetryAttachment,
+  onSelectSavedDocument,
+  onRemoveDocument,
+  onRetryDocument,
+  onDismissUploadingDocument,
+  onRetryUploadingDocument,
   onSend,
   onStop,
   onOpenLiveVoice,
@@ -225,9 +528,9 @@ export function Composer({
     };
   }, []);
 
-  const hasUploading = attachments.some(
-    (a) => a.status === 'uploading' || a.status === 'preparing',
-  );
+  const hasUploading =
+    attachments.some((a) => a.status === 'uploading' || a.status === 'preparing') ||
+    uploadingDocuments.some((d) => d.status === 'uploading');
   const hasReadyAttachment = attachments.some((a) => a.status === 'ready');
   const canSend =
     !disabled &&
@@ -333,17 +636,36 @@ export function Composer({
         ) : null}
 
         <div className="liquid-glass-subcard rounded-[28px] p-2 shadow-lg transition-all focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-500/10 dark:focus-within:border-highlightYellow/60 dark:focus-within:ring-highlightYellow/15 sm:p-2.5">
-          {attachments.length > 0 ? (
-            <div className="mb-2 max-h-28 space-y-1.5 overflow-y-auto px-1">
+          {attachedDocument || uploadingDocuments.length > 0 || attachments.length > 0 ? (
+            <div className="mb-2 max-h-32 space-y-1.5 overflow-y-auto px-1">
               <div className="flex flex-wrap gap-2" aria-label="Selected attachments">
-                {attachments.map((att) => (
-                  <DraftAttachmentChip
-                    key={att.localId}
-                    att={att}
-                    onRemove={onRemoveAttachment}
-                    onRetry={onRetryAttachment}
-                  />
-                ))}
+                <AnimatePresence initial={false}>
+                  {attachedDocument ? (
+                    <StudyDocumentAttachmentCard
+                      key={`doc-${attachedDocument.id}`}
+                      doc={attachedDocument}
+                      retrying={retryingDocumentId === attachedDocument.id}
+                      onRemove={onRemoveDocument}
+                      onRetry={onRetryDocument}
+                    />
+                  ) : null}
+                  {uploadingDocuments.map((item) => (
+                    <UploadingStudyDocumentCard
+                      key={item.localId}
+                      item={item}
+                      onDismiss={onDismissUploadingDocument}
+                      onRetry={onRetryUploadingDocument}
+                    />
+                  ))}
+                  {attachments.map((att) => (
+                    <DraftAttachmentChip
+                      key={att.localId}
+                      att={att}
+                      onRemove={onRemoveAttachment}
+                      onRetry={onRetryAttachment}
+                    />
+                  ))}
+                </AnimatePresence>
               </div>
 
               {hasReadyAttachment && !isStreaming ? (
@@ -394,7 +716,7 @@ export function Composer({
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             disabled={disabled || isStreaming}
-            placeholder="Ask AWAL anything."
+            placeholder="Ask AWAL"
             aria-label="Message to AWAL"
             className="min-h-[38px] max-h-[120px] w-full resize-none overflow-y-auto border-0 bg-transparent px-2.5 py-1 text-base leading-relaxed text-fg placeholder:text-muted focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-60 sm:text-[15px]"
           />
@@ -412,56 +734,89 @@ export function Composer({
                 <Paperclip className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
 
-              {menuOpen ? (
-                <div
-                  role="menu"
-                  aria-label="Attachment options"
-                  className="absolute bottom-full left-0 z-20 mb-2 max-h-60 w-56 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-xl dark:bg-surface2"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      docInputRef.current?.click();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-white/[0.08]"
+              <AnimatePresence>
+                {menuOpen ? (
+                  <motion.div
+                    key="composer-attach-menu"
+                    role="menu"
+                    aria-label="Attachment options"
+                    variants={dropdownVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="absolute bottom-full left-0 z-20 mb-2 max-h-60 w-56 origin-bottom-left overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-xl dark:bg-surface2"
                   >
-                    <FileText
-                      className="h-4 w-4 text-primary-600 dark:text-primary-400"
-                      aria-hidden="true"
-                    />
-                    Upload file (PDF, DOCX...)
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      imgInputRef.current?.click();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-white/[0.08]"
-                  >
-                    <ImageIcon
-                      className="h-4 w-4 text-success dark:text-success"
-                      aria-hidden="true"
-                    />
-                    Upload image
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleTakePhoto}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-white/[0.08]"
-                  >
-                    <Camera
-                      className="h-4 w-4 text-primary-600 dark:text-primary-400"
-                      aria-hidden="true"
-                    />
-                    Take photo
-                  </button>
-                </div>
-              ) : null}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        docInputRef.current?.click();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-onPrimary/[0.08]"
+                    >
+                      <FileText
+                        className="h-4 w-4 text-primary-600 dark:text-primary-400"
+                        aria-hidden="true"
+                      />
+                      Upload file (PDF, DOCX...)
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        imgInputRef.current?.click();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-onPrimary/[0.08]"
+                    >
+                      <ImageIcon
+                        className="h-4 w-4 text-success dark:text-success"
+                        aria-hidden="true"
+                      />
+                      Upload image
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleTakePhoto}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-onPrimary/[0.08]"
+                    >
+                      <Camera
+                        className="h-4 w-4 text-primary-600 dark:text-primary-400"
+                        aria-hidden="true"
+                      />
+                      Take photo
+                    </button>
+
+                    {savedDocuments.length > 0 && onSelectSavedDocument ? (
+                      <div className="mt-1.5 border-t border-line/70 pt-1.5">
+                        <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                          Saved documents
+                        </p>
+                        {savedDocuments.slice(0, 5).map((doc) => (
+                          <button
+                            key={doc.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              onSelectSavedDocument(doc);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-xs text-fg transition-colors hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-onPrimary/[0.08]"
+                          >
+                            <FileText
+                              className="h-3.5 w-3.5 shrink-0 text-muted"
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1 truncate font-medium">{doc.title}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
 
               <input
                 ref={docInputRef}

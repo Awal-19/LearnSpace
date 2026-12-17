@@ -36,6 +36,7 @@ import {
   type MessageAttachment,
 } from './chatApi';
 import { formatBytes } from './imagePrep';
+import { ChatFlashcardCard } from './ChatFlashcardCard';
 import { ChatQuizCard } from './ChatQuizCard';
 import { MarkdownContent } from './MarkdownContent';
 import {
@@ -338,11 +339,14 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
             <TypingDots />
             <span>{msg.quizStatus?.message ?? 'Thinking…'}</span>
           </div>
-        ) : msg.status === 'error' ? null : msg.quiz ? null : (
+        ) : msg.status === 'error' ? null : msg.quiz || msg.flashcards ? null : (
           <p className="text-sm italic text-muted">No response generated.</p>
         )}
 
         {msg.quiz ? <ChatQuizCard quiz={msg.quiz} onSendFollowUp={onSendFollowUp} /> : null}
+        {msg.flashcards ? (
+          <ChatFlashcardCard deck={msg.flashcards} onSendFollowUp={onSendFollowUp} />
+        ) : null}
 
         {msg.status === 'partial' && !generating ? (
           <div className="flex flex-wrap items-center gap-2 text-xs text-highlightYellowText dark:text-highlightYellowText">

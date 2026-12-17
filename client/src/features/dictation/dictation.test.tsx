@@ -1,8 +1,12 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as dictationApi from './dictationApi';
+import { DictationStatusBar } from './DictationControls';
 import {
   applyMathsDictation,
   applySpokenPunctuation,
+  DEFAULT_DICTATION_LANGUAGE,
+  getWhisperLanguageCode,
   insertAtCursor,
   mergeTranscriptSegment,
 } from './mathsDictation';
@@ -33,6 +37,30 @@ describe('mathsDictation & transcript helpers', () => {
     const res = insertAtCursor('Hello world', 'my', 6, 6);
     expect(res.nextValue).toBe('Hello my world');
   });
+
+  it('defaults dictation language to auto-detect and migrates legacy EN-GH preferences', () => {
+    expect(DEFAULT_DICTATION_LANGUAGE).toBe('auto');
+    expect(getWhisperLanguageCode('auto')).toBe('auto');
+    expect(getWhisperLanguageCode('')).toBe('auto');
+
+    window.localStorage.setItem(
+      'learnspace:dictation-prefs',
+      JSON.stringify({ language: 'en-GH', highAccuracy: false }),
+    );
+    const migrated = dictationApi.loadDictationPreferences();
+    expect(migrated.language).toBe('auto');
+    expect(migrated.highAccuracy).toBe(true);
+    window.localStorage.removeItem('learnspace:dictation-prefs');
+  });
+});
+
+describe('DictationStatusBar', () => {
+  it('renders cleanly when idle with no fixed Voice: EN-GH label or language selector', () => {
+    const { result } = renderHook(() => useDictation({ value: '', onChange: vi.fn() }));
+    const { container } = render(<DictationStatusBar dictation={result.current} />);
+    expect(container.textContent).not.toMatch(/Voice:\s*EN-GH/i);
+    expect(container.textContent).toBe('');
+  });
 });
 
 describe('useDictation hook', () => {
@@ -52,7 +80,7 @@ describe('useDictation hook', () => {
     const instance = {
       continuous: false,
       interimResults: false,
-      lang: 'en-GH',
+      lang: '',
       onresult: null as ((e: unknown) => void) | null,
       onerror: null as ((e: unknown) => void) | null,
       onend: null as (() => void) | null,
@@ -117,5 +145,70 @@ describe('useDictation hook', () => {
     rerender({ val: current });
     expect(result.current.status).toBe('idle');
     expect(current).toBe('Initial: ');
+  });
+
+  it('uses automatic multilingual server transcription and preserves non-English transcripts verbatim', async () => {
+    const transcribeSpy = vi.spyOn(dictationApi, 'transcribeAudio').mockResolvedValueOnce({
+      text: "C'est plus grand que deux",
+      language: 'fr',
+      detectedLanguage: 'fr',
+      duration: 2,
+    });
+
+    class MockMediaRecorder {
+      mimeType = 'audio/webm';
+      state: 'inactive' | 'recording' = 'inactive';
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      static isTypeSupported = () => true;
+      start() {
+        this.state = 'recording';
+        this.ondataavailable?.({ data: new Blob(['audio-bytes'], { type: 'audio/webm' }) });
+      }
+      stop() {
+        this.state = 'inactive';
+        this.onstop?.();
+      }
+    }
+
+    const originalMediaRecorder = (globalThis as { MediaRecorder?: unknown }).MediaRecorder;
+    (globalThis as { MediaRecorder?: unknown }).MediaRecorder = MockMediaRecorder;
+
+    try {
+      let current = '';
+      const onChange = vi.fn((next: string) => {
+        current = next;
+      });
+      const { result } = renderHook(({ val }) => useDictation({ value: val, onChange }), {
+        initialProps: { val: current },
+      });
+
+      await act(async () => {
+        await result.current.start();
+      });
+      expect(result.current.engine).toBe('server');
+      expect(result.current.status).toBe('listening');
+
+      await act(async () => {
+        result.current.stop();
+        await Promise.resolve();
+      });
+
+      expect(transcribeSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          language: 'auto',
+        }),
+      );
+      // French word "plus" must NOT be rewritten into "+" by English maths dictation
+      expect(current).toBe("C'est plus grand que deux");
+      expect(result.current.detectedLanguage).toBe('fr');
+    } finally {
+      transcribeSpy.mockRestore();
+      if (originalMediaRecorder === undefined) {
+        delete (globalThis as { MediaRecorder?: unknown }).MediaRecorder;
+      } else {
+        (globalThis as { MediaRecorder?: unknown }).MediaRecorder = originalMediaRecorder;
+      }
+    }
   });
 });

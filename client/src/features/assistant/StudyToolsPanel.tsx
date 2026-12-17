@@ -11,7 +11,15 @@ import {
   X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { AnimatePresence, Badge, Button, Input, Modal, motion, MOTION_EASE } from '../../design';
+import {
+  AnimatePresence,
+  Badge,
+  Button,
+  collapseVariants,
+  Input,
+  Modal,
+  motion,
+} from '../../design';
 import type { StudyDoc } from '../documents/documentsApi';
 
 export type StudyToolId =
@@ -122,10 +130,10 @@ export function StudyToolsPanel({
         <motion.section
           key="study-tools-panel"
           aria-label="Study Tools"
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.18, ease: MOTION_EASE }}
+          variants={collapseVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
           className="border-b border-line/70 bg-surface/88 px-4 py-3 backdrop-blur-xl dark:border-onPrimary/12 dark:bg-primary-950/75 sm:px-6"
         >
           <div className="mx-auto max-w-4xl space-y-2.5">

@@ -195,7 +195,7 @@ function ParticipantTile({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className="h-full w-full"
           >
             <VideoTrackView
@@ -210,7 +210,7 @@ function ParticipantTile({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface2/70 p-3"
           >
             <div
@@ -970,7 +970,7 @@ export function StudyRoomPanel({
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className="rounded-xl border border-line bg-surface2/80 p-3 text-xs font-medium text-fg"
           >
             <p>{activeRoom.privacyNote}</p>
@@ -990,7 +990,7 @@ export function StudyRoomPanel({
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary-500/40 bg-primary-600/15 px-3.5 py-2 text-xs font-bold text-fg"
           >
             <span className="inline-flex items-center gap-2">
@@ -1072,7 +1072,7 @@ export function StudyRoomPanel({
             key="stage-screen"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className="grid gap-3 lg:grid-cols-4"
           >
             <div className="relative aspect-video overflow-hidden rounded-2xl border border-line bg-black lg:col-span-3">
@@ -1108,7 +1108,7 @@ export function StudyRoomPanel({
             key="stage-speaker"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className="grid gap-3 lg:grid-cols-4"
           >
             <div className="lg:col-span-3">{renderTile(featuredSpeaker, false)}</div>
@@ -1125,7 +1125,7 @@ export function StudyRoomPanel({
             key="stage-grid-desktop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className={cn(
               'grid gap-3',
               visibleGridParticipants.length <= 1
@@ -1145,7 +1145,7 @@ export function StudyRoomPanel({
             key="stage-grid-mobile"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.18, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className="space-y-2.5"
           >
             <div
@@ -1193,7 +1193,7 @@ export function StudyRoomPanel({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
-            transition={{ duration: 0.16, ease: MOTION_EASE }}
+            transition={{ duration: 0.12, ease: MOTION_EASE }}
             className="rounded-xl border border-line bg-surface2/70 p-3"
           >
             <div className="mb-2 flex items-center justify-between">

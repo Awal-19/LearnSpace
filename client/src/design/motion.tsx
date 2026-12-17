@@ -10,58 +10,58 @@ import {
 import type { ReactNode } from 'react';
 import { cn } from './cn';
 
-/** Crisp ease-out curve for LearnSpace transitions (fluid, never bouncy or distracting). */
-export const MOTION_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+/** Crisp, fast ease-out curve for LearnSpace transitions (immediate response, zero sluggish tail). */
+export const MOTION_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export const MOTION_FAST: Transition = {
-  duration: 0.16,
+  duration: 0.12,
   ease: MOTION_EASE,
 };
 
 export const MOTION_BASE: Transition = {
-  duration: 0.24,
+  duration: 0.17,
   ease: MOTION_EASE,
 };
 
 export const MOTION_WORKSPACE: Transition = {
-  duration: 0.28,
+  duration: 0.2,
   ease: MOTION_EASE,
 };
 
 export const MOTION_SPRING: Transition = {
   type: 'spring',
-  stiffness: 420,
-  damping: 34,
-  mass: 0.75,
+  stiffness: 540,
+  damping: 40,
+  mass: 0.65,
 };
 
 export const MOTION_SPRING_SNAPPY: Transition = {
   type: 'spring',
-  stiffness: 520,
-  damping: 36,
-  mass: 0.6,
+  stiffness: 640,
+  damping: 42,
+  mass: 0.55,
 };
 
-/** Page transitions across all LearnSpace routes (GPU-only transform + opacity). */
+/** Page transitions across all LearnSpace routes (fast 170ms GPU-only transform + opacity). */
 export const pageTransitionVariants: Variants = {
-  initial: { opacity: 0, y: 10, scale: 0.994 },
+  initial: { opacity: 0, y: 5, scale: 0.996 },
   animate: {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: { duration: 0.24, ease: MOTION_EASE },
+    transition: { duration: 0.17, ease: MOTION_EASE },
   },
   exit: {
     opacity: 0,
-    y: -6,
-    scale: 0.996,
-    transition: { duration: 0.14, ease: MOTION_EASE },
+    y: -3,
+    scale: 0.998,
+    transition: { duration: 0.09, ease: MOTION_EASE },
   },
 };
 
-/** Full-screen workspace transitions (Assistant, Admin Console, full-canvas sections). */
+/** Full-screen workspace transitions (Assistant, Admin Console, full-canvas sections: 200ms). */
 export const workspaceTransitionVariants: Variants = {
-  initial: { opacity: 0, scale: 0.988, y: 6 },
+  initial: { opacity: 0, scale: 0.992, y: 4 },
   animate: {
     opacity: 1,
     scale: 1,
@@ -70,47 +70,47 @@ export const workspaceTransitionVariants: Variants = {
   },
   exit: {
     opacity: 0,
-    scale: 0.992,
-    y: -4,
-    transition: { duration: 0.16, ease: MOTION_EASE },
+    scale: 0.995,
+    y: -3,
+    transition: { duration: 0.11, ease: MOTION_EASE },
   },
 };
 
-/** Slide-over navigation drawer backdrop & panel. */
+/** Slide-over navigation drawer backdrop & panel (140–170ms). */
 export const drawerBackdropVariants: Variants = {
   initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.18, ease: MOTION_EASE } },
-  exit: { opacity: 0, transition: { duration: 0.14, ease: MOTION_EASE } },
+  animate: { opacity: 1, transition: { duration: 0.14, ease: MOTION_EASE } },
+  exit: { opacity: 0, transition: { duration: 0.11, ease: MOTION_EASE } },
 };
 
 export const drawerPanelVariants: Variants = {
-  initial: { x: -296, opacity: 0.96 },
+  initial: { x: -296, opacity: 0.98 },
   animate: {
     x: 0,
     opacity: 1,
-    transition: { duration: 0.24, ease: MOTION_EASE },
+    transition: { duration: 0.17, ease: MOTION_EASE },
   },
   exit: {
     x: -296,
-    opacity: 0.96,
-    transition: { duration: 0.18, ease: MOTION_EASE },
+    opacity: 0.98,
+    transition: { duration: 0.13, ease: MOTION_EASE },
   },
 };
 
-/** Collapsible panels, alerts, and expandable explanations. */
+/** Collapsible panels, alerts, and expandable explanations (140ms). */
 export const collapseVariants: Variants = {
-  initial: { opacity: 0, y: -6, scale: 0.99 },
+  initial: { opacity: 0, y: -4, scale: 0.995 },
   animate: {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: { duration: 0.18, ease: MOTION_EASE },
+    transition: { duration: 0.14, ease: MOTION_EASE },
   },
   exit: {
     opacity: 0,
-    y: -4,
-    scale: 0.99,
-    transition: { duration: 0.12, ease: MOTION_EASE },
+    y: -3,
+    scale: 0.995,
+    transition: { duration: 0.1, ease: MOTION_EASE },
   },
 };
 
@@ -119,23 +119,39 @@ export const staggerContainerVariants: Variants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.04,
-      delayChildren: 0.015,
+      staggerChildren: 0.018,
+      delayChildren: 0,
     },
   },
 };
 
 export const staggerItemVariants: Variants = {
-  hidden: { opacity: 0, y: 10 },
+  hidden: { opacity: 0, y: 6 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.24, ease: MOTION_EASE },
+    transition: { duration: 0.18, ease: MOTION_EASE },
   },
 };
 
 export const dropdownVariants: Variants = {
-  initial: { opacity: 0, y: -6, scale: 0.97 },
+  initial: { opacity: 0, y: -4, scale: 0.98 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.13, ease: MOTION_EASE },
+  },
+  exit: {
+    opacity: 0,
+    y: -3,
+    scale: 0.985,
+    transition: { duration: 0.09, ease: MOTION_EASE },
+  },
+};
+
+export const modalCardVariants: Variants = {
+  initial: { opacity: 0, y: 8, scale: 0.98 },
   animate: {
     opacity: 1,
     y: 0,
@@ -144,30 +160,14 @@ export const dropdownVariants: Variants = {
   },
   exit: {
     opacity: 0,
-    y: -4,
-    scale: 0.98,
-    transition: { duration: 0.12, ease: MOTION_EASE },
-  },
-};
-
-export const modalCardVariants: Variants = {
-  initial: { opacity: 0, y: 12, scale: 0.97 },
-  animate: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.2, ease: MOTION_EASE },
-  },
-  exit: {
-    opacity: 0,
-    y: 8,
-    scale: 0.98,
-    transition: { duration: 0.14, ease: MOTION_EASE },
+    y: 5,
+    scale: 0.985,
+    transition: { duration: 0.11, ease: MOTION_EASE },
   },
 };
 
 export const toastItemVariants: Variants = {
-  initial: { opacity: 0, y: 16, scale: 0.96 },
+  initial: { opacity: 0, y: 12, scale: 0.97 },
   animate: {
     opacity: 1,
     y: 0,
@@ -176,65 +176,65 @@ export const toastItemVariants: Variants = {
   },
   exit: {
     opacity: 0,
-    y: 8,
-    scale: 0.96,
-    transition: { duration: 0.15, ease: MOTION_EASE },
+    y: 6,
+    scale: 0.97,
+    transition: { duration: 0.12, ease: MOTION_EASE },
   },
 };
 
-/** Lightweight GPU-only entrance for Assistant & user chat messages (zero layout shift). */
+/** Lightweight GPU-only entrance for Assistant & user chat messages (140ms, zero layout shift). */
 export const messageVariants: Variants = {
-  initial: { opacity: 0, y: 8 },
+  initial: { opacity: 0, y: 5 },
   animate: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.2, ease: MOTION_EASE },
-  },
-};
-
-/** Smooth quiz step & results transitions. */
-export const quizStepVariants: Variants = {
-  initial: { opacity: 0, x: 14 },
-  animate: {
-    opacity: 1,
-    x: 0,
-    transition: { duration: 0.2, ease: MOTION_EASE },
-  },
-  exit: {
-    opacity: 0,
-    x: -14,
     transition: { duration: 0.14, ease: MOTION_EASE },
   },
 };
 
-/** Flashcard flip transition (smooth 3D rotateY with subtle lift). */
+/** Smooth quiz step & results transitions (150ms). */
+export const quizStepVariants: Variants = {
+  initial: { opacity: 0, x: 10 },
+  animate: {
+    opacity: 1,
+    x: 0,
+    transition: { duration: 0.15, ease: MOTION_EASE },
+  },
+  exit: {
+    opacity: 0,
+    x: -10,
+    transition: { duration: 0.1, ease: MOTION_EASE },
+  },
+};
+
+/** Responsive 3D flashcard flip transition (190ms enter / 110ms exit). */
 export const flashcardFlipVariants: Variants = {
-  initial: { opacity: 0, rotateY: -72, scale: 0.97 },
+  initial: { opacity: 0, rotateY: -64, scale: 0.98 },
   animate: {
     opacity: 1,
     rotateY: 0,
     scale: 1,
-    transition: { duration: 0.28, ease: MOTION_EASE },
+    transition: { duration: 0.19, ease: MOTION_EASE },
   },
   exit: {
     opacity: 0,
-    rotateY: 72,
-    scale: 0.97,
-    transition: { duration: 0.16, ease: MOTION_EASE },
+    rotateY: 64,
+    scale: 0.98,
+    transition: { duration: 0.11, ease: MOTION_EASE },
   },
 };
 
 export const roomTileVariants: Variants = {
-  initial: { opacity: 0, scale: 0.96 },
+  initial: { opacity: 0, scale: 0.97 },
   animate: {
     opacity: 1,
     scale: 1,
-    transition: { duration: 0.2, ease: MOTION_EASE },
+    transition: { duration: 0.16, ease: MOTION_EASE },
   },
   exit: {
     opacity: 0,
-    scale: 0.94,
-    transition: { duration: 0.15, ease: MOTION_EASE },
+    scale: 0.96,
+    transition: { duration: 0.11, ease: MOTION_EASE },
   },
 };
 
@@ -382,7 +382,7 @@ export function AnimatedProgressBar({
       <motion.div
         initial={{ scaleX: reduced ? clamped / 100 : 0 }}
         animate={{ scaleX: clamped / 100 }}
-        transition={reduced ? { duration: 0 } : { duration: 0.45, ease: MOTION_EASE }}
+        transition={reduced ? { duration: 0 } : { duration: 0.24, ease: MOTION_EASE }}
         className={cn('h-full w-full origin-left rounded-full bg-primary-600', barClassName)}
       />
     </div>
@@ -400,7 +400,7 @@ export function AnimatedCount({ value, className }: { value: number; className?:
           initial={reduced ? { opacity: 1 } : { opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
-          transition={{ duration: 0.16, ease: MOTION_EASE }}
+          transition={{ duration: 0.12, ease: MOTION_EASE }}
           className="inline-block tabular-nums"
         >
           {value}
@@ -434,8 +434,8 @@ export function TypingDots({ className }: { className?: string }) {
             reduced
               ? { duration: 0 }
               : {
-                  duration: 0.9,
-                  delay: idx * 0.16,
+                  duration: 0.72,
+                  delay: idx * 0.12,
                   repeat: Infinity,
                   ease: 'easeInOut',
                 }

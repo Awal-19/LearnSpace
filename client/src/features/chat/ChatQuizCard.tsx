@@ -592,12 +592,15 @@ export function ChatQuizCard({ quiz, onSendFollowUp }: ChatQuizCardProps) {
           ) : null}
           {wrongCount > 0 ? (
             createdDeckId ? (
-              <Link to={path(`/assistant?view=flashcards&deckId=${createdDeckId}`)}>
-                <Button size="sm" variant="yellow" pill>
-                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                  Open flashcards
-                </Button>
-              </Link>
+              <Button
+                size="sm"
+                variant="yellow"
+                pill
+                onClick={() => onSendFollowUp?.('Review my previous flashcards')}
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                Review flashcards in chat
+              </Button>
             ) : (
               <Button
                 size="sm"

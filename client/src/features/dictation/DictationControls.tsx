@@ -1,16 +1,5 @@
-import {
-  AlertCircle,
-  Loader2,
-  Mic,
-  Pause,
-  RotateCcw,
-  SlidersHorizontal,
-  Square,
-  Volume2,
-  X,
-} from 'lucide-react';
+import { AlertCircle, Loader2, Mic, Pause, RotateCcw, Square, Volume2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { DICTATION_LANGUAGES } from './mathsDictation';
 import type { useDictation } from './useDictation';
 
 type DictationHook = ReturnType<typeof useDictation>;
@@ -88,15 +77,21 @@ export function DictationMicButton({
 
 export function DictationStatusBar({
   dictation,
-  showSettingsToggle = true,
 }: {
   dictation: DictationHook;
+  /** @deprecated Kept optional for caller compatibility; language is detected automatically. */
   showSettingsToggle?: boolean;
 }) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const isListening = dictation.status === 'listening';
   const isTranscribing = dictation.status === 'transcribing';
   const isRequesting = dictation.status === 'requesting';
+  const hasVisibleBanner =
+    dictation.showPermissionPrompt ||
+    isListening ||
+    isTranscribing ||
+    isRequesting ||
+    Boolean(dictation.warning && !dictation.error) ||
+    Boolean(dictation.error);
 
   const bars = [0.45, 0.85, 1.0, 0.65].map((scale, i) => {
     const pct = Math.max(
@@ -112,8 +107,12 @@ export function DictationStatusBar({
     );
   });
 
+  if (!hasVisibleBanner && !dictation.announcement) {
+    return null;
+  }
+
   return (
-    <div className="space-y-1.5">
+    <div className={hasVisibleBanner ? 'mb-1.5 space-y-1.5' : undefined}>
       <div role="status" aria-live="polite" className="sr-only">
         {dictation.announcement}
       </div>
@@ -154,9 +153,6 @@ export function DictationStatusBar({
                 <span className="font-semibold text-accentRed">Listening...</span>
                 <span className="font-mono text-[11px] text-muted tabular-nums">
                   {formatSeconds(dictation.elapsedSeconds)} / {formatSeconds(dictation.maxSeconds)}
-                </span>
-                <span className="rounded-full bg-surface2 px-2 py-0.5 text-[10px] font-medium text-muted">
-                  {dictation.engine === 'server' ? 'High accuracy' : 'Live'}
                 </span>
                 {dictation.interimText ? (
                   <span className="truncate italic text-muted">{dictation.interimText}</span>
@@ -238,90 +234,6 @@ export function DictationStatusBar({
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
-        </div>
-      ) : null}
-
-      {showSettingsToggle ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <button
-            type="button"
-            onClick={() => setSettingsOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-[11px] text-muted hover:text-fg"
-          >
-            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-            <span>
-              Voice:{' '}
-              {DICTATION_LANGUAGES.find((l) => l.code === dictation.prefs.language)?.shortLabel ??
-                'EN-GH'}
-              {dictation.prefs.highAccuracy ? ' · High accuracy' : ''}
-            </span>
-          </button>
-
-          {settingsOpen ? (
-            <div className="w-full rounded-2xl border border-line/70 bg-[rgb(var(--glass-bg))] p-3 text-xs shadow-lg backdrop-blur-xl dark:border-white/[0.08]">
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <label className="space-y-1">
-                  <span className="font-medium text-muted">Dictation language</span>
-                  <select
-                    value={dictation.prefs.language}
-                    onChange={(e) => dictation.updatePrefs({ language: e.target.value })}
-                    className="h-9 w-full rounded-xl border border-line bg-surface2/60 px-2.5 text-xs text-fg focus:border-primary-500 focus:outline-none"
-                  >
-                    {DICTATION_LANGUAGES.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <div className="grid grid-cols-2 gap-2 pt-1 sm:pt-4">
-                  <label className="flex items-center gap-1.5 text-fg">
-                    <input
-                      type="checkbox"
-                      checked={dictation.prefs.highAccuracy}
-                      onChange={(e) => dictation.updatePrefs({ highAccuracy: e.target.checked })}
-                    />
-                    <span>High accuracy</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-fg">
-                    <input
-                      type="checkbox"
-                      checked={dictation.prefs.mathsDictation}
-                      onChange={(e) => dictation.updatePrefs({ mathsDictation: e.target.checked })}
-                    />
-                    <span>Maths mode</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-fg">
-                    <input
-                      type="checkbox"
-                      checked={dictation.prefs.spokenPunctuation}
-                      onChange={(e) =>
-                        dictation.updatePrefs({ spokenPunctuation: e.target.checked })
-                      }
-                    />
-                    <span>Punctuation</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-fg">
-                    <input
-                      type="checkbox"
-                      checked={dictation.prefs.holdToTalk}
-                      onChange={(e) => dictation.updatePrefs({ holdToTalk: e.target.checked })}
-                    />
-                    <span>Hold to talk</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-fg">
-                    <input
-                      type="checkbox"
-                      checked={dictation.prefs.autoSend}
-                      onChange={(e) => dictation.updatePrefs({ autoSend: e.target.checked })}
-                    />
-                    <span>Auto-send</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          ) : null}
         </div>
       ) : null}
     </div>

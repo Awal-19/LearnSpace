@@ -9,8 +9,6 @@ import {
   drawerBackdropVariants,
   drawerPanelVariants,
   motion,
-  staggerContainerVariants,
-  staggerItemVariants,
   useReducedMotion,
   VerifiedBadge,
 } from '../../design';
@@ -168,26 +166,21 @@ export function WorkspaceDrawer() {
               </button>
             </div>
 
-            <nav aria-label="Main" className="relative z-10 flex-1 overflow-y-auto px-3 py-3">
+            <nav
+              aria-label="Main"
+              className="relative z-10 flex-1 space-y-1 overflow-y-auto px-3 py-3"
+            >
               <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted/80">
                 Workspaces
               </p>
-              <motion.div
-                variants={staggerContainerVariants}
-                initial={reduced ? 'visible' : 'hidden'}
-                animate="visible"
-                className="space-y-1"
-              >
-                {experience.nav.mainNav.map((item) => (
-                  <motion.div key={item.to} variants={staggerItemVariants}>
-                    <DrawerLink
-                      item={item}
-                      badge={item.to === '/assistant' ? dueBadge : undefined}
-                      onNavigate={close}
-                    />
-                  </motion.div>
-                ))}
-              </motion.div>
+              {experience.nav.mainNav.map((item) => (
+                <DrawerLink
+                  key={item.to}
+                  item={item}
+                  badge={item.to === '/assistant' ? dueBadge : undefined}
+                  onNavigate={close}
+                />
+              ))}
             </nav>
 
             <div

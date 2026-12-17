@@ -3,6 +3,7 @@ import { API_BASE_URL, ApiError, getAccessToken } from '../../lib/apiClient';
 import type {
   AiAction,
   MessageAttachment,
+  PublicChatFlashcardDeck,
   PublicChatQuiz,
   RagSource,
   ResponseStyle,
@@ -21,6 +22,7 @@ export interface StreamHandlers {
   onReasoning?: (text: string) => void;
   onQuizStatus?: (status: { message: string; progress?: number; total?: number }) => void;
   onQuiz?: (quiz: PublicChatQuiz) => void;
+  onFlashcards?: (deck: PublicChatFlashcardDeck) => void;
   onDone?: (data: {
     messageId: string;
     usage: { inputTokens: number; outputTokens: number };
@@ -178,6 +180,8 @@ export function useChatStream() {
               );
             } else if (evt.event === 'quiz') {
               handlers.onQuiz?.(parsed as PublicChatQuiz);
+            } else if (evt.event === 'flashcards') {
+              handlers.onFlashcards?.(parsed as PublicChatFlashcardDeck);
             } else if (evt.event === 'done') {
               handlers.onDone?.(
                 parsed as {

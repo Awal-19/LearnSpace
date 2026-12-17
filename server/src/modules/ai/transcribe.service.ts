@@ -179,12 +179,113 @@ function getRivaClientCtor() {
   return cachedRivaClientCtor;
 }
 
+export type ConcreteSttProvider = 'nvidia_riva' | 'openai_http' | 'gemini';
+
+export interface ProviderTranscriptionOutput {
+  text: string;
+  detectedLanguage: string | null;
+}
+
+const LANGUAGE_NAME_TO_CODE: Record<string, string> = {
+  english: 'en',
+  french: 'fr',
+  spanish: 'es',
+  german: 'de',
+  portuguese: 'pt',
+  arabic: 'ar',
+  chinese: 'zh',
+  mandarin: 'zh',
+  cantonese: 'zh',
+  twi: 'tw',
+  akan: 'ak',
+  fante: 'ak',
+  asante: 'tw',
+  ewe: 'ee',
+  ga: 'gaa',
+  yoruba: 'yo',
+  hausa: 'ha',
+  igbo: 'ig',
+  swahili: 'sw',
+  italian: 'it',
+  dutch: 'nl',
+  russian: 'ru',
+  japanese: 'ja',
+  korean: 'ko',
+  hindi: 'hi',
+  turkish: 'tr',
+  polish: 'pl',
+  vietnamese: 'vi',
+  indonesian: 'id',
+};
+
+/**
+ * Normalizes a provider-reported language identifier (ISO-639-1, BCP-47, or Whisper language name)
+ * into a clean short code. Returns `null` if unknown, auto, or unrecognisable so callers never
+ * fabricate a detected language.
+ */
+export function normalizeDetectedLanguage(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === 'auto' ||
+    lower === 'unknown' ||
+    lower === 'und' ||
+    lower === 'none' ||
+    lower === 'n/a'
+  ) {
+    return null;
+  }
+  if (LANGUAGE_NAME_TO_CODE[lower]) {
+    return LANGUAGE_NAME_TO_CODE[lower]!;
+  }
+  const normalizedBcp = lower.replace(/_/g, '-');
+  if (/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/.test(normalizedBcp)) {
+    const [primary, region] = normalizedBcp.split('-');
+    return region ? `${primary}-${region.toUpperCase()}` : primary!;
+  }
+  return null;
+}
+
+export function isAutoLanguage(language: string | undefined): boolean {
+  if (!language) return true;
+  const lower = language.trim().toLowerCase();
+  return lower === '' || lower === 'auto';
+}
+
+export function resolveSttProviderOrder(env: Env, language: string): ConcreteSttProvider[] {
+  const hasGemini = Boolean(env.GEMINI_API_KEY);
+  const hasOpenAiHttp = Boolean(env.STT_HTTP_URL && env.STT_HTTP_API_KEY);
+  const hasNvidia = Boolean(env.NVIDIA_API_KEY);
+  const isConfigured = (p: ConcreteSttProvider): boolean =>
+    p === 'gemini' ? hasGemini : p === 'openai_http' ? hasOpenAiHttp : hasNvidia;
+
+  const autoLang = isAutoLanguage(language);
+
+  // Automatic multilingual detection prefers Gemini 2.0 Flash (supports 100+ languages including
+  // Twi/Akan and code-switching without ffmpeg) -> OpenAI/Whisper HTTP (99 languages) -> NVIDIA Riva.
+  let preferred: ConcreteSttProvider[];
+  if (env.STT_PROVIDER === 'auto' || (autoLang && env.STT_PROVIDER === 'nvidia_riva')) {
+    preferred = ['gemini', 'openai_http', 'nvidia_riva'];
+  } else if (env.STT_PROVIDER === 'gemini') {
+    preferred = ['gemini', 'openai_http', 'nvidia_riva'];
+  } else if (env.STT_PROVIDER === 'openai_http') {
+    preferred = ['openai_http', 'gemini', 'nvidia_riva'];
+  } else {
+    preferred = ['nvidia_riva', 'gemini', 'openai_http'];
+  }
+
+  const configured = preferred.filter(isConfigured);
+  return configured.length > 0 ? configured : [preferred[0]!];
+}
+
 async function transcribeViaNvidiaRiva(params: {
   env: Env;
   wavBuffer: Buffer;
   language: string;
   hints: string[];
-}): Promise<string> {
+}): Promise<ProviderTranscriptionOutput> {
   if (!params.env.NVIDIA_API_KEY) {
     throw new AppError('AI_UNAVAILABLE', 'Voice transcription is not configured on the server.');
   }
@@ -204,7 +305,12 @@ async function transcribeViaNvidiaRiva(params: {
   const speechContexts =
     params.hints.length > 0 ? [{ phrases: params.hints.slice(0, 25), boost: 10 }] : [];
 
-  return new Promise<string>((resolvePromise, rejectPromise) => {
+  const rivaLang =
+    isAutoLanguage(params.language) || params.language.toLowerCase().startsWith('en')
+      ? 'en-US'
+      : params.language;
+
+  const transcript = await new Promise<string>((resolvePromise, rejectPromise) => {
     const deadline = new Date(Date.now() + 30_000);
     client.Recognize(
       {
@@ -212,7 +318,7 @@ async function transcribeViaNvidiaRiva(params: {
           encoding: 'LINEAR_PCM',
           sample_rate_hertz: 16000,
           audio_channel_count: 1,
-          language_code: params.language.startsWith('en') ? 'en-US' : params.language,
+          language_code: rivaLang,
           max_alternatives: 1,
           enable_automatic_punctuation: true,
           enable_word_time_offsets: false,
@@ -228,14 +334,17 @@ async function transcribeViaNvidiaRiva(params: {
           rejectPromise(err);
           return;
         }
-        const transcript = (response?.results ?? [])
+        const joined = (response?.results ?? [])
           .map((r) => r.alternatives?.[0]?.transcript ?? '')
           .join(' ')
           .trim();
-        resolvePromise(transcript);
+        resolvePromise(joined);
       },
     );
   });
+
+  // NVIDIA Riva Parakeet does not perform automatic multilingual detection
+  return { text: transcript, detectedLanguage: null };
 }
 
 async function transcribeViaOpenAiHttp(params: {
@@ -243,10 +352,11 @@ async function transcribeViaOpenAiHttp(params: {
   wavBuffer: Buffer;
   language: string;
   hints: string[];
-}): Promise<string> {
+}): Promise<ProviderTranscriptionOutput> {
   if (!params.env.STT_HTTP_URL || !params.env.STT_HTTP_API_KEY) {
     throw new AppError('AI_UNAVAILABLE', 'HTTP transcription provider is not configured.');
   }
+  const autoLang = isAutoLanguage(params.language);
   const form = new FormData();
   form.append(
     'file',
@@ -254,7 +364,13 @@ async function transcribeViaOpenAiHttp(params: {
     'audio.wav',
   );
   form.append('model', params.env.STT_HTTP_MODEL);
-  form.append('language', params.language.split('-')[0] || 'en');
+  if (autoLang) {
+    // Omit `language` so Whisper automatically detects the spoken language and returns it.
+    form.append('response_format', 'verbose_json');
+  } else {
+    const iso = params.language.split('-')[0];
+    if (iso) form.append('language', iso);
+  }
   if (params.hints.length > 0) {
     form.append('prompt', `Academic terms: ${params.hints.slice(0, 20).join(', ')}`);
   }
@@ -268,8 +384,34 @@ async function transcribeViaOpenAiHttp(params: {
   if (!res.ok) {
     throw new AppError('AI_UNAVAILABLE', 'Transcription provider returned an error.');
   }
-  const data = (await res.json()) as { text?: string };
-  return (data.text ?? '').trim();
+  const data = (await res.json()) as { text?: string; language?: string };
+  return {
+    text: (data.text ?? '').trim(),
+    detectedLanguage: normalizeDetectedLanguage(data.language),
+  };
+}
+
+export function parseGeminiTranscriptionResponse(raw: string): ProviderTranscriptionOutput {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { text: '', detectedLanguage: null };
+  }
+  const cleaned = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    const parsed = JSON.parse(cleaned) as { text?: unknown; language?: unknown };
+    if (typeof parsed?.text === 'string') {
+      return {
+        text: parsed.text.trim(),
+        detectedLanguage: normalizeDetectedLanguage(parsed.language),
+      };
+    }
+  } catch {
+    // Fall back to raw transcript text if Gemini did not return JSON
+  }
+  return { text: trimmed, detectedLanguage: null };
 }
 
 async function transcribeViaGemini(params: {
@@ -278,25 +420,41 @@ async function transcribeViaGemini(params: {
   mimeType: string;
   language: string;
   hints: string[];
-}): Promise<string> {
+}): Promise<ProviderTranscriptionOutput> {
   if (!params.env.GEMINI_API_KEY) {
-    throw new AppError('AI_UNAVAILABLE', 'Gemini transcription fallback is not configured.');
+    throw new AppError('AI_UNAVAILABLE', 'Gemini transcription provider is not configured.');
   }
   const hintLine =
     params.hints.length > 0
-      ? ` Academic vocabulary hints: ${params.hints.slice(0, 20).join(', ')}.`
+      ? ` Optional academic vocabulary hints: ${params.hints.slice(0, 20).join(', ')}.`
       : '';
+  const langInstruction = isAutoLanguage(params.language)
+    ? 'Automatically detect the spoken language(s) in this audio (for example English, French, Spanish, German, Portuguese, Arabic, Chinese, Twi/Akan, or any other language, including mixed/code-switched speech).'
+    : `Detect the spoken language(s) in this audio (likely ${params.language}, but follow whatever language is actually spoken).`;
+
+  const prompt =
+    [
+      langInstruction,
+      'Transcribe the speech verbatim in the EXACT language(s) spoken, using natural punctuation.',
+      'NEVER translate the speech into English or any other language.',
+      'Preserve code-switching and mixed languages accurately.',
+      'If the audio contains only silence or unintelligible noise, return an empty string for text and "unknown" for language.',
+      'Return ONLY a JSON object with keys "text" (string) and "language" (ISO 639-1 or BCP-47 code of the primary spoken language, e.g. "en", "fr", "es", "de", "pt", "ar", "zh", "tw", or "unknown").',
+    ].join(' ') + hintLine;
+
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(params.env.GEMINI_API_KEY)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: 'application/json',
+      },
       contents: [
         {
           parts: [
-            {
-              text: `Transcribe this spoken audio accurately in ${params.language}. Return ONLY the plain transcript text with punctuation and no commentary.${hintLine}`,
-            },
+            { text: prompt },
             {
               inlineData: {
                 mimeType: params.mimeType,
@@ -315,7 +473,8 @@ async function transcribeViaGemini(params: {
   const json = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
-  return (json.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim();
+  const raw = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  return parseGeminiTranscriptionResponse(raw);
 }
 
 export interface TranscribeServiceDeps {
@@ -330,12 +489,13 @@ export interface TranscribeServiceDeps {
     detectedMime: DetectedAudioMime;
     language: string;
     hints: string[];
-  }) => Promise<string>;
+  }) => Promise<string | ProviderTranscriptionOutput>;
 }
 
 export interface TranscribeResult {
   text: string;
   language: string;
+  detectedLanguage?: string;
   duration: number;
 }
 
@@ -376,7 +536,8 @@ export function createTranscribeService(deps: TranscribeServiceDeps) {
 
       const releaseConcurrency = acquireAiConcurrency(userId);
       const startedAt = Date.now();
-      const language = (params.language || 'en-US').slice(0, 16);
+      const rawLanguage = (params.language ?? '').trim();
+      const language = (rawLanguage || 'auto').slice(0, 16);
       const hints = (params.hints ?? [])
         .map((h) => h.trim())
         .filter((h) => h.length > 0 && h.length <= 60)
@@ -419,44 +580,117 @@ export function createTranscribeService(deps: TranscribeServiceDeps) {
           }
         }
 
-        const { wavBuffer, durationSeconds } = await convertAudio(buffer, detectedMime);
-        if (durationSeconds > MAX_AUDIO_DURATION_SECONDS) {
-          throw new AppError(
-            'VALIDATION_ERROR',
-            'Audio recording is longer than the 2-minute maximum.',
-          );
-        }
+        let convertedCache: ConvertedAudio | null = null;
+        const ensureConvertedWav = async (): Promise<ConvertedAudio> => {
+          if (!convertedCache) {
+            convertedCache = await convertAudio(buffer, detectedMime);
+            if (convertedCache.durationSeconds > MAX_AUDIO_DURATION_SECONDS) {
+              throw new AppError(
+                'VALIDATION_ERROR',
+                'Audio recording is longer than the 2-minute maximum.',
+              );
+            }
+          }
+          return convertedCache;
+        };
 
         let text = '';
-        const modelLabel =
-          env.STT_PROVIDER === 'nvidia_riva'
-            ? 'nvidia/parakeet-tdt-0.6b-v2'
-            : env.STT_PROVIDER === 'openai_http'
-              ? env.STT_HTTP_MODEL
-              : 'gemini-2.0-flash';
+        let detectedLanguage: string | null = null;
+        let activeProvider: ConcreteSttProvider = 'gemini';
+        let durationSeconds =
+          typeof reportedDuration === 'number' &&
+          Number.isFinite(reportedDuration) &&
+          reportedDuration > 0
+            ? Math.max(1, Math.min(MAX_AUDIO_DURATION_SECONDS, Math.round(reportedDuration)))
+            : Math.max(1, Math.min(MAX_AUDIO_DURATION_SECONDS, Math.round(buffer.length / 8_000)));
 
         if (deps.providerOverride) {
-          text = await deps.providerOverride({
+          const converted = await ensureConvertedWav();
+          durationSeconds = converted.durationSeconds;
+          const overrideRes = await deps.providerOverride({
             provider: env.STT_PROVIDER,
-            wavBuffer,
+            wavBuffer: converted.wavBuffer,
             rawBuffer: buffer,
             detectedMime,
             language,
             hints,
           });
-        } else if (env.STT_PROVIDER === 'nvidia_riva') {
-          text = await transcribeViaNvidiaRiva({ env, wavBuffer, language, hints });
-        } else if (env.STT_PROVIDER === 'openai_http') {
-          text = await transcribeViaOpenAiHttp({ env, wavBuffer, language, hints });
+          if (typeof overrideRes === 'string') {
+            text = overrideRes;
+          } else {
+            text = overrideRes.text;
+            detectedLanguage = normalizeDetectedLanguage(overrideRes.detectedLanguage);
+          }
+          activeProvider = env.STT_PROVIDER === 'auto' ? 'gemini' : env.STT_PROVIDER;
         } else {
-          text = await transcribeViaGemini({
-            env,
-            audioBuffer: buffer,
-            mimeType: detectedMime,
-            language,
-            hints,
-          });
+          // If a custom convertAudio hook was injected (e.g. tests), validate duration up front.
+          if (deps.convertAudio) {
+            const converted = await ensureConvertedWav();
+            durationSeconds = converted.durationSeconds;
+          }
+
+          const providerOrder = resolveSttProviderOrder(env, language);
+          let lastError: unknown = null;
+          let succeeded = false;
+
+          for (const provider of providerOrder) {
+            try {
+              activeProvider = provider;
+              if (provider === 'gemini') {
+                const res = await transcribeViaGemini({
+                  env,
+                  audioBuffer: buffer,
+                  mimeType: detectedMime,
+                  language,
+                  hints,
+                });
+                text = res.text;
+                detectedLanguage = res.detectedLanguage;
+              } else {
+                const converted = await ensureConvertedWav();
+                durationSeconds = converted.durationSeconds;
+                const res =
+                  provider === 'openai_http'
+                    ? await transcribeViaOpenAiHttp({
+                        env,
+                        wavBuffer: converted.wavBuffer,
+                        language,
+                        hints,
+                      })
+                    : await transcribeViaNvidiaRiva({
+                        env,
+                        wavBuffer: converted.wavBuffer,
+                        language,
+                        hints,
+                      });
+                text = res.text;
+                detectedLanguage = res.detectedLanguage;
+              }
+              succeeded = true;
+              break;
+            } catch (providerErr) {
+              if (providerErr instanceof AppError && providerErr.code === 'VALIDATION_ERROR') {
+                throw providerErr;
+              }
+              lastError = providerErr;
+              logger.warn(
+                { err: providerErr, provider, fallbackRemaining: providerOrder.length > 1 },
+                'Voice transcription attempt failed',
+              );
+            }
+          }
+
+          if (!succeeded) {
+            throw lastError ?? new AppError('AI_UNAVAILABLE', 'Voice transcription failed.');
+          }
         }
+
+        const modelLabel =
+          activeProvider === 'nvidia_riva'
+            ? 'nvidia/parakeet-tdt-0.6b-v2'
+            : activeProvider === 'openai_http'
+              ? env.STT_HTTP_MODEL
+              : 'gemini-2.0-flash';
 
         const costUsd = Number(((durationSeconds / 60) * ESTIMATED_STT_USD_PER_MINUTE).toFixed(6));
         const durationMs = Date.now() - startedAt;
@@ -508,7 +742,8 @@ export function createTranscribeService(deps: TranscribeServiceDeps) {
 
         return {
           text: text.trim(),
-          language,
+          language: detectedLanguage ?? language,
+          ...(detectedLanguage ? { detectedLanguage } : {}),
           duration: durationSeconds,
         };
       } catch (err) {

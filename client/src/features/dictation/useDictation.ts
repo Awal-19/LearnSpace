@@ -158,8 +158,13 @@ export function useDictation({
 }: UseDictationOptions) {
   const [status, setStatus] = useState<DictationStatus>('idle');
   const [engine, setEngine] = useState<DictationEngine>(() =>
-    getSpeechRecognitionCtor() ? 'browser' : 'server',
+    typeof MediaRecorder !== 'undefined'
+      ? 'server'
+      : getSpeechRecognitionCtor()
+        ? 'browser'
+        : 'server',
   );
+  const [detectedLanguage, setDetectedLanguage] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [audioLevel, setAudioLevel] = useState(0);
   const [interimText, setInterimText] = useState('');
@@ -212,21 +217,26 @@ export function useDictation({
     });
   }, []);
 
-  const formatTranscript = useCallback((raw: string): string => {
+  const formatTranscript = useCallback((raw: string, detectedLang?: string | null): string => {
     let text = raw.trim();
     if (!text) return '';
-    if (prefsRef.current.spokenPunctuation) {
+    // Only apply English spoken-punctuation and English maths word substitutions when the
+    // transcript is English (or browser fallback with English locale) so non-English languages
+    // (French "plus", Spanish, German, Arabic, Chinese, Twi, etc.) are preserved verbatim.
+    const langLower = detectedLang?.trim().toLowerCase() ?? '';
+    const isEnglish = !langLower || langLower.startsWith('en');
+    if (isEnglish && prefsRef.current.spokenPunctuation) {
       text = applySpokenPunctuation(text);
     }
-    if (prefsRef.current.mathsDictation) {
+    if (isEnglish && prefsRef.current.mathsDictation) {
       text = applyMathsDictation(text);
     }
     return text;
   }, []);
 
   const commitIntoInput = useCallback(
-    (rawChunk: string, triggerAutoSend = false) => {
-      const formatted = formatTranscript(rawChunk);
+    (rawChunk: string, triggerAutoSend = false, detectedLang?: string | null) => {
+      const formatted = formatTranscript(rawChunk, detectedLang);
       if (!formatted) return;
 
       const el = inputRef?.current;
@@ -326,6 +336,7 @@ export function useDictation({
     setInterimText('');
     setWarning(null);
     setError(null);
+    setDetectedLanguage(null);
     pendingUploadRef.current = null;
     setHasRetryableAudio(false);
 
@@ -370,8 +381,12 @@ export function useDictation({
         });
         pendingUploadRef.current = null;
         setHasRetryableAudio(false);
+        const resolvedDetected =
+          result.detectedLanguage ??
+          (result.language && result.language.toLowerCase() !== 'auto' ? result.language : null);
+        setDetectedLanguage(resolvedDetected);
         if (result.text.trim()) {
-          commitIntoInput(result.text, true);
+          commitIntoInput(result.text, true, resolvedDetected);
           setAnnouncement('Transcription added to input');
         } else {
           setWarning('No speech was detected in that recording.');
@@ -532,7 +547,11 @@ export function useDictation({
         const recognition = new Ctor();
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.lang = prefsRef.current.language;
+        const browserFallbackLang =
+          prefsRef.current.language && prefsRef.current.language.toLowerCase() !== 'auto'
+            ? prefsRef.current.language
+            : (typeof navigator !== 'undefined' && navigator.language) || '';
+        recognition.lang = browserFallbackLang;
 
         recognition.onresult = (event) => {
           resetSilenceWatchdog();
@@ -647,6 +666,7 @@ export function useDictation({
   const beginCapture = useCallback(async () => {
     setError(null);
     setWarning(null);
+    setDetectedLanguage(null);
     setShowPermissionPrompt(false);
 
     if (typeof window !== 'undefined' && !window.isSecureContext) {
@@ -660,7 +680,14 @@ export function useDictation({
     }
 
     const speechCtor = getSpeechRecognitionCtor();
-    const useServer = prefsRef.current.highAccuracy || !speechCtor;
+    const canRecordAudio =
+      typeof navigator.mediaDevices?.getUserMedia === 'function' &&
+      typeof MediaRecorder !== 'undefined';
+    const useServer =
+      canRecordAudio &&
+      (prefsRef.current.language.toLowerCase() === 'auto' ||
+        prefsRef.current.highAccuracy ||
+        !speechCtor);
 
     if (!navigator.mediaDevices?.getUserMedia && !speechCtor) {
       setStatus('error');
@@ -784,6 +811,7 @@ export function useDictation({
   return {
     status,
     engine,
+    detectedLanguage,
     elapsedSeconds,
     maxSeconds: MAX_DICTATION_SECONDS,
     audioLevel,

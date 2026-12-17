@@ -6,7 +6,12 @@ import { createApp } from '../../src/app';
 import { createLogger } from '../../src/lib/logger';
 import { signAccessToken } from '../../src/lib/tokens';
 import type { AiService } from '../../src/modules/ai/ai.service';
-import { createTranscribeService } from '../../src/modules/ai/transcribe.service';
+import {
+  createTranscribeService,
+  normalizeDetectedLanguage,
+  parseGeminiTranscriptionResponse,
+  resolveSttProviderOrder,
+} from '../../src/modules/ai/transcribe.service';
 import { testEnv } from '../helpers';
 
 const VALID_WEBM_HEADER = Buffer.from([
@@ -18,6 +23,7 @@ function makeTranscribeApp(opts?: {
   todayCount?: number;
   convertedDuration?: number;
   providerShouldThrow?: boolean;
+  providerResult?: string | { text: string; detectedLanguage: string | null };
 }) {
   const env = testEnv({
     JWT_SECRET: '9f8e7d6c5b4a32109876543210fedcba9876543210abcdef',
@@ -63,7 +69,7 @@ function makeTranscribeApp(opts?: {
       if (opts?.providerShouldThrow) {
         throw new Error('upstream gRPC timeout');
       }
-      return 'x squared plus two x equals eight';
+      return opts?.providerResult ?? 'x squared plus two x equals eight';
     },
   });
 
@@ -171,5 +177,65 @@ describe('POST /api/v1/ai/transcribe', () => {
     expect(res.status).toBe(503);
     expect(res.body.error?.message).toMatch(/temporarily unavailable/i);
     expect(JSON.stringify(res.body)).not.toContain('upstream gRPC timeout');
+  });
+
+  it('defaults to automatic multilingual detection and returns truthful detectedLanguage verbatim', async () => {
+    const { app, token } = makeTranscribeApp({
+      providerResult: {
+        text: 'Bonjour, explique-moi la photosynthèse.',
+        detectedLanguage: 'fr',
+      },
+    });
+    const res = await request(app)
+      .post('/api/v1/ai/transcribe')
+      .set('Authorization', `Bearer ${token}`)
+      .attach('audio', VALID_WEBM_HEADER, 'french.webm');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      text: 'Bonjour, explique-moi la photosynthèse.',
+      language: 'fr',
+      detectedLanguage: 'fr',
+      duration: 4,
+    });
+  });
+});
+
+describe('multilingual STT helpers', () => {
+  it('normalizes ISO codes and Whisper language names without fabricating unknowns', () => {
+    expect(normalizeDetectedLanguage('French')).toBe('fr');
+    expect(normalizeDetectedLanguage('Twi')).toBe('tw');
+    expect(normalizeDetectedLanguage('en-gb')).toBe('en-GB');
+    expect(normalizeDetectedLanguage('unknown')).toBeNull();
+    expect(normalizeDetectedLanguage('auto')).toBeNull();
+    expect(normalizeDetectedLanguage('')).toBeNull();
+  });
+
+  it('parses structured Gemini JSON responses and preserves non-English text verbatim', () => {
+    const parsed = parseGeminiTranscriptionResponse(
+      '{"text":"Medaase, mepɛ sɛ woka photosyntheses ho asɛm kyerɛ me.","language":"tw"}',
+    );
+    expect(parsed).toEqual({
+      text: 'Medaase, mepɛ sɛ woka photosyntheses ho asɛm kyerɛ me.',
+      detectedLanguage: 'tw',
+    });
+
+    const fallback = parseGeminiTranscriptionResponse('Hola, ¿qué es un sustantivo?');
+    expect(fallback).toEqual({
+      text: 'Hola, ¿qué es un sustantivo?',
+      detectedLanguage: null,
+    });
+  });
+
+  it('prefers multilingual providers (Gemini -> OpenAI HTTP -> NVIDIA Riva) in auto mode', () => {
+    const env = testEnv({
+      JWT_SECRET: '9f8e7d6c5b4a32109876543210fedcba9876543210abcdef',
+      STT_PROVIDER: 'auto',
+      GEMINI_API_KEY: 'gem-test',
+      NVIDIA_API_KEY: 'nv-test',
+      STT_HTTP_URL: 'https://api.example.com/v1/audio/transcriptions',
+      STT_HTTP_API_KEY: 'whisper-test',
+    });
+    expect(resolveSttProviderOrder(env, 'auto')).toEqual(['gemini', 'openai_http', 'nvidia_riva']);
   });
 });

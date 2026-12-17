@@ -6,21 +6,27 @@ export interface DictationLanguageOption {
 }
 
 export const DICTATION_LANGUAGES: readonly DictationLanguageOption[] = [
+  { code: 'auto', label: 'Auto-detect language', shortLabel: 'Auto', whisperCode: 'auto' },
   { code: 'en-GH', label: 'English (Ghana / West Africa)', shortLabel: 'EN-GH', whisperCode: 'en' },
   { code: 'en-GB', label: 'English (UK)', shortLabel: 'EN-UK', whisperCode: 'en' },
   { code: 'en-US', label: 'English (US)', shortLabel: 'EN-US', whisperCode: 'en' },
   { code: 'fr-FR', label: 'French', shortLabel: 'FR', whisperCode: 'fr' },
   { code: 'es-ES', label: 'Spanish', shortLabel: 'ES', whisperCode: 'es' },
+  { code: 'de-DE', label: 'German', shortLabel: 'DE', whisperCode: 'de' },
   { code: 'pt-PT', label: 'Portuguese', shortLabel: 'PT', whisperCode: 'pt' },
   { code: 'ar-SA', label: 'Arabic', shortLabel: 'AR', whisperCode: 'ar' },
+  { code: 'zh-CN', label: 'Chinese', shortLabel: 'ZH', whisperCode: 'zh' },
+  { code: 'tw-GH', label: 'Twi', shortLabel: 'TW', whisperCode: 'tw' },
 ] as const;
 
-export const DEFAULT_DICTATION_LANGUAGE = 'en-GH';
+export const DEFAULT_DICTATION_LANGUAGE = 'auto';
 
 export function getWhisperLanguageCode(bcp47: string): string {
-  const match = DICTATION_LANGUAGES.find((l) => l.code === bcp47);
+  const trimmed = bcp47.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'auto') return 'auto';
+  const match = DICTATION_LANGUAGES.find((l) => l.code === trimmed);
   if (match) return match.whisperCode;
-  return bcp47.split('-')[0] || 'en';
+  return trimmed.split('-')[0] || 'auto';
 }
 
 const NUMBER_WORDS: Record<string, string> = {

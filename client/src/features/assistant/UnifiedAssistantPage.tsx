@@ -1,20 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ArrowLeft,
-  BookOpen,
-  CheckCircle2,
-  ClipboardCheck,
-  FileText,
   FileUp,
-  Layers,
   LayoutGrid,
-  Loader2,
   Menu,
   MessageSquare,
   MessageSquarePlus,
   PanelLeftOpen,
-  RotateCcw,
   Trash2,
   Wrench,
   X,
@@ -33,15 +25,11 @@ import { useWorkspaceNav } from '../../app/layouts/WorkspaceNavContext';
 import { ThemeToggle } from '../../app/ThemeToggle';
 import {
   AnimatePresence,
-  Badge,
   Button,
   drawerBackdropVariants,
   ErrorState,
   motion,
-  MOTION_FAST,
-  MOTION_SPRING,
   useToast,
-  cn,
 } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
 import {
@@ -57,7 +45,7 @@ import {
   type ChatMessage,
   type Conversation,
 } from '../chat/chatApi';
-import { Composer, type DraftAttachment } from '../chat/Composer';
+import { Composer, type DraftAttachment, type UploadingStudyDocument } from '../chat/Composer';
 import { prepareImageForUpload } from '../chat/imagePrep';
 import { MessageList, type DocumentSuggestionAction } from '../chat/MessageList';
 import {
@@ -69,18 +57,13 @@ import { useChatStream } from '../chat/useChatStream';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
 import { listCourses } from '../courses/coursesApi';
-import { DocumentsPage } from '../documents/DocumentsPage';
 import {
-  deleteDocument as deleteStudyDocument,
   listDocuments as listStudyDocuments,
   retryDocumentProcessing,
   uploadDocument as uploadStudyDocument,
   type StudyDoc,
 } from '../documents/documentsApi';
-import { DecksTab } from '../study/DecksTab';
-import { QuizzesTab } from '../study/QuizzesTab';
-import { generateDeck, getDueSummary, listDecks, listQuizzes } from '../study/studyApi';
-import { AssistantSidebar, type SidebarTab } from './AssistantSidebar';
+import { AssistantSidebar } from './AssistantSidebar';
 import { AwalLiveOverlay } from './live/AwalLiveOverlay';
 import {
   PracticeExamModal,
@@ -125,9 +108,7 @@ interface UnifiedAssistantViewProps {
 
 function UnifiedAssistantView({
   routeConversationId = null,
-  initialView = 'chat',
   initialDocId = null,
-  initialDeckId = null,
   initialPrefill,
   initialCourseId = null,
   onSyncUrl,
@@ -138,30 +119,17 @@ function UnifiedAssistantView({
   const qc = useQueryClient();
   const workspaceNav = useWorkspaceNav();
 
-  const [view, setView] = useState<AssistantWorkspaceView>(initialView);
-  const [sidebarTab, setSidebarTab] = useState<SidebarTab>(
-    initialView === 'documents'
-      ? 'documents'
-      : initialView === 'flashcards' || initialView === 'quizzes'
-        ? 'study'
-        : 'chats',
-  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [examModalOpen, setExamModalOpen] = useState(false);
   const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
 
-  // Selected document (used for document-grounded AI chat & quick suggestions)
+  // Selected document (attached inside the ChatGPT-style composer for AWAL context)
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(initialDocId);
-  const [studioDocId, setStudioDocId] = useState<string | null>(
-    initialView === 'documents' ? initialDocId : null,
-  );
-  const [activeDeckId, setActiveDeckId] = useState<string | null>(initialDeckId);
   const [uploadingDoc, setUploadingDoc] = useState(false);
-  const [generatingFlashcards, setGeneratingFlashcards] = useState(false);
+  const [uploadingDocuments, setUploadingDocuments] = useState<UploadingStudyDocument[]>([]);
   const [retryingDocId, setRetryingDocId] = useState<string | null>(null);
-  const [showDocSuggestionsBar, setShowDocSuggestionsBar] = useState(true);
 
   // Chat state
   const [search, setSearch] = useState('');
@@ -225,15 +193,10 @@ function UnifiedAssistantView({
   }, [initialCourseId]);
 
   useEffect(() => {
-    setView(initialView);
-    if (initialView === 'documents' && initialDocId) {
-      setStudioDocId(initialDocId);
+    if (initialDocId) {
       setSelectedDocumentId(initialDocId);
     }
-    if (initialView === 'flashcards' && initialDeckId) {
-      setActiveDeckId(initialDeckId);
-    }
-  }, [initialView, initialDocId, initialDeckId]);
+  }, [initialDocId]);
 
   useEffect(() => {
     if (pendingRouteTargetRef.current !== undefined) {
@@ -253,34 +216,6 @@ function UnifiedAssistantView({
       }
     }
   }, [routeConversationId]);
-
-  const switchView = useCallback(
-    (
-      nextView: AssistantWorkspaceView,
-      opts?: { docId?: string | null; deckId?: string | null; conversationId?: string | null },
-    ) => {
-      setView(nextView);
-      if (nextView === 'documents') {
-        setSidebarTab('documents');
-        if (opts?.docId !== undefined) setStudioDocId(opts.docId);
-      } else if (nextView === 'flashcards') {
-        setSidebarTab('study');
-        if (opts?.deckId !== undefined) setActiveDeckId(opts.deckId);
-      } else if (nextView === 'quizzes') {
-        setSidebarTab('study');
-      } else {
-        setSidebarTab('chats');
-      }
-      onSyncUrlRef.current?.({
-        view: nextView,
-        docId: opts?.docId !== undefined ? opts.docId : studioDocId,
-        deckId: opts?.deckId !== undefined ? opts.deckId : activeDeckId,
-        conversationId:
-          opts?.conversationId !== undefined ? opts.conversationId : activeIdRef.current,
-      });
-    },
-    [studioDocId, activeDeckId],
-  );
 
   // Queries
   const coursesQuery = useQuery({
@@ -332,31 +267,6 @@ function UnifiedAssistantView({
     };
   }, [hasProcessingDocs]);
 
-  const decksQuery = useQuery({
-    queryKey: ['decks', ''],
-    queryFn: () => listDecks().catch(() => ({ items: [], nextCursor: null })),
-    staleTime: 30_000,
-  });
-
-  const quizzesQuery = useQuery({
-    queryKey: ['quizzes', ''],
-    queryFn: () => listQuizzes().catch(() => ({ items: [] })),
-    staleTime: 30_000,
-  });
-
-  const dueSummaryQuery = useQuery({
-    queryKey: ['decks', 'due-summary'],
-    queryFn: () =>
-      getDueSummary().catch(() => ({
-        dueTodayCount: 0,
-        reviewedTodayCount: 0,
-        streakDays: 0,
-        decks: [],
-      })),
-    staleTime: 60_000,
-  });
-  const dueTodayCount = dueSummaryQuery.data?.dueTodayCount ?? 0;
-
   const convQuery = useQuery({
     queryKey: ['conversation', activeId],
     queryFn: () => getConversation(activeId!),
@@ -366,11 +276,11 @@ function UnifiedAssistantView({
 
   useEffect(() => {
     const first = listQuery.data?.items[0];
-    if (!activeId && !manualBlankRef.current && first && view === 'chat') {
+    if (!activeId && !manualBlankRef.current && first) {
       loadedConvIdRef.current = null;
       setActiveId(first.id);
     }
-  }, [activeId, listQuery.data, view]);
+  }, [activeId, listQuery.data]);
 
   useEffect(() => {
     const data = convQuery.data;
@@ -392,9 +302,9 @@ function UnifiedAssistantView({
       loadedConvIdRef.current = null;
       setActiveId(null);
       setMessages([]);
-      onSyncUrlRef.current?.({ conversationId: null, view });
+      onSyncUrlRef.current?.({ conversationId: null, view: 'chat' });
     }
-  }, [convQuery.isError, convQuery.error, view]);
+  }, [convQuery.isError, convQuery.error]);
 
   const settingsQuery = useQuery({
     queryKey: ['users', 'me', 'settings'],
@@ -517,8 +427,6 @@ function UnifiedAssistantView({
   const handleCreateConversation = async () => {
     stop();
     setIsCreating(true);
-    setView('chat');
-    setSidebarTab('chats');
     try {
       const createCourseId =
         pendingCourseIdRef.current ||
@@ -595,7 +503,7 @@ function UnifiedAssistantView({
         setActiveId(null);
         setMessages([]);
         pendingRouteTargetRef.current = null;
-        onSyncUrlRef.current?.({ conversationId: null, view });
+        onSyncUrlRef.current?.({ conversationId: null, view: 'chat' });
       }
       await deleteConversation(id);
       qc.removeQueries({ queryKey: ['conversation', id] });
@@ -614,7 +522,7 @@ function UnifiedAssistantView({
 
   // Document Library actions inside Unified Assistant
   const handleUploadLibraryDocument = useCallback(
-    async (rawFile: File) => {
+    async (rawFile: File, existingLocalId?: string) => {
       if (!user?.emailVerified) {
         toast.show({
           kind: 'error',
@@ -623,7 +531,20 @@ function UnifiedAssistantView({
         });
         return;
       }
+      const localId =
+        existingLocalId ?? `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setUploadingDoc(true);
+      setUploadingDocuments((prev) => {
+        const exists = prev.some((d) => d.localId === localId);
+        if (exists) {
+          return prev.map((d) =>
+            d.localId === localId
+              ? { ...d, progress: 0, status: 'uploading', error: undefined }
+              : d,
+          );
+        }
+        return [...prev, { localId, file: rawFile, progress: 0, status: 'uploading' }];
+      });
       try {
         const prepared = rawFile.type.startsWith('image/')
           ? await prepareImageForUpload(rawFile)
@@ -639,9 +560,30 @@ function UnifiedAssistantView({
           file: prepared,
           type: inferredType,
           courseId: targetCourseId,
+          onProgress: (progress) => {
+            setUploadingDocuments((prev) =>
+              prev.map((d) => (d.localId === localId ? { ...d, progress } : d)),
+            );
+          },
         });
+        qc.setQueryData<{ documents: StudyDoc[]; total: number; page: number; pageSize: number }>(
+          ['documents', 'list', { type: 'all', courseId: 'all', q: '' }],
+          (prev) => {
+            if (!prev) {
+              return { documents: [res.document], total: 1, page: 1, pageSize: 50 };
+            }
+            const already = prev.documents.some((d) => d.id === res.document.id);
+            return already
+              ? prev
+              : {
+                  ...prev,
+                  documents: [res.document, ...prev.documents],
+                  total: prev.total + 1,
+                };
+          },
+        );
+        setUploadingDocuments((prev) => prev.filter((d) => d.localId !== localId));
         setSelectedDocumentId(res.document.id);
-        setShowDocSuggestionsBar(true);
         toast.show({
           kind: 'success',
           title: 'Document uploaded',
@@ -652,10 +594,14 @@ function UnifiedAssistantView({
           qc.invalidateQueries({ queryKey: ['courses'] }),
         ]);
       } catch (err) {
+        const errorMsg = err instanceof ApiError ? err.message : 'Check file format and size.';
+        setUploadingDocuments((prev) =>
+          prev.map((d) => (d.localId === localId ? { ...d, status: 'error', error: errorMsg } : d)),
+        );
         toast.show({
           kind: 'error',
           title: 'Document upload failed',
-          description: err instanceof ApiError ? err.message : 'Check file format and size.',
+          description: errorMsg,
         });
       } finally {
         setUploadingDoc(false);
@@ -664,21 +610,18 @@ function UnifiedAssistantView({
     [convQuery.data?.conversation.courseId, qc, toast, user?.emailVerified],
   );
 
-  const handleDeleteStudyDocument = async (id: string) => {
-    try {
-      await deleteStudyDocument(id);
-      if (selectedDocumentId === id) setSelectedDocumentId(null);
-      if (studioDocId === id) setStudioDocId(null);
-      toast.show({ kind: 'success', title: 'Document removed' });
-      await qc.invalidateQueries({ queryKey: ['documents'] });
-    } catch (err) {
-      toast.show({
-        kind: 'error',
-        title: 'Could not delete document',
-        description: err instanceof ApiError ? err.message : 'Please try again.',
-      });
-    }
-  };
+  const handleDismissUploadingDocument = useCallback((localId: string) => {
+    setUploadingDocuments((prev) => prev.filter((d) => d.localId !== localId));
+  }, []);
+
+  const handleRetryUploadingDocument = useCallback(
+    (localId: string) => {
+      const target = uploadingDocuments.find((d) => d.localId === localId);
+      if (!target) return;
+      void handleUploadLibraryDocument(target.file, localId);
+    },
+    [handleUploadLibraryDocument, uploadingDocuments],
+  );
 
   const handleRetryStudyDocument = async (id: string) => {
     setRetryingDocId(id);
@@ -850,7 +793,6 @@ function UnifiedAssistantView({
     }
 
     if (isSendingRef.current || isStreamingRef.current) return;
-    setView('chat');
     isSendingRef.current = true;
     setIsSubmitting(true);
 
@@ -994,6 +936,18 @@ function UnifiedAssistantView({
             });
             void qc.invalidateQueries({ queryKey: ['quizzes'] });
           },
+          onFlashcards: (flashcards) => {
+            setMessages((prev) => {
+              const next = prev.map((m) =>
+                m.id === currentAssistantId ? { ...m, flashcards, quizStatus: null } : m,
+              );
+              messagesRef.current = next;
+              syncConversationCaches(targetId, next, { updatedAt: new Date().toISOString() });
+              return next;
+            });
+            void qc.invalidateQueries({ queryKey: ['decks'] });
+            void qc.invalidateQueries({ queryKey: ['decks', 'due-summary'] });
+          },
           onDone: ({ title }) => {
             setMessages((prev) => {
               const next = prev.map((m) =>
@@ -1033,36 +987,6 @@ function UnifiedAssistantView({
     }
   };
 
-  // Generate real spaced-repetition flashcards from the selected document
-  const handleGenerateFlashcardsFromDoc = async (doc: StudyDoc) => {
-    setGeneratingFlashcards(true);
-    try {
-      const deck = await generateDeck({
-        documentId: doc.id,
-        courseId: doc.courseId ?? null,
-        count: 12,
-      });
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['decks'] }),
-        qc.invalidateQueries({ queryKey: ['decks', 'due-summary'] }),
-      ]);
-      toast.show({
-        kind: 'success',
-        title: 'Flashcards ready',
-        description: `Created ${deck.cardCount} flashcards from "${doc.title}".`,
-      });
-      switchView('flashcards', { deckId: deck.id });
-    } catch (err) {
-      toast.show({
-        kind: 'error',
-        title: 'Could not generate flashcards',
-        description: err instanceof ApiError ? err.message : 'Please try again.',
-      });
-    } finally {
-      setGeneratingFlashcards(false);
-    }
-  };
-
   // Automatic Document Suggestions handler
   const handleDocumentAction = (action: DocumentSuggestionAction) => {
     if (!selectedDocument || selectedDocument.status !== 'ready') return;
@@ -1087,7 +1011,7 @@ function UnifiedAssistantView({
         );
         break;
       case 'flashcards':
-        void handleGenerateFlashcardsFromDoc(selectedDocument);
+        void handleSend(`Create 10 flashcards from "${title}".`, null);
         break;
       case 'exam':
         setExamModalOpen(true);
@@ -1127,14 +1051,9 @@ function UnifiedAssistantView({
         break;
       case 'generate_flashcards':
         if (docReady) {
-          void handleGenerateFlashcardsFromDoc(selectedDocument);
+          void handleSend(`Create 10 flashcards from "${selectedDocument.title}".`, null);
         } else {
-          switchView('flashcards');
-          toast.show({
-            kind: 'info',
-            title: 'Flashcards Studio',
-            description: 'Enter a topic or select a document to generate flashcards.',
-          });
+          setPrefillText('Create 10 flashcards on ');
         }
         break;
       case 'generate_mcq':
@@ -1201,30 +1120,12 @@ function UnifiedAssistantView({
         ? ` covering "${selectedDocument.title}"`
         : '';
     const prompt = `Create a ${config.count}-question ${config.difficulty} ${typePhraseMap[config.questionType]}${focus}.`;
-    setView('chat');
     void handleSend(prompt, null);
   };
 
   const activeConversation =
     convQuery.data?.conversation ?? listQuery.data?.items.find((c) => c.id === activeId) ?? null;
   const activeCourseId = activeId ? (activeConversation?.courseId ?? '') : pendingCourseId;
-
-  const modeTabs: Array<{
-    id: AssistantWorkspaceView;
-    label: string;
-    icon: typeof MessageSquare;
-    badge?: number;
-  }> = [
-    { id: 'chat', label: 'Chat', icon: MessageSquare },
-    { id: 'documents', label: 'Documents', icon: FileText, badge: studyDocs.length || undefined },
-    {
-      id: 'flashcards',
-      label: 'Flashcards',
-      icon: Layers,
-      badge: dueTodayCount > 0 ? dueTodayCount : undefined,
-    },
-    { id: 'quizzes', label: 'Quizzes & Exams', icon: ClipboardCheck },
-  ];
 
   return (
     <div
@@ -1278,14 +1179,11 @@ function UnifiedAssistantView({
         }`}
       >
         <AssistantSidebar
-          activeTab={sidebarTab}
-          onTabChange={setSidebarTab}
           conversations={listQuery.data?.items ?? []}
           activeConversationId={activeId}
           search={search}
           onSearchChange={setSearch}
           onSelectConversation={(id) => {
-            setView('chat');
             if (id === activeIdRef.current) {
               setSidebarOpen(false);
               return;
@@ -1307,49 +1205,6 @@ function UnifiedAssistantView({
           courses={courses}
           courseFilter={courseFilter}
           onCourseFilterChange={setCourseFilter}
-          documents={studyDocs}
-          selectedDocumentId={selectedDocumentId}
-          isLoadingDocuments={studyDocsQuery.isLoading}
-          isUploadingDocument={uploadingDoc}
-          onSelectDocument={(doc) => {
-            setSelectedDocumentId(doc.id);
-            setShowDocSuggestionsBar(true);
-            setView('chat');
-            setSidebarOpen(false);
-            toast.show({
-              kind: 'info',
-              title: `Selected "${doc.title}"`,
-              description:
-                doc.status === 'ready'
-                  ? 'Ask questions or choose a suggested study action.'
-                  : doc.status === 'failed'
-                    ? 'Processing failed — click Retry to extract text.'
-                    : 'Still extracting text…',
-            });
-          }}
-          onOpenDocumentStudio={(docId) => {
-            setSelectedDocumentId(docId);
-            switchView('documents', { docId });
-            setSidebarOpen(false);
-          }}
-          onUploadDocumentFile={(file) => void handleUploadLibraryDocument(file)}
-          onDeleteDocument={handleDeleteStudyDocument}
-          onRetryDocument={handleRetryStudyDocument}
-          decks={decksQuery.data?.items ?? []}
-          quizzes={quizzesQuery.data?.items ?? []}
-          dueTodayCount={dueTodayCount}
-          onOpenDeck={(deckId) => {
-            switchView('flashcards', { deckId });
-            setSidebarOpen(false);
-          }}
-          onOpenQuizzes={() => {
-            switchView('quizzes');
-            setSidebarOpen(false);
-          }}
-          onOpenFlashcards={() => {
-            switchView('flashcards');
-            setSidebarOpen(false);
-          }}
           onToggleCollapse={() => setSidebarCollapsed(true)}
           onMobileClose={() => setSidebarOpen(false)}
           onExitAssistant={onExitAssistant}
@@ -1422,56 +1277,10 @@ function UnifiedAssistantView({
                 </div>
               ) : null}
 
-              {/* Inline Mode Switcher */}
-              <div
-                role="tablist"
-                aria-label="Assistant workspace modes"
-                className="flex items-center gap-1 overflow-x-auto rounded-full border border-line/80 bg-surface2/75 p-1"
-              >
-                {modeTabs.map((tab) => {
-                  const active = view === tab.id;
-                  const Icon = tab.icon;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => switchView(tab.id)}
-                      className={cn(
-                        'relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
-                        active
-                          ? 'text-onYellow dark:text-onYellow'
-                          : 'text-fg hover:text-primary-600 dark:text-muted dark:hover:text-onPrimary',
-                      )}
-                    >
-                      {active ? (
-                        <motion.span
-                          layoutId="assistant-mode-pill"
-                          transition={MOTION_SPRING}
-                          aria-hidden="true"
-                          className="absolute inset-0 rounded-full bg-highlightYellow shadow-xs"
-                        />
-                      ) : null}
-                      <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
-                      <span className="relative z-10 whitespace-nowrap">{tab.label}</span>
-                      {tab.badge ? (
-                        <span
-                          className={cn(
-                            'relative z-10 rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums',
-                            tab.id === 'flashcards'
-                              ? 'bg-accentRedFill text-onPrimary'
-                              : active
-                                ? 'bg-primary-900/15 text-onYellow'
-                                : 'bg-surface text-muted',
-                          )}
-                        >
-                          {tab.badge > 99 ? '99+' : tab.badge}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
+              {/* Simplified Chat Pill */}
+              <div className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-highlightYellow px-3.5 text-xs font-semibold text-onYellow shadow-xs">
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Chat</span>
               </div>
             </div>
 
@@ -1490,7 +1299,7 @@ function UnifiedAssistantView({
                 }}
               />
 
-              {courses.length > 0 && view === 'chat' ? (
+              {courses.length > 0 ? (
                 <CourseSelect
                   ariaLabel="Conversation course context"
                   mode="assign"
@@ -1515,21 +1324,19 @@ function UnifiedAssistantView({
                 <span className="hidden sm:inline">Upload</span>
               </Button>
 
-              {view === 'chat' ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={toolsOpen ? 'primary' : 'secondary'}
-                  onClick={() => setToolsOpen((v) => !v)}
-                  aria-expanded={toolsOpen}
-                  className="h-8 rounded-full px-3 text-xs font-semibold"
-                >
-                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Study Tools</span>
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant={toolsOpen ? 'primary' : 'secondary'}
+                onClick={() => setToolsOpen((v) => !v)}
+                aria-expanded={toolsOpen}
+                className="h-8 rounded-full px-3 text-xs font-semibold"
+              >
+                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Study Tools</span>
+              </Button>
 
-              {view === 'chat' && activeId ? (
+              {activeId ? (
                 <Button
                   type="button"
                   size="sm"
@@ -1549,7 +1356,7 @@ function UnifiedAssistantView({
           </div>
 
           {/* Sub-header info for current conversation */}
-          {view === 'chat' && activeConversation ? (
+          {activeConversation ? (
             <div className="mt-1.5 flex items-center gap-2 text-xs text-muted">
               <span className="truncate font-semibold text-fg">{activeConversation.title}</span>
               {activeCourseId && courseById.has(activeCourseId) ? (
@@ -1560,299 +1367,88 @@ function UnifiedAssistantView({
         </header>
 
         {/* Collapsible 9-Tool Study Tools Panel */}
-        {view === 'chat' ? (
-          <StudyToolsPanel
-            open={toolsOpen}
-            selectedDocument={selectedDocument}
-            disabled={!user?.emailVerified || isStreaming || isSubmitting}
-            generatingFlashcards={generatingFlashcards}
-            onClose={() => setToolsOpen(false)}
-            onTriggerTool={handleTriggerStudyTool}
-          />
-        ) : null}
+        <StudyToolsPanel
+          open={toolsOpen}
+          selectedDocument={selectedDocument}
+          disabled={!user?.emailVerified || isStreaming || isSubmitting}
+          generatingFlashcards={false}
+          onClose={() => setToolsOpen(false)}
+          onTriggerTool={handleTriggerStudyTool}
+        />
 
-        {/* Active Selected Document Indicator + Automatic Document Suggestions */}
-        {view === 'chat' && selectedDocument ? (
-          <div className="shrink-0 border-b border-line/70 bg-highlightYellow/12 px-4 py-2.5 dark:bg-highlightYellow/10 sm:px-6">
-            <div className="mx-auto max-w-4xl space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2 text-xs">
-                  {selectedDocument.status === 'uploaded' ||
-                  selectedDocument.status === 'extracting' ? (
-                    <Loader2
-                      className="h-4 w-4 shrink-0 animate-spin text-primary-600"
-                      aria-hidden="true"
-                    />
-                  ) : selectedDocument.status === 'failed' ? (
-                    <AlertCircle className="h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  )}
-                  <span className="font-bold text-fg">Active document:</span>
-                  <span className="max-w-[240px] truncate font-semibold text-fg sm:max-w-xs">
-                    {selectedDocument.title}
-                  </span>
-                  <Badge
-                    tone={
-                      selectedDocument.status === 'ready'
-                        ? 'success'
-                        : selectedDocument.status === 'failed'
-                          ? 'danger'
-                          : 'warning'
-                    }
-                  >
-                    {selectedDocument.status === 'ready'
-                      ? `${selectedDocument.pageCount || 1} page${(selectedDocument.pageCount || 1) === 1 ? '' : 's'}`
-                      : selectedDocument.status === 'failed'
-                        ? 'Extraction failed'
-                        : 'Processing…'}
-                  </Badge>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {selectedDocument.status === 'failed' ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      loading={retryingDocId === selectedDocument.id}
-                      onClick={() => void handleRetryStudyDocument(selectedDocument.id)}
-                      className="h-7 rounded-full px-2.5 text-[11px]"
-                    >
-                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                      Retry
-                    </Button>
-                  ) : null}
-                  {selectedDocument.status === 'ready' && messages.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowDocSuggestionsBar((v) => !v)}
-                      className="rounded-full px-2 py-1 text-[11px] font-semibold text-primary-700 hover:bg-surface/60 dark:text-highlightYellow"
-                    >
-                      {showDocSuggestionsBar ? 'Hide suggestions' : 'Show suggestions'}
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => switchView('documents', { docId: selectedDocument.id })}
-                    className="rounded-full px-2 py-1 text-[11px] font-semibold text-fg hover:bg-surface/60"
-                  >
-                    Open Studio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDocumentId(null)}
-                    aria-label="Clear selected document"
-                    title="Clear selected document"
-                    className="rounded-full p-1 text-muted hover:bg-surface/60 hover:text-fg"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              {selectedDocument.status === 'failed' && selectedDocument.errorMessage ? (
-                <p className="text-xs font-medium text-danger">{selectedDocument.errorMessage}</p>
-              ) : null}
-
-              {/* Automatic Document Suggestions chips (visible during active chats too) */}
-              {selectedDocument.status === 'ready' &&
-              showDocSuggestionsBar &&
-              messages.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {(
-                    [
-                      { id: 'summarize', label: 'Summarise this document' },
-                      { id: 'explain_simple', label: 'Explain in simple terms' },
-                      { id: 'mcq_20', label: 'Generate 20 MCQs' },
-                      {
-                        id: 'flashcards',
-                        label: generatingFlashcards
-                          ? 'Generating flashcards…'
-                          : 'Generate flashcards',
-                      },
-                      { id: 'exam', label: 'Create an examination' },
-                      { id: 'ask', label: 'Ask questions' },
-                    ] as const
-                  ).map((chip) => (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      disabled={isStreaming || isSubmitting || generatingFlashcards}
-                      onClick={() => handleDocumentAction(chip.id)}
-                      className="rounded-full border border-line/80 bg-surface/90 px-2.5 py-1 text-[11px] font-semibold text-fg shadow-xs transition-colors hover:border-highlightYellow hover:bg-highlightYellow/20 disabled:opacity-50"
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {/* VIEW 1: MAIN CONVERSATION AREA */}
-        {view === 'chat' ? (
-          <>
-            {convQuery.isError && messages.length === 0 ? (
-              <div className="p-6">
-                <ErrorState
-                  title="Could not load conversation"
-                  message="Please try again."
-                  onRetry={() => void convQuery.refetch()}
-                />
-              </div>
-            ) : (
-              <MessageList
-                messages={messages}
-                isStreaming={isStreaming}
-                isSubmitting={isSubmitting}
-                showReasoning={showReasoning}
-                selectedDocument={selectedDocument}
-                onDocumentAction={handleDocumentAction}
-                onQuickAction={(action) => void handleSend('', action)}
-                onSendFollowUp={(prompt) => void handleSend(prompt, null)}
-                onPrefillFollowUp={(prompt) => setPrefillText(prompt)}
-                onRetryLast={() => {
-                  if (!lastPrompt) return;
-                  const lastMsg = messages[messages.length - 1];
-                  const isEmptyErr = lastMsg?.status === 'error' && !lastMsg.content;
-                  void handleSend(lastPrompt.content, lastPrompt.action, {
-                    retryFromEmptyError: isEmptyErr,
-                  });
-                }}
-                onContinueLast={() => void handleSend('Continue from where you stopped.', null)}
-                onSelectStarterPrompt={(prompt) => void handleSend(prompt, null)}
-              />
-            )}
-
-            <Composer
-              disabled={!user?.emailVerified}
-              isStreaming={isStreaming || isSubmitting}
-              isEmptyConversation={messages.length === 0}
-              attachments={draftAttachments}
-              prefillText={prefillText}
-              onPrefillConsumed={() => setPrefillText(undefined)}
-              onFilesSelected={(files) => void handleFilesSelected(files)}
-              onRemoveAttachment={handleRemoveAttachment}
-              onRetryAttachment={(localId) => void handleRetryAttachment(localId)}
-              onSend={(content, action) => void handleSend(content, action)}
-              onStop={stop}
-              onOpenLiveVoice={() => {
-                if (!user?.emailVerified) {
-                  toast.show({
-                    kind: 'error',
-                    title: 'Verify your email first',
-                    description: 'Verify your email address to start an AWAL Live voice session.',
-                  });
-                  return;
-                }
-                setLiveVoiceOpen(true);
-              }}
+        {/* MAIN AWAL CONVERSATION WORKSPACE */}
+        {convQuery.isError && messages.length === 0 ? (
+          <div className="p-6">
+            <ErrorState
+              title="Could not load conversation"
+              message="Please try again."
+              onRetry={() => void convQuery.refetch()}
             />
-          </>
-        ) : null}
+          </div>
+        ) : (
+          <MessageList
+            messages={messages}
+            isStreaming={isStreaming}
+            isSubmitting={isSubmitting}
+            showReasoning={showReasoning}
+            selectedDocument={selectedDocument}
+            onDocumentAction={handleDocumentAction}
+            onQuickAction={(action) => void handleSend('', action)}
+            onSendFollowUp={(prompt) => void handleSend(prompt, null)}
+            onPrefillFollowUp={(prompt) => setPrefillText(prompt)}
+            onRetryLast={() => {
+              if (!lastPrompt) return;
+              const lastMsg = messages[messages.length - 1];
+              const isEmptyErr = lastMsg?.status === 'error' && !lastMsg.content;
+              void handleSend(lastPrompt.content, lastPrompt.action, {
+                retryFromEmptyError: isEmptyErr,
+              });
+            }}
+            onContinueLast={() => void handleSend('Continue from where you stopped.', null)}
+            onSelectStarterPrompt={(prompt) => void handleSend(prompt, null)}
+          />
+        )}
 
-        {/* VIEW 2: INTEGRATED DOCUMENT STUDIO (Upload, Manage, Past Questions, Slide Exam Generator) */}
-        {view === 'documents' ? (
-          <motion.div
-            key="assistant-view-documents"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={MOTION_FAST}
-            className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6"
-          >
-            <div className="mx-auto max-w-6xl pb-12">
-              <DocumentsPage
-                embedded
-                selectedDocumentId={studioDocId}
-                onSelectDocumentId={(id) => {
-                  setStudioDocId(id);
-                  if (id) setSelectedDocumentId(id);
-                  onSyncUrlRef.current?.({ view: 'documents', docId: id });
-                }}
-                onAskAssistantAboutDoc={(doc) => {
-                  setSelectedDocumentId(doc.id);
-                  setShowDocSuggestionsBar(true);
-                  switchView('chat');
-                }}
-                onOpenFlashcardsDeck={(deckId) => {
-                  switchView('flashcards', { deckId });
-                }}
-              />
-            </div>
-          </motion.div>
-        ) : null}
-
-        {/* VIEW 3: INTEGRATED FLASHCARDS */}
-        {view === 'flashcards' ? (
-          <motion.div
-            key="assistant-view-flashcards"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={MOTION_FAST}
-            className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6"
-          >
-            <div className="mx-auto max-w-6xl space-y-5 pb-12">
-              {selectedDocument && selectedDocument.status === 'ready' ? (
-                <div className="glass-white flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-highlightYellow text-onYellow">
-                      <BookOpen className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold text-fg">
-                        Generate flashcards from “{selectedDocument.title}”
-                      </p>
-                      <p className="text-xs text-muted">
-                        Create a new spaced-repetition deck directly from your selected document.
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="yellow"
-                    loading={generatingFlashcards}
-                    onClick={() => void handleGenerateFlashcardsFromDoc(selectedDocument)}
-                  >
-                    <Layers className="h-4 w-4" aria-hidden="true" />
-                    Generate Flashcards
-                  </Button>
-                </div>
-              ) : null}
-              <DecksTab initialDeckId={activeDeckId} />
-            </div>
-          </motion.div>
-        ) : null}
-
-        {/* VIEW 4: INTEGRATED QUIZZES & PRACTICE EXAMINATIONS */}
-        {view === 'quizzes' ? (
-          <motion.div
-            key="assistant-view-quizzes"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={MOTION_FAST}
-            className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6"
-          >
-            <div className="mx-auto max-w-6xl space-y-5 pb-12">
-              <div className="glass-white flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-fg">
-                    Quizzes & Practice Examinations
-                  </h2>
-                  <p className="text-xs text-muted">
-                    Build a custom MCQ, theory, or mixed examination — or review saved quizzes and
-                    past attempts.
-                  </p>
-                </div>
-                <Button size="sm" variant="yellow" onClick={() => setExamModalOpen(true)}>
-                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                  Create Practice Examination
-                </Button>
-              </div>
-              <QuizzesTab />
-            </div>
-          </motion.div>
-        ) : null}
+        <Composer
+          disabled={!user?.emailVerified}
+          isStreaming={isStreaming || isSubmitting}
+          isEmptyConversation={messages.length === 0}
+          attachments={draftAttachments}
+          attachedDocument={selectedDocument}
+          savedDocuments={studyDocs}
+          uploadingDocuments={uploadingDocuments}
+          retryingDocumentId={retryingDocId}
+          prefillText={prefillText}
+          onPrefillConsumed={() => setPrefillText(undefined)}
+          onFilesSelected={(files) => void handleFilesSelected(files)}
+          onRemoveAttachment={handleRemoveAttachment}
+          onRetryAttachment={(localId) => void handleRetryAttachment(localId)}
+          onSelectSavedDocument={(doc) => {
+            setSelectedDocumentId(doc.id);
+            toast.show({
+              kind: 'info',
+              title: `Attached "${doc.title}"`,
+              description: 'Ask a question below — AWAL will use this document.',
+            });
+          }}
+          onRemoveDocument={() => setSelectedDocumentId(null)}
+          onRetryDocument={(id) => void handleRetryStudyDocument(id)}
+          onDismissUploadingDocument={handleDismissUploadingDocument}
+          onRetryUploadingDocument={handleRetryUploadingDocument}
+          onSend={(content, action) => void handleSend(content, action)}
+          onStop={stop}
+          onOpenLiveVoice={() => {
+            if (!user?.emailVerified) {
+              toast.show({
+                kind: 'error',
+                title: 'Verify your email first',
+                description: 'Verify your email address to start an AWAL Live voice session.',
+              });
+              return;
+            }
+            setLiveVoiceOpen(true);
+          }}
+        />
       </div>
 
       {/* Practice Examination Builder Modal */}
@@ -1908,10 +1504,14 @@ function UnifiedAssistantRouted() {
     { prefill?: string; courseId?: string | null; docId?: string | null } | null | undefined;
 
   const rawView = searchParams.get('view');
-  const initialView: AssistantWorkspaceView =
-    rawView === 'documents' || rawView === 'flashcards' || rawView === 'quizzes' ? rawView : 'chat';
   const initialDocId = searchParams.get('doc') ?? routeState?.docId ?? null;
-  const initialDeckId = searchParams.get('deckId') ?? null;
+  const legacyPrefill =
+    routeState?.prefill ??
+    (rawView === 'flashcards'
+      ? 'Review my previous flashcards'
+      : rawView === 'quizzes'
+        ? 'Quiz me on what I have studied'
+        : undefined);
 
   const handleSyncUrl = useCallback(
     (patch: {
@@ -1920,18 +1520,8 @@ function UnifiedAssistantRouted() {
       docId?: string | null;
       deckId?: string | null;
     }) => {
-      const nextView = patch.view ?? 'chat';
-      const nextParams = new URLSearchParams();
-      if (nextView !== 'chat') nextParams.set('view', nextView);
-      if (nextView === 'documents' && patch.docId) nextParams.set('doc', patch.docId);
-      if (nextView === 'flashcards' && patch.deckId) nextParams.set('deckId', patch.deckId);
-
-      const baseRoute =
-        nextView === 'chat' && patch.conversationId
-          ? `/assistant/${patch.conversationId}`
-          : '/assistant';
-      const qs = nextParams.toString();
-      navigate(path(qs ? `${baseRoute}?${qs}` : baseRoute), { replace: true });
+      const baseRoute = patch.conversationId ? `/assistant/${patch.conversationId}` : '/assistant';
+      navigate(path(baseRoute), { replace: true });
     },
     [navigate, path],
   );
@@ -1943,10 +1533,8 @@ function UnifiedAssistantRouted() {
   return (
     <UnifiedAssistantView
       routeConversationId={conversationId ?? null}
-      initialView={initialView}
       initialDocId={initialDocId}
-      initialDeckId={initialDeckId}
-      initialPrefill={routeState?.prefill}
+      initialPrefill={legacyPrefill}
       initialCourseId={routeState?.courseId ?? null}
       onSyncUrl={handleSyncUrl}
       onExitAssistant={handleExitAssistant}
