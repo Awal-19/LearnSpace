@@ -271,9 +271,9 @@ function UniversityDashboardPage() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 sm:gap-6">
       {/* Hero Welcome Banner */}
-      <Card className="app-hero-glass specular-rim relative overflow-hidden rounded-[24px] p-4 sm:rounded-[28px] sm:p-7">
+      <Card className="app-hero-glass specular-rim order-1 relative overflow-hidden rounded-[24px] p-4 sm:rounded-[28px] sm:p-7">
         {/* Soft curved translucent RYWB wave ribbons inside right edge */}
         <svg
           aria-hidden="true"
@@ -329,17 +329,25 @@ function UniversityDashboardPage() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link to={path('/assistant')}>
-              <Button size="md" variant="yellow" className="rounded-full px-5">
-                <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                Open Assistant
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+            <Link to={path('/assistant')} className="w-full sm:w-auto">
+              <Button
+                size="md"
+                variant="yellow"
+                className="min-h-[44px] w-full rounded-full px-4 text-xs sm:w-auto sm:px-5 sm:text-sm"
+              >
+                <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">Open Assistant</span>
               </Button>
             </Link>
-            <Link to={path('/focus')}>
-              <Button size="md" variant="whiteOutline" className="rounded-full px-5">
-                <Timer className="h-4 w-4" aria-hidden="true" />
-                Start Focus
+            <Link to={path('/focus')} className="w-full sm:w-auto">
+              <Button
+                size="md"
+                variant="whiteOutline"
+                className="min-h-[44px] w-full rounded-full px-4 text-xs sm:w-auto sm:px-5 sm:text-sm"
+              >
+                <Timer className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">Start Focus</span>
               </Button>
             </Link>
           </div>
@@ -347,7 +355,7 @@ function UniversityDashboardPage() {
       </Card>
 
       {!data.onboardingCompleted && !onboardingHidden ? (
-        <GlassCard className="space-y-4">
+        <GlassCard className="order-3 space-y-4 sm:order-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-base font-semibold text-fg">Getting started</h2>
@@ -422,8 +430,8 @@ function UniversityDashboardPage() {
         </GlassCard>
       ) : null}
 
-      {/* Daily Summary Card */}
-      <GlassCard className="space-y-4">
+      {/* Daily Summary Card (2-column grid on mobile, 5-column on desktop) */}
+      <GlassCard className="order-4 space-y-4 p-4 sm:order-3 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-fg">Daily summary</h2>
@@ -440,12 +448,12 @@ function UniversityDashboardPage() {
           </div>
         </div>
 
-        <StaggerContainer className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+        <StaggerContainer className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-5">
           {/* 1. Hours studied = Blue */}
           <StaggerItem className="flex">
             <Link
               to={path('/focus')}
-              className="liquid-glass-subcard flex-1 rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-md"
+              className="liquid-glass-subcard flex-1 rounded-2xl p-3.5 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-md sm:p-4"
             >
               <div className="flex items-center justify-between text-xs text-muted">
                 <span>Hours studied</span>
@@ -551,7 +559,7 @@ function UniversityDashboardPage() {
           </StaggerItem>
 
           {/* 5. Next exam = Coral Red */}
-          <StaggerItem className="flex">
+          <StaggerItem className="col-span-2 flex lg:col-span-1">
             <Link
               to={path('/exams')}
               className="liquid-glass-subcard flex-1 rounded-2xl border-coral-300/75 bg-coral-50/45 p-4 transition-[transform,border-color,box-shadow] duration-fast hover:-translate-y-0.5 hover:border-coral-400 hover:shadow-md dark:border-coral-500/35 dark:bg-gradient-to-b dark:from-coral-500/[0.08] dark:to-transparent"
@@ -576,10 +584,12 @@ function UniversityDashboardPage() {
       </GlassCard>
 
       {/* Progress Analytics (date range filter, charts, best study hours, weak topics) */}
-      <ProgressAnalyticsSection />
+      <div className="order-5 sm:order-4">
+        <ProgressAnalyticsSection />
+      </div>
 
       {/* Next Class & Today's Schedule */}
-      <Card className="p-5 sm:p-6 space-y-4">
+      <Card className="order-6 space-y-4 p-4 sm:order-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
@@ -721,7 +731,7 @@ function UniversityDashboardPage() {
       </Card>
 
       {/* Exam Countdowns */}
-      <Card className="p-5 sm:p-6 space-y-4">
+      <Card className="order-7 space-y-4 p-4 sm:order-6 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-coral-100 text-accentRed dark:bg-coral-500/20 dark:text-accentRed">
@@ -794,8 +804,8 @@ function UniversityDashboardPage() {
       </Card>
 
       {/* Main Two-Column Activity */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="flex flex-col justify-between p-5 sm:p-6 space-y-4">
+      <div className="order-9 grid gap-5 sm:order-7 sm:gap-6 lg:grid-cols-2">
+        <Card className="flex flex-col justify-between space-y-4 p-4 sm:p-6">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -918,7 +928,7 @@ function UniversityDashboardPage() {
 
       {/* Community Activity Card */}
       {data.communitySummary ? (
-        <GlassCard className="p-5 space-y-3">
+        <GlassCard className="order-8 space-y-3 p-4 sm:order-7 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-fg">Course Community</h2>
@@ -974,37 +984,45 @@ function UniversityDashboardPage() {
         </GlassCard>
       ) : null}
 
-      {/* Quick Launch Learning Hub */}
-      <div className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-          Quick Actions &amp; Learning Tools
-        </h2>
-        <StaggerContainer className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Quick Launch Learning Hub (2-col grid right under greeting on mobile; bottom section on desktop) */}
+      <div className="order-2 space-y-2.5 sm:order-8 sm:space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            Quick Access &amp; Learning Tools
+          </h2>
+        </div>
+        <StaggerContainer className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-3">
           {quickTools.map((item) => {
             const Icon = item.icon;
             return (
-              <StaggerItem key={item.to}>
+              <StaggerItem key={item.to} className="flex">
                 <Link
                   to={path(item.to)}
-                  className={`group flex items-center gap-3.5 rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md ${
+                  className={`group flex w-full flex-col items-start gap-2.5 rounded-2xl p-3.5 transition-[transform,border-color,box-shadow] duration-fast ease-soft hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center sm:gap-3.5 sm:p-4 ${
                     item.bright
                       ? 'glass-white hover:border-highlightYellow'
                       : 'border border-line/80 bg-surface/90 shadow-sm hover:border-primary-400 dark:border-onPrimary/14 dark:bg-surface/82'
                   }`}
                 >
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.accent}`}
-                  >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
+                  <div className="flex w-full items-center justify-between sm:w-auto">
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-fast group-hover:scale-105 ${item.accent}`}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-muted/60 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:text-primary-600 dark:group-hover:text-primary-400 sm:hidden"
+                      aria-hidden="true"
+                    />
+                  </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-fg group-hover:text-primary-600 dark:group-hover:text-primary-400">
+                    <p className="truncate text-sm font-semibold text-fg group-hover:text-primary-600 dark:group-hover:text-primary-400">
                       {item.label}
                     </p>
-                    <p className="mt-0.5 text-xs text-muted">{item.desc}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-muted">{item.desc}</p>
                   </div>
                   <ChevronRight
-                    className="h-4 w-4 shrink-0 text-muted/60 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:text-primary-600 dark:group-hover:text-primary-400"
+                    className="hidden h-4 w-4 shrink-0 text-muted/60 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:text-primary-600 dark:group-hover:text-primary-400 sm:block"
                     aria-hidden="true"
                   />
                 </Link>

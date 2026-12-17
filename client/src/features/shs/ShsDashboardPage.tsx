@@ -298,7 +298,7 @@ export function ShsDashboardPage() {
         </div>
       ) : null}
       {/* 1. SHS Greeting & Encouraging Hero */}
-      <Card className="app-hero-warm specular-rim relative overflow-hidden rounded-[28px] p-5 sm:p-6">
+      <Card className="app-hero-warm specular-rim relative overflow-hidden rounded-[24px] p-4 sm:rounded-[28px] sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
             {user ? (
@@ -328,17 +328,27 @@ export function ShsDashboardPage() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Link to={path('/chat')}>
-              <Button type="button" size="md" variant="yellow" className="rounded-full px-5">
-                <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                Ask AWAL
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+            <Link to={path('/chat')} className="w-full sm:w-auto">
+              <Button
+                type="button"
+                size="md"
+                variant="yellow"
+                className="min-h-[44px] w-full rounded-full px-4 text-xs sm:w-auto sm:px-5 sm:text-sm"
+              >
+                <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">Ask AWAL</span>
               </Button>
             </Link>
-            <Link to={path('/exams')}>
-              <Button type="button" size="md" variant="whiteOutline" className="rounded-full px-5">
-                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                Start Mock Exam
+            <Link to={path('/exams')} className="w-full sm:w-auto">
+              <Button
+                type="button"
+                size="md"
+                variant="whiteOutline"
+                className="min-h-[44px] w-full rounded-full px-4 text-xs sm:w-auto sm:px-5 sm:text-sm"
+              >
+                <ClipboardCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">Start Mock Exam</span>
               </Button>
             </Link>
           </div>
