@@ -161,11 +161,15 @@ export function documentsRouter({ documents, env, isEmailVerified }: DocumentsRo
         res.redirect(302, content.redirectUrl);
         return;
       }
+      const canInline =
+        !isDownload &&
+        (content.mimeType === 'application/pdf' || content.mimeType.startsWith('image/'));
       res.setHeader('Content-Type', content.mimeType);
+      res.setHeader('Content-Security-Policy', 'sandbox');
       res.setHeader('Cache-Control', 'private, max-age=300');
       res.setHeader(
         'Content-Disposition',
-        `${isDownload ? 'attachment' : 'inline'}; filename="${safeContentDispositionFilename(content.filename, 'document')}"`,
+        `${canInline ? 'inline' : 'attachment'}; filename="${safeContentDispositionFilename(content.filename, 'document')}"`,
       );
       res.send(content.bytes);
     }),

@@ -394,6 +394,9 @@ function UniversityDashboardPage() {
           <StaggerContainer className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             {(
               [
+                ...(user && !user.programme && !user.institutionName
+                  ? ([['Complete your academic profile', '/profile', false]] as const)
+                  : []),
                 ['Add a course', '/courses', Boolean(data.onboardingSteps?.hasCourse)],
                 ['Create your first note', '/notes', Boolean(data.onboardingSteps?.hasNote)],
                 [

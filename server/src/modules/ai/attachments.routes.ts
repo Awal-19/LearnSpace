@@ -98,11 +98,15 @@ export function attachmentsRouter({
         res.redirect(302, signedUrl);
         return;
       }
+      const canInline =
+        !isDownload &&
+        (attachment.mimeType === 'application/pdf' || attachment.mimeType.startsWith('image/'));
       res.setHeader('Content-Type', attachment.mimeType);
+      res.setHeader('Content-Security-Policy', 'sandbox');
       res.setHeader('Cache-Control', 'private, max-age=300');
       res.setHeader(
         'Content-Disposition',
-        `${isDownload ? 'attachment' : 'inline'}; filename="${safeContentDispositionFilename(attachment.originalName, 'attachment')}"`,
+        `${canInline ? 'inline' : 'attachment'}; filename="${safeContentDispositionFilename(attachment.originalName, 'attachment')}"`,
       );
       res.send(buffer);
     }),

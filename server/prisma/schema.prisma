@@ -85,6 +85,11 @@ enum UsageFeature {
 enum LearnerType {
   university
   shs
+  teacher_training
+  nursing_training
+  midwifery_training
+  health_training
+  other_college
 }
 
 enum AgeGroup {
@@ -500,6 +505,10 @@ model User {
   lastLoginAt             DateTime?             @db.Timestamptz(3)
   onboardingCompleted     Boolean               @default(false)
   learnerType             LearnerType           @default(university)
+  country                 String?               @db.VarChar(80)
+  institutionName         String?               @db.VarChar(150)
+  department              String?               @db.VarChar(120)
+  academicPeriod          String?               @db.VarChar(40)
   schoolYear              String?               @db.VarChar(20)
   schoolName              String?               @db.VarChar(120)
   ageGroup                AgeGroup              @default(adult_18_plus)
@@ -2747,4 +2756,23 @@ model StudyRoomUsageDaily {
   @@id([userId, day])
   @@index([day])
   @@map("study_room_usage_daily")
+}
+
+model AcademicInstitution {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category    LearnerType
+  country     String      @default("Ghana") @db.VarChar(80)
+  name        String      @db.VarChar(150)
+  shortName   String?     @db.VarChar(40)
+  departments String[]    @default([])
+  programmes  String[]    @default([])
+  levels      String[]    @default([])
+  periods     String[]    @default([])
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@unique([category, country, name])
+  @@index([category, country, isActive])
+  @@map("academic_institutions")
 }

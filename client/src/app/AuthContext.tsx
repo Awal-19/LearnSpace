@@ -12,6 +12,8 @@ import { setPendingVerifyEmail } from '../features/auth/pendingVerify';
 import { ApiError, request, setAccessToken, setRefreshHandler } from '../lib/apiClient';
 import type { AvatarConfig } from '../features/profile/avatarTypes';
 
+import type { InstitutionCategory } from './institutionCatalog';
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -36,7 +38,11 @@ export interface AuthUser {
   isFirstVisit?: boolean;
   lastLoginAt?: string | null;
   onboardingCompleted?: boolean;
-  learnerType?: 'university' | 'shs';
+  learnerType?: InstitutionCategory;
+  country?: string | null;
+  institutionName?: string | null;
+  department?: string | null;
+  academicPeriod?: string | null;
   schoolYear?: string | null;
   schoolName?: string | null;
   ageGroup?: 'adult_18_plus' | 'under_18';

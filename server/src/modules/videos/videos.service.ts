@@ -112,7 +112,8 @@ export function createVideosService(deps: VideosServiceDeps) {
         minSeconds: opts.minSeconds,
         maxSeconds: opts.maxSeconds,
         isSearchResult: opts.isSearchResult,
-        learnerScope: opts.learnerScope,
+        learnerScope:
+          opts.learnerScope === 'shs' ? 'shs' : opts.learnerScope ? 'university' : undefined,
         blocklist,
       }),
     );

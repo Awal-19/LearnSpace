@@ -4,8 +4,14 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useAuth, type AuthUser } from '../../app/AuthContext';
 import { useExperience } from '../../app/experience';
+import {
+  getInstitutionCategoryConfig,
+  INSTITUTION_CATEGORIES,
+  type InstitutionCategory,
+} from '../../app/institutionCatalog';
 import { Button, Card, Input, Textarea, useToast } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
+import { AcademicProfileFields } from '../auth/AcademicProfileFields';
 
 const profileSchema = z.object({
   name: z
@@ -13,10 +19,14 @@ const profileSchema = z.object({
     .trim()
     .min(1, 'Name is required')
     .max(100, 'Name must be 100 characters or fewer'),
+  learnerType: z.enum(INSTITUTION_CATEGORIES),
+  country: z.string().trim().max(80, 'Country must be 80 characters or fewer'),
+  institutionName: z.string().trim().max(150, 'Institution must be 150 characters or fewer'),
+  department: z.string().trim().max(120, 'Department must be 120 characters or fewer'),
   studentId: z.string().trim().max(50, 'Student ID must be 50 characters or fewer'),
   programme: z.string().trim().max(120, 'Programme must be 120 characters or fewer'),
   level: z.string().trim().max(30, 'Level must be 30 characters or fewer'),
-  university: z.string().trim().max(120, 'University must be 120 characters or fewer'),
+  academicPeriod: z.string().trim().max(40, 'Academic period must be 40 characters or fewer'),
   bio: z.string().trim().max(500, 'Bio must be 500 characters or fewer'),
 });
 
@@ -25,10 +35,14 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 function toFormValues(user: AuthUser): ProfileFormValues {
   return {
     name: user.name ?? '',
+    learnerType: user.learnerType ?? 'university',
+    country: user.country ?? 'Ghana',
+    institutionName: user.institutionName ?? user.university ?? user.schoolName ?? '',
+    department: user.department ?? '',
     studentId: user.studentId ?? '',
     programme: user.programme ?? '',
-    level: user.level ?? '',
-    university: user.university ?? '',
+    level: user.level ?? user.schoolYear ?? '',
+    academicPeriod: user.academicPeriod ?? '',
     bio: user.bio ?? '',
   };
 }
@@ -44,6 +58,7 @@ export function ProfileDetailsForm() {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -57,6 +72,8 @@ export function ProfileDetailsForm() {
   if (!user) return null;
 
   const bioLength = (watch('bio') ?? '').length;
+  const currentLearnerType = (watch('learnerType') ?? 'university') as InstitutionCategory;
+  const categoryCfg = getInstitutionCategoryConfig(currentLearnerType);
 
   const onSubmit = async (values: ProfileFormValues) => {
     setServerError(null);
@@ -65,10 +82,17 @@ export function ProfileDetailsForm() {
         method: 'PATCH',
         body: {
           name: values.name,
-          studentId: values.studentId || null,
+          learnerType: values.learnerType,
+          country: values.country || null,
+          institutionName: values.institutionName || null,
+          university: values.learnerType === 'shs' ? null : values.institutionName || null,
+          schoolName: values.learnerType === 'shs' ? values.institutionName || null : null,
+          department: categoryCfg.showDepartment ? values.department || null : null,
+          studentId: categoryCfg.showStudentId ? values.studentId || null : null,
           programme: values.programme || null,
           level: values.level || null,
-          university: values.university || null,
+          schoolYear: values.learnerType === 'shs' ? values.level || null : null,
+          academicPeriod: values.academicPeriod || null,
           bio: values.bio || null,
         },
       });
@@ -102,35 +126,38 @@ export function ProfileDetailsForm() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Full name" error={errors.name?.message} {...register('name')} />
-          {!exp.isShs ? (
+          {categoryCfg.showStudentId ? (
             <Input
-              label={exp.labels.studentId}
+              label={categoryCfg.studentIdLabel}
               placeholder="e.g. 10928374"
               error={errors.studentId?.message}
               {...register('studentId')}
             />
           ) : null}
-          <Input
-            label="Programme"
-            placeholder={exp.isShs ? 'e.g. General Science' : 'e.g. BSc Computer Science'}
-            error={errors.programme?.message}
-            {...register('programme')}
-          />
-          <Input
-            label={exp.labels.level}
-            placeholder={exp.isShs ? 'e.g. SHS 2' : 'e.g. Level 300'}
-            error={errors.level?.message}
-            {...register('level')}
-          />
         </div>
 
-        <Input
-          label={exp.labels.institution}
-          placeholder={
-            exp.isShs ? 'e.g. Dormaa Ahenkro Senior High' : 'e.g. University of Cape Coast'
-          }
-          error={errors.university?.message}
-          {...register('university')}
+        <AcademicProfileFields
+          values={{
+            learnerType: currentLearnerType,
+            country: watch('country') ?? 'Ghana',
+            institutionName: watch('institutionName') ?? '',
+            department: watch('department') ?? '',
+            programme: watch('programme') ?? '',
+            level: watch('level') ?? '',
+            academicPeriod: watch('academicPeriod') ?? '',
+          }}
+          onChange={(patch) => {
+            const opts = { shouldDirty: true, shouldValidate: true } as const;
+            if (patch.learnerType !== undefined) setValue('learnerType', patch.learnerType, opts);
+            if (patch.country !== undefined) setValue('country', patch.country, opts);
+            if (patch.institutionName !== undefined)
+              setValue('institutionName', patch.institutionName, opts);
+            if (patch.department !== undefined) setValue('department', patch.department, opts);
+            if (patch.programme !== undefined) setValue('programme', patch.programme, opts);
+            if (patch.level !== undefined) setValue('level', patch.level, opts);
+            if (patch.academicPeriod !== undefined)
+              setValue('academicPeriod', patch.academicPeriod, opts);
+          }}
         />
 
         <div>

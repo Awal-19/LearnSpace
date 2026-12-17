@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { LearnerType, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import type { LLMProvider } from '../../lib/llm/provider';
 import { computeSm2Review, formatIntervalHint } from '../study/study.sm2';
@@ -272,7 +272,7 @@ export async function generateAndSaveChatFlashcards(params: {
   documentId?: string | null;
   documentTitle?: string | null;
   courseId?: string | null;
-  learnerType: 'university' | 'shs';
+  learnerType: LearnerType;
   intent: FlashcardIntent;
   signal?: AbortSignal;
 }): Promise<{
@@ -294,8 +294,23 @@ export async function generateAndSaveChatFlashcards(params: {
     signal,
   } = params;
 
+  const audienceLabel =
+    learnerType === 'shs'
+      ? 'Ghana SHS'
+      : learnerType === 'teacher_training'
+        ? 'teacher training college'
+        : learnerType === 'nursing_training'
+          ? 'nursing training college'
+          : learnerType === 'midwifery_training'
+            ? 'midwifery training college'
+            : learnerType === 'health_training'
+              ? 'health training college'
+              : learnerType === 'other_college'
+                ? 'tertiary/professional college'
+                : 'university';
+
   const systemPrompt = [
-    `You are AWAL, LearnSpace's AI study assistant for ${learnerType === 'shs' ? 'Ghana SHS' : 'university'} students.`,
+    `You are AWAL, LearnSpace's AI study assistant for ${audienceLabel} students.`,
     `Generate exactly ${intent.count} high-quality study flashcards as STRICT JSON only (no prose outside JSON).`,
     'Schema: {"title": "Concise deck title", "leadIn": "One short friendly intro sentence.", "cards": [{"front": "Clear question or term", "back": "Concise, accurate answer or explanation", "topic": "Subtopic name"}]}',
     'Rules:',

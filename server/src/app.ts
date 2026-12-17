@@ -63,6 +63,7 @@ import { videosRouter } from './modules/videos/videos.routes';
 import type { VideosService } from './modules/videos/videos.service';
 import { roomsRouter } from './modules/rooms/rooms.routes';
 import type { RoomsService } from './modules/rooms/rooms.service';
+import { institutionsRouter } from './modules/institutions/institutions.routes';
 
 export interface AppDeps extends HealthDeps {
   auth?: AuthService;
@@ -297,6 +298,7 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
     });
   }
 
+  app.use(API_PREFIX, institutionsRouter(deps.dashboardPrisma, env.JWT_SECRET));
   if (deps.auth) {
     app.use(API_PREFIX, authRouter(deps.auth, env));
   }

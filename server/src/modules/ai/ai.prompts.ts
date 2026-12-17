@@ -70,14 +70,72 @@ You are speaking aloud with a student in a natural, real-time voice conversation
   - Student: "I don't understand that." -> "No problem. Let's take it slowly. I'll explain it in a simpler way."
   - Student: "What is software engineering?" -> "Software engineering is the process of designing, building, testing, and maintaining reliable software in an organized way, rather than just writing quick code."`;
 
-export function buildUniversitySystemPrompt(responseStyle: ResponseStyle = 'normal'): string {
+export interface StudentAcademicContext {
+  learnerType?: string | null;
+  country?: string | null;
+  institutionName?: string | null;
+  department?: string | null;
+  programme?: string | null;
+  level?: string | null;
+  academicPeriod?: string | null;
+}
+
+const CATEGORY_AI_GUIDANCE: Record<string, string> = {
+  university:
+    'The student is in a university programme. Tailor explanations, worked examples, and practice questions to university-level academic rigor and their specific programme.',
+  teacher_training:
+    'The student is a Teacher Training College trainee. Support education courses (educational psychology, curriculum studies, teaching methods, classroom assessment, and Supported Teaching in Schools / teaching practice) as well as their subject specialism.',
+  nursing_training:
+    'The student is a Nursing Training College trainee. Tailor clinical and foundational explanations to nursing education (anatomy, physiology, pharmacology, pathophysiology, clinical nursing procedures, patient safety, and ward rotations) while keeping advice strictly educational.',
+  midwifery_training:
+    'The student is a Midwifery Training College trainee. Tailor explanations and revision support to maternal health, antenatal/intranatal/postnatal care, neonatal care, reproductive health, pharmacology, and midwifery clinical practice, strictly for academic study.',
+  health_training:
+    'The student is at a Health Training Institution. Tailor explanations and revision support to allied health sciences, clinical/diagnostic procedures, pharmacology, laboratory or public health concepts, and field/clinical practicals.',
+  other_college:
+    'The student is at a tertiary or professional college. Tailor explanations, practical examples, and revision exercises to their specific technical, vocational, or professional programme and practical training.',
+};
+
+export function buildInstitutionPersonalisationBlock(
+  profile?: StudentAcademicContext | null,
+): string {
+  if (!profile) return '';
+  const details: string[] = [];
+  if (profile.learnerType)
+    details.push(`Institution category: ${profile.learnerType.replace(/_/g, ' ')}`);
+  if (profile.country) details.push(`Country: ${profile.country}`);
+  if (profile.institutionName) details.push(`Institution: ${profile.institutionName}`);
+  if (profile.department) details.push(`Department / Faculty: ${profile.department}`);
+  if (profile.programme) details.push(`Programme: ${profile.programme}`);
+  if (profile.level) details.push(`Level / Year: ${profile.level}`);
+  if (profile.academicPeriod) details.push(`Academic period: ${profile.academicPeriod}`);
+
+  const guidance = profile.learnerType ? CATEGORY_AI_GUIDANCE[profile.learnerType] : undefined;
+  const parts: string[] = [];
+  if (details.length > 0) {
+    parts.push(`## Student Academic Context\n${details.join(' | ')}`);
+  }
+  if (guidance) {
+    parts.push(`## Institution-Tailored Guidance\n${guidance}`);
+  }
+  return parts.join('\n\n');
+}
+
+export function buildUniversitySystemPrompt(
+  responseStyle: ResponseStyle = 'normal',
+  profile?: StudentAcademicContext | null,
+): string {
   const styleNote =
     responseStyle === 'short'
       ? 'Keep answers concise and direct unless the user explicitly asks for detail.'
       : responseStyle === 'detailed'
         ? 'Give clear, thorough answers only when the question warrants depth; still keep simple definition questions concise and follow explicit user length instructions.'
         : 'Answer naturally, concisely, and directly by default. Let the user’s explicit instructions determine response length and format.';
-  return `${TUTOR_SYSTEM_PROMPT}\n\n## Response Length Guidance\n${styleNote}`;
+  const sections = [TUTOR_SYSTEM_PROMPT, `## Response Length Guidance\n${styleNote}`];
+  const personalisation = buildInstitutionPersonalisationBlock(profile);
+  if (personalisation) {
+    sections.push(personalisation);
+  }
+  return sections.join('\n\n');
 }
 
 const ACTION_PREFIX: Record<AiAction, string> = {

@@ -1,5 +1,13 @@
 import { z } from 'zod';
 import { passwordSchema } from '../../lib/password';
+import {
+  INSTITUTION_CATEGORIES,
+  type InstitutionCategory,
+} from '../institutions/institutionCatalog';
+
+const learnerTypeEnum = z.enum(
+  INSTITUTION_CATEGORIES as [InstitutionCategory, ...InstitutionCategory[]],
+);
 
 function optionalProfileText(max: number) {
   return z
@@ -20,8 +28,12 @@ export const updateProfileSchema = z
     level: optionalProfileText(30),
     university: optionalProfileText(120),
     bio: optionalProfileText(500),
-    learnerType: z.enum(['university', 'shs']).optional(),
-    schoolYear: z.union([z.enum(['SHS 1', 'SHS 2', 'SHS 3']), z.null()]).optional(),
+    learnerType: learnerTypeEnum.optional(),
+    country: optionalProfileText(80),
+    institutionName: optionalProfileText(150),
+    department: optionalProfileText(120),
+    academicPeriod: optionalProfileText(40),
+    schoolYear: optionalProfileText(20),
     schoolName: optionalProfileText(120),
   })
   .strict();

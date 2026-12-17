@@ -3,6 +3,11 @@ import { Bell, Bot, Download, GraduationCap, Palette, ShieldCheck, Timer } from 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/AuthContext';
 import {
+  FALLBACK_CATEGORY_CONFIGS,
+  INSTITUTION_CATEGORIES,
+  type InstitutionCategory,
+} from '../../app/institutionCatalog';
+import {
   readBackdropStrength,
   setBackdropStrength,
   useTheme,
@@ -65,7 +70,7 @@ export function SettingsPage() {
   const [form, setForm] = useState<UserSettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [learnerType, setLearnerType] = useState<'university' | 'shs'>(
+  const [learnerType, setLearnerType] = useState<InstitutionCategory>(
     user?.learnerType ?? 'university',
   );
   const [schoolYear, setSchoolYear] = useState<string>(user?.schoolYear ?? 'SHS 1');
@@ -417,11 +422,14 @@ export function SettingsPage() {
             <span className="font-medium text-fg">Learner type</span>
             <select
               value={learnerType}
-              onChange={(e) => setLearnerType(e.target.value as 'university' | 'shs')}
+              onChange={(e) => setLearnerType(e.target.value as InstitutionCategory)}
               className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg"
             >
-              <option value="university">University student</option>
-              <option value="shs">SHS student (Ghana)</option>
+              {INSTITUTION_CATEGORIES.map((id) => (
+                <option key={id} value={id}>
+                  {FALLBACK_CATEGORY_CONFIGS[id].label}
+                </option>
+              ))}
             </select>
           </label>
           {learnerType === 'shs' ? (
@@ -458,7 +466,7 @@ export function SettingsPage() {
               if (
                 changingType &&
                 !window.confirm(
-                  `Switch to ${learnerType === 'shs' ? 'SHS student' : 'University student'} mode? Your existing courses/subjects will remain intact.`,
+                  `Switch to ${FALLBACK_CATEGORY_CONFIGS[learnerType].label} mode? Your existing courses/subjects will remain intact.`,
                 )
               ) {
                 return;
@@ -466,7 +474,7 @@ export function SettingsPage() {
               setSavingProfile(true);
               try {
                 const updated = await request<{
-                  learnerType?: 'university' | 'shs';
+                  learnerType?: InstitutionCategory;
                   schoolYear?: string | null;
                   schoolName?: string | null;
                 }>('/users/me', {

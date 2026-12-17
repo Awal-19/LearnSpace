@@ -128,11 +128,15 @@ export function requireLearnerType(
     if (!row) {
       throw new AppError('UNAUTHENTICATED');
     }
-    if (row.role !== 'admin' && row.role !== 'super_admin' && row.learnerType !== expected) {
+    const isAllowed =
+      row.role === 'admin' ||
+      row.role === 'super_admin' ||
+      (expected === 'shs' ? row.learnerType === 'shs' : row.learnerType !== 'shs');
+    if (!isAllowed) {
       throw new AppError(
         'FORBIDDEN',
         expected === 'university'
-          ? 'This feature is only available for university accounts.'
+          ? 'This feature is only available for tertiary and college accounts.'
           : 'This feature is only available for SHS accounts.',
       );
     }
@@ -161,6 +165,7 @@ function requireRole(
         role: true,
         status: true,
         emailVerified: true,
+        tokensValidAfter: true,
         suspendedReason: true,
         adminPermissionsJson: true,
       },
@@ -182,6 +187,12 @@ function requireRole(
     }
     if (!user.emailVerified) {
       throw new AppError('EMAIL_NOT_VERIFIED');
+    }
+    if (
+      user.tokensValidAfter &&
+      (!req.user.iat || req.user.iat < Math.floor(user.tokensValidAfter.getTime() / 1000))
+    ) {
+      throw new AppError('UNAUTHENTICATED');
     }
     if (user.role !== 'admin' && user.role !== 'super_admin') {
       throw new AppError('FORBIDDEN');

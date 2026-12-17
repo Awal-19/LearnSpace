@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AiAction } from '@prisma/client';
+import type { AiAction, LearnerType } from '@prisma/client';
 import type { LLMProvider } from '../../lib/llm/provider';
 import { AppError } from '../../lib/errors';
 
@@ -437,7 +437,7 @@ export async function generateStructuredQuizWithRetries(params: {
   llm: LLMProvider;
   userPrompt: string;
   contextMaterial: string;
-  learnerType: 'university' | 'shs';
+  learnerType: LearnerType;
   intent: QuizIntent;
   signal?: AbortSignal;
   onProgress?: (doneCount: number, totalCount: number) => void;
@@ -465,7 +465,13 @@ export async function generateStructuredQuizWithRetries(params: {
   const styleGuide =
     learnerType === 'shs'
       ? 'SHS Student Audience: Write WASSCE-style objective/practice questions using clear, age-appropriate language aligned to SHS curriculum topics.'
-      : 'University Student Audience: Include conceptual and application-based questions as well as core recall.';
+      : learnerType === 'nursing_training' ||
+          learnerType === 'midwifery_training' ||
+          learnerType === 'health_training'
+        ? `Health & Clinical College Audience (${learnerType.replace(/_/g, ' ')}): Include clinical scenario, pathophysiology, pharmacology, and applied practice questions alongside core recall.`
+        : learnerType === 'teacher_training'
+          ? 'Teacher Training College Audience: Include pedagogy, curriculum, classroom assessment, and applied teaching-practice questions alongside core recall.'
+          : 'Tertiary & College Student Audience: Include conceptual and application-based questions as well as core recall.';
 
   const chunkCount = Math.ceil(totalCount / CHUNK_SIZE);
 

@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import {
+  INSTITUTION_CATEGORIES,
+  type InstitutionCategory,
+} from '../institutions/institutionCatalog';
+
+const learnerTypeEnum = z.enum(
+  INSTITUTION_CATEGORIES as [InstitutionCategory, ...InstitutionCategory[]],
+);
 import { passwordSchema } from '../../lib/password';
 
 const emailSchema = z
@@ -36,10 +44,15 @@ export const signupSchema = z
         message: TERMS_CONSENT_REQUIRED_MESSAGE,
       }),
     captchaToken: z.string().trim().max(4096).optional(),
-    learnerType: z.enum(['university', 'shs']).default('university'),
-    schoolYear: z.enum(['SHS 1', 'SHS 2', 'SHS 3']).optional(),
-    schoolName: z.string().trim().max(120).optional(),
+    learnerType: learnerTypeEnum.default('university'),
+    country: z.string().trim().max(80).optional(),
+    institutionName: z.string().trim().max(150).optional(),
+    department: z.string().trim().max(120).optional(),
     programme: z.string().trim().max(120).optional(),
+    level: z.string().trim().max(30).optional(),
+    academicPeriod: z.string().trim().max(40).optional(),
+    schoolYear: z.string().trim().max(20).optional(),
+    schoolName: z.string().trim().max(120).optional(),
     ageGroup: z.enum(['adult_18_plus', 'under_18']).default('adult_18_plus'),
     dateOfBirth: z.string().date().optional(),
     guardianEmail: emailSchema.optional(),
@@ -104,10 +117,15 @@ export const resendOtpSchema = z
   .object({
     email: emailSchema,
     captchaToken: z.string().trim().max(4096).optional(),
-    learnerType: z.enum(['university', 'shs']).default('university'),
-    schoolYear: z.enum(['SHS 1', 'SHS 2', 'SHS 3']).optional(),
-    schoolName: z.string().trim().max(120).optional(),
+    learnerType: learnerTypeEnum.default('university'),
+    country: z.string().trim().max(80).optional(),
+    institutionName: z.string().trim().max(150).optional(),
+    department: z.string().trim().max(120).optional(),
     programme: z.string().trim().max(120).optional(),
+    level: z.string().trim().max(30).optional(),
+    academicPeriod: z.string().trim().max(40).optional(),
+    schoolYear: z.string().trim().max(20).optional(),
+    schoolName: z.string().trim().max(120).optional(),
     ageGroup: z.enum(['adult_18_plus', 'under_18']).default('adult_18_plus'),
     dateOfBirth: z.string().date().optional(),
     guardianEmail: emailSchema.optional(),

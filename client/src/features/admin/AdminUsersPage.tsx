@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Download, Search, Users, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { FALLBACK_CATEGORY_CONFIGS, INSTITUTION_CATEGORIES } from '../../app/institutionCatalog';
 import {
   Avatar,
   Badge,
@@ -188,8 +189,11 @@ export function AdminUsersPage() {
             }}
           >
             <option value="">All learners</option>
-            <option value="university">University</option>
-            <option value="shs">SHS (Ghana)</option>
+            {INSTITUTION_CATEGORIES.map((id) => (
+              <option key={id} value={id}>
+                {FALLBACK_CATEGORY_CONFIGS[id].label}
+              </option>
+            ))}
           </Select>
 
           <Select

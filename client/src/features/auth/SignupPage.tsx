@@ -9,6 +9,7 @@ import { ApiError, request } from '../../lib/apiClient';
 import { LegalDocumentModal } from '../legal/LegalDocumentModal';
 import type { LegalDocumentKind } from '../legal/legalContent';
 import { GoogleButton } from './GoogleButton';
+import { AcademicProfileFields } from './AcademicProfileFields';
 import { setPendingVerifyEmail } from './pendingVerify';
 import { signupSchema, type SignupValues } from './schemas';
 
@@ -46,6 +47,12 @@ export function SignupPage() {
       email: '',
       password: '',
       learnerType: 'university',
+      country: 'Ghana',
+      institutionName: '',
+      department: '',
+      programme: '',
+      level: 'Level 100',
+      academicPeriod: 'Semester 1',
       schoolYear: 'SHS 1',
       ageGroup: 'adult_18_plus',
       dateOfBirth: '',
@@ -60,6 +67,12 @@ export function SignupPage() {
   }
 
   const learnerTypeValue = watch('learnerType', 'university');
+  const countryValue = watch('country', 'Ghana') ?? 'Ghana';
+  const institutionNameValue = watch('institutionName', '') ?? '';
+  const departmentValue = watch('department', '') ?? '';
+  const programmeValue = watch('programme', '') ?? '';
+  const levelValue = watch('level', '') ?? '';
+  const academicPeriodValue = watch('academicPeriod', '') ?? '';
   const ageGroupValue = watch('ageGroup', 'adult_18_plus');
   const passwordValue = watch('password', '');
   const checks = [
@@ -74,7 +87,19 @@ export function SignupPage() {
     try {
       const payload = {
         ...values,
-        schoolYear: values.learnerType === 'shs' ? values.schoolYear : undefined,
+        country: values.country?.trim() || undefined,
+        institutionName: values.institutionName?.trim() || undefined,
+        department:
+          values.learnerType === 'shs' ? undefined : values.department?.trim() || undefined,
+        programme: values.programme?.trim() || undefined,
+        level: values.level?.trim() || undefined,
+        academicPeriod: values.academicPeriod?.trim() || undefined,
+        schoolYear:
+          values.learnerType === 'shs'
+            ? values.level?.trim() || values.schoolYear || 'SHS 1'
+            : undefined,
+        schoolName:
+          values.learnerType === 'shs' ? values.institutionName?.trim() || undefined : undefined,
         dateOfBirth: values.dateOfBirth?.trim() || undefined,
         guardianEmail:
           values.ageGroup === 'under_18' ? values.guardianEmail?.trim() || undefined : undefined,
@@ -145,45 +170,37 @@ export function SignupPage() {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-        <div className="space-y-1.5">
-          <span className="block text-xs font-medium text-fg">I am signing up as</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ['university', 'University student'],
-                ['shs', 'SHS student (Ghana)'],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setValue('learnerType', val)}
-                className={cn(
-                  'rounded-full border px-3 py-2 text-xs font-medium transition-colors',
-                  learnerTypeValue === val
-                    ? 'border-primary-600 bg-primary-600/10 text-primary-700 dark:text-primary-300'
-                    : 'border-line bg-surface2/50 text-muted hover:text-fg',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {learnerTypeValue === 'shs' ? (
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-fg">SHS Year</span>
-            <select
-              {...register('schoolYear')}
-              className="h-10 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-4 text-sm text-fg shadow-sm"
-            >
-              <option value="SHS 1">SHS 1</option>
-              <option value="SHS 2">SHS 2</option>
-              <option value="SHS 3">SHS 3</option>
-            </select>
-          </label>
-        ) : null}
+        <AcademicProfileFields
+          compact
+          values={{
+            learnerType: learnerTypeValue,
+            country: countryValue,
+            institutionName: institutionNameValue,
+            department: departmentValue,
+            programme: programmeValue,
+            level: levelValue,
+            academicPeriod: academicPeriodValue,
+          }}
+          onChange={(patch) => {
+            if (patch.learnerType !== undefined) setValue('learnerType', patch.learnerType);
+            if (patch.country !== undefined) setValue('country', patch.country);
+            if (patch.institutionName !== undefined)
+              setValue('institutionName', patch.institutionName);
+            if (patch.department !== undefined) setValue('department', patch.department);
+            if (patch.programme !== undefined) setValue('programme', patch.programme);
+            if (patch.level !== undefined) {
+              setValue('level', patch.level);
+              if (
+                learnerTypeValue === 'shs' &&
+                (patch.level === 'SHS 1' || patch.level === 'SHS 2' || patch.level === 'SHS 3')
+              ) {
+                setValue('schoolYear', patch.level);
+              }
+            }
+            if (patch.academicPeriod !== undefined)
+              setValue('academicPeriod', patch.academicPeriod);
+          }}
+        />
 
         <div className="space-y-1.5">
           <span className="block text-xs font-medium text-fg">Age confirmation</span>

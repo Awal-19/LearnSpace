@@ -1,3 +1,4 @@
+import type { InstitutionCategory } from '../../../app/institutionCatalog';
 import { API_BASE_URL, ApiError, getAccessToken, request } from '../../../lib/apiClient';
 
 export type LiveVoiceEngine = 'openai_realtime' | 'learnspace_live';
@@ -22,7 +23,7 @@ export interface LiveVoiceSession {
   voice: AwalVoicePreset;
   conversationId: string;
   maxDurationSeconds: number;
-  learnerType: 'university' | 'shs';
+  learnerType: InstitutionCategory;
   serverTranscribeAvailable: boolean;
   selectedDocument: {
     id: string;

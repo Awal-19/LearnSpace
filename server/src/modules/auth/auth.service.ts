@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
-import type { PrismaClient, User, UserRole, UserStatus } from '@prisma/client';
+import type { LearnerType, PrismaClient, User, UserRole, UserStatus } from '@prisma/client';
 import type { Logger } from 'pino';
 import type { Env } from '../../config/env';
 import type { EmailService } from '../../lib/email';
@@ -60,7 +60,11 @@ export interface PublicUser {
   isFirstVisit: boolean;
   lastLoginAt: Date | null;
   onboardingCompleted: boolean;
-  learnerType: 'university' | 'shs';
+  learnerType: LearnerType;
+  country: string | null;
+  institutionName: string | null;
+  department: string | null;
+  academicPeriod: string | null;
   schoolYear: string | null;
   schoolName: string | null;
   ageGroup: 'adult_18_plus' | 'under_18';
@@ -82,6 +86,10 @@ export function toPublicUser(user: User): PublicUser {
       | 'lastLoginAt'
       | 'onboardingCompleted'
       | 'learnerType'
+      | 'country'
+      | 'institutionName'
+      | 'department'
+      | 'academicPeriod'
       | 'schoolYear'
       | 'schoolName'
       | 'ageGroup'
@@ -113,6 +121,10 @@ export function toPublicUser(user: User): PublicUser {
     lastLoginAt: consent.lastLoginAt ?? null,
     onboardingCompleted: Boolean(consent.onboardingCompleted),
     learnerType: consent.learnerType ?? 'university',
+    country: consent.country ?? null,
+    institutionName: consent.institutionName ?? user.university ?? consent.schoolName ?? null,
+    department: consent.department ?? null,
+    academicPeriod: consent.academicPeriod ?? null,
     schoolYear: consent.schoolYear ?? null,
     schoolName: consent.schoolName ?? null,
     ageGroup: consent.ageGroup ?? 'adult_18_plus',
@@ -158,6 +170,30 @@ export interface AuthServiceDeps {
 export function createAuthService(deps: AuthServiceDeps) {
   const { prisma, env, email, logger } = deps;
   const now = deps.now ?? (() => new Date());
+
+  async function issueAdminTwoFactorChallenge(
+    user: User,
+  ): Promise<{ requiresTwoFactor: true; email: string }> {
+    const current = now();
+    const code = String(randomInt(100000, 1000000));
+    const codeHash = hashToken(code);
+    const expiresAt = new Date(current.getTime() + ADMIN_2FA_TTL_MS);
+    await prisma.$transaction([
+      prisma.otpCode.updateMany({
+        where: { userId: user.id, purpose: 'admin_2fa', usedAt: null },
+        data: { usedAt: current },
+      }),
+      prisma.otpCode.create({
+        data: { userId: user.id, purpose: 'admin_2fa', codeHash, expiresAt },
+      }),
+    ]);
+    try {
+      await email.sendOtpEmail({ email: user.email, name: user.name, code });
+    } catch (err) {
+      logger.error({ err, userId: user.id }, 'Failed to send admin 2FA OTP');
+    }
+    return { requiresTwoFactor: true, email: user.email };
+  }
 
   async function issueSession(
     user: User,
@@ -328,10 +364,19 @@ export function createAuthService(deps: AuthServiceDeps) {
           passwordHash,
           emailVerified: false,
           learnerType,
+          country: input.country ?? 'Ghana',
+          institutionName: input.institutionName ?? input.schoolName ?? null,
+          university: learnerType === 'shs' ? null : (input.institutionName ?? null),
+          department: input.department ?? null,
+          academicPeriod: input.academicPeriod ?? null,
           schoolYear: input.schoolYear ?? null,
-          schoolName: input.schoolName ?? null,
+          schoolName:
+            input.schoolName ?? (learnerType === 'shs' ? (input.institutionName ?? null) : null),
           programme: input.programme ?? null,
-          level: learnerType === 'shs' ? (input.schoolYear ?? null) : null,
+          level:
+            learnerType === 'shs'
+              ? (input.level ?? input.schoolYear ?? null)
+              : (input.level ?? null),
           ageGroup,
           dateOfBirth: dobDate,
           guardianConsentStatus,
@@ -503,24 +548,7 @@ export function createAuthService(deps: AuthServiceDeps) {
 
       const isAdmin = user.role === 'admin' || user.role === 'super_admin';
       if (isAdmin && user.twoFactorEnabled) {
-        const code = String(randomInt(100000, 1000000));
-        const codeHash = hashToken(code);
-        const expiresAt = new Date(current.getTime() + ADMIN_2FA_TTL_MS);
-        await prisma.$transaction([
-          prisma.otpCode.updateMany({
-            where: { userId: user.id, purpose: 'admin_2fa', usedAt: null },
-            data: { usedAt: current },
-          }),
-          prisma.otpCode.create({
-            data: { userId: user.id, purpose: 'admin_2fa', codeHash, expiresAt },
-          }),
-        ]);
-        try {
-          await email.sendOtpEmail({ email: user.email, name: user.name, code });
-        } catch (err) {
-          logger.error({ err, userId: user.id }, 'Failed to send admin 2FA OTP');
-        }
-        return { requiresTwoFactor: true, email: user.email };
+        return issueAdminTwoFactorChallenge(user);
       }
 
       await recordLoginHistory(prisma, {
@@ -851,7 +879,7 @@ export function createAuthService(deps: AuthServiceDeps) {
       redirectUri: string,
       meta: SessionMeta,
       expectedNonce?: string,
-    ): Promise<AuthSessionResult> {
+    ): Promise<LoginResult> {
       if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
         throw new AppError('NOT_FOUND');
       }
@@ -1004,6 +1032,11 @@ export function createAuthService(deps: AuthServiceDeps) {
           reason: 'account_suspended',
         });
         throw new AppError('ACCOUNT_SUSPENDED');
+      }
+
+      const isAdmin = user.role === 'admin' || user.role === 'super_admin';
+      if (isAdmin && user.twoFactorEnabled) {
+        return issueAdminTwoFactorChallenge(user);
       }
 
       await recordLoginHistory(prisma, {

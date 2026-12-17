@@ -353,6 +353,13 @@ export function authRouter(
           sessionMeta(req),
           parsed.nonce,
         );
+        if ('requiresTwoFactor' in result && result.requiresTwoFactor) {
+          res.redirect(
+            302,
+            `${env.CLIENT_URL}/login?twoFactor=1&email=${encodeURIComponent(result.email)}`,
+          );
+          return;
+        }
         res.cookie(
           REFRESH_COOKIE_NAME,
           result.rawRefreshToken,

@@ -573,7 +573,19 @@ export function createAiService({
         ? await prisma.user
             .findUnique({
               where: { id: userId },
-              select: { learnerType: true, ageGroup: true, schoolYear: true, programme: true },
+              select: {
+                learnerType: true,
+                ageGroup: true,
+                country: true,
+                institutionName: true,
+                university: true,
+                schoolName: true,
+                department: true,
+                programme: true,
+                level: true,
+                schoolYear: true,
+                academicPeriod: true,
+              },
             })
             .catch(() => null)
         : null;
@@ -596,7 +608,15 @@ export function createAiService({
         : dailyTokenLimit;
       const baseSystemPrompt = isShs
         ? buildShsSystemPrompt(userProfile ?? undefined, responseStyle)
-        : buildUniversitySystemPrompt(responseStyle);
+        : buildUniversitySystemPrompt(responseStyle, {
+            learnerType: userProfile?.learnerType ?? 'university',
+            country: userProfile?.country ?? null,
+            institutionName: userProfile?.institutionName ?? userProfile?.university ?? null,
+            department: userProfile?.department ?? null,
+            programme: userProfile?.programme ?? null,
+            level: userProfile?.level ?? null,
+            academicPeriod: userProfile?.academicPeriod ?? null,
+          });
       const activeSystemPrompt = input.voiceMode
         ? `${baseSystemPrompt}\n\n${SPOKEN_CONVERSATION_ADDENDUM}`
         : baseSystemPrompt;
@@ -1052,7 +1072,7 @@ export function createAiService({
             documentId: selectedStudyDoc?.id ?? null,
             documentTitle: selectedStudyDoc?.title ?? null,
             courseId: convCourseId,
-            learnerType: isShs ? 'shs' : 'university',
+            learnerType: userProfile?.learnerType ?? (isShs ? 'shs' : 'university'),
             intent: flashcardIntent,
             signal,
           });
@@ -1153,7 +1173,7 @@ export function createAiService({
             llm,
             userPrompt: effectiveUserPrompt,
             contextMaterial: contextForQuiz,
-            learnerType: isShs ? 'shs' : 'university',
+            learnerType: userProfile?.learnerType ?? (isShs ? 'shs' : 'university'),
             intent: quizIntent,
             signal,
             onProgress(doneCount, totalCount) {

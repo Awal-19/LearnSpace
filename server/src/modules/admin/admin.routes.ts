@@ -52,6 +52,15 @@ import type { AdminService } from './admin.service';
 import type { VideosService } from '../videos/videos.service';
 import type { RoomsService } from '../rooms/rooms.service';
 import {
+  INSTITUTION_CATEGORIES,
+  INSTITUTION_CATEGORY_CONFIGS,
+  SEEDED_INSTITUTIONS,
+} from '../institutions/institutionCatalog';
+import {
+  updateInstitutionSchema,
+  upsertInstitutionSchema,
+} from '../institutions/institutions.routes';
+import {
   adminEndRoomSchema,
   adminSuspendRoomUserSchema,
   adminUnsuspendRoomUserSchema,
@@ -1585,6 +1594,113 @@ export function adminRouter({ admin, prisma, env, videos, rooms }: AdminRouterDe
       }),
     );
   }
+
+  const manageInstitutions = requirePermission('can_manage_users');
+
+  router.get(
+    '/institutions',
+    manageInstitutions,
+    asyncHandler(async (_req, res) => {
+      const customInstitutions = prisma.academicInstitution?.findMany
+        ? await prisma.academicInstitution.findMany({
+            orderBy: [{ category: 'asc' }, { name: 'asc' }],
+          })
+        : [];
+      res.json({
+        categories: INSTITUTION_CATEGORIES.map((c) => INSTITUTION_CATEGORY_CONFIGS[c]),
+        seededCount: SEEDED_INSTITUTIONS.length,
+        customInstitutions,
+      });
+    }),
+  );
+
+  router.post(
+    '/institutions',
+    manageInstitutions,
+    validate({ body: upsertInstitutionSchema }),
+    asyncHandler(async (req, res) => {
+      const input = req.body as z.infer<typeof upsertInstitutionSchema>;
+      const created = await prisma.academicInstitution.create({
+        data: {
+          category: input.category,
+          country: input.country,
+          name: input.name,
+          shortName: input.shortName ?? null,
+          departments: input.departments,
+          programmes: input.programmes,
+          levels: input.levels,
+          periods: input.periods,
+          isActive: input.isActive,
+        },
+      });
+      await recordAuditLog(prisma, {
+        actorId: req.user!.id,
+        action: 'admin.institution_create',
+        targetType: 'academic_institution',
+        targetId: created.id,
+        ip: req.ip,
+        metadata: { category: created.category, country: created.country, name: created.name },
+      });
+      res.status(201).json(created);
+    }),
+  );
+
+  router.patch(
+    '/institutions/:id',
+    manageInstitutions,
+    validate({ body: updateInstitutionSchema }),
+    asyncHandler(async (req, res) => {
+      const parsedId = uuidParamSchema.safeParse(req.params.id);
+      if (!parsedId.success) throw new AppError('NOT_FOUND', 'Institution not found');
+      const id = parsedId.data;
+      const input = req.body as z.infer<typeof updateInstitutionSchema>;
+      const existing = await prisma.academicInstitution.findUnique({ where: { id } });
+      if (!existing) throw new AppError('NOT_FOUND', 'Institution not found');
+      const updated = await prisma.academicInstitution.update({
+        where: { id },
+        data: {
+          ...(input.category !== undefined ? { category: input.category } : {}),
+          ...(input.country !== undefined ? { country: input.country } : {}),
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.shortName !== undefined ? { shortName: input.shortName ?? null } : {}),
+          ...(input.departments !== undefined ? { departments: input.departments } : {}),
+          ...(input.programmes !== undefined ? { programmes: input.programmes } : {}),
+          ...(input.levels !== undefined ? { levels: input.levels } : {}),
+          ...(input.periods !== undefined ? { periods: input.periods } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        },
+      });
+      await recordAuditLog(prisma, {
+        actorId: req.user!.id,
+        action: 'admin.institution_update',
+        targetType: 'academic_institution',
+        targetId: updated.id,
+        ip: req.ip,
+      });
+      res.json(updated);
+    }),
+  );
+
+  router.delete(
+    '/institutions/:id',
+    manageInstitutions,
+    asyncHandler(async (req, res) => {
+      const parsedId = uuidParamSchema.safeParse(req.params.id);
+      if (!parsedId.success) throw new AppError('NOT_FOUND', 'Institution not found');
+      const id = parsedId.data;
+      const existing = await prisma.academicInstitution.findUnique({ where: { id } });
+      if (!existing) throw new AppError('NOT_FOUND', 'Institution not found');
+      await prisma.academicInstitution.delete({ where: { id } });
+      await recordAuditLog(prisma, {
+        actorId: req.user!.id,
+        action: 'admin.institution_delete',
+        targetType: 'academic_institution',
+        targetId: id,
+        ip: req.ip,
+      });
+      res.status(204).end();
+    }),
+  );
 
   return router;
 }

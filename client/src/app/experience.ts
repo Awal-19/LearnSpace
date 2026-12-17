@@ -17,8 +17,13 @@ import {
 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
+import {
+  FALLBACK_CATEGORY_CONFIGS,
+  INSTITUTION_CATEGORIES,
+  type InstitutionCategory,
+} from './institutionCatalog';
 
-export type LearnerExperienceType = 'university' | 'shs';
+export type LearnerExperienceType = InstitutionCategory;
 
 export interface ExperienceNavItem {
   to: string;
@@ -74,11 +79,46 @@ const ACCOUNT_NAV: ExperienceNavItem[] = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-export const EXPERIENCE_CONFIG: Record<LearnerExperienceType, ExperienceConfig> = {
-  university: {
-    learnerType: 'university',
+const TERTIARY_NAV: ExperienceConfig['nav'] = {
+  mainNav: [
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/courses', label: 'Courses', icon: BookMarked },
+    { to: '/community', label: 'Community', icon: Users },
+    { to: '/assistant', label: 'Assistant', icon: MessageSquare },
+    { to: '/notes', label: 'Notes', icon: BookOpen },
+    { to: '/planner', label: 'Planner', icon: CalendarCheck },
+    { to: '/timetable', label: 'Timetable', icon: CalendarDays },
+    { to: '/exams', label: 'Exams', icon: ClipboardCheck },
+    { to: '/focus', label: 'Focus', icon: Timer },
+    { to: '/grades', label: 'Grades', icon: Award },
+  ],
+  bottomNav: [
+    { to: '/', label: 'Home', icon: Home, end: true },
+    { to: '/courses', label: 'Courses', icon: BookMarked },
+    { to: '/community', label: 'Community', icon: Users },
+    { to: '/assistant', label: 'Assistant', icon: MessageSquare },
+    { to: '/more', label: 'More', icon: MoreHorizontal },
+  ],
+  accountNav: ACCOUNT_NAV,
+};
+
+const TERTIARY_QUICK_ACTIONS: ExperienceConfig['aiQuickActions'] = [
+  { id: 'explain_simple', label: 'Explain simply' },
+  { id: 'example', label: 'Give an example' },
+  { id: 'quiz_me', label: 'Quiz me' },
+  { id: 'summarize', label: 'Summarize' },
+];
+
+function buildTertiaryExperience(
+  learnerType: Exclude<LearnerExperienceType, 'shs'>,
+  workspaceTagline: string,
+  extraLabels?: Partial<ExperienceConfig['labels']>,
+): ExperienceConfig {
+  const cat = FALLBACK_CATEGORY_CONFIGS[learnerType];
+  return {
+    learnerType,
     isShs: false,
-    workspaceTagline: 'AI Study Workspace',
+    workspaceTagline,
     labels: {
       home: 'Dashboard',
       courseSingular: 'Course',
@@ -87,54 +127,52 @@ export const EXPERIENCE_CONFIG: Record<LearnerExperienceType, ExperienceConfig> 
       coursePluralLower: 'courses',
       courseHub: 'Open course hub',
       teacher: 'Lecturer',
-      term: 'Semester',
-      termOptions: [],
-      level: 'Level',
-      levelOptions: ['Level 100', 'Level 200', 'Level 300', 'Level 400'],
+      term: cat.periodLabel,
+      termOptions: cat.defaultPeriods,
+      level: cat.levelLabel,
+      levelOptions: cat.defaultLevels,
       slides: 'Lecture Slides',
       courseNotes: 'Course Notes',
       examPrep: 'Exams',
       recommendedResources: 'Recommended course resources',
-      institution: 'University',
-      studentId: 'Student ID',
+      institution: cat.institutionLabel,
+      studentId: cat.studentIdLabel,
       aiQuizMe: 'Quiz me',
+      ...extraLabels,
     },
     features: {
-      showGpa: true,
-      showCourseCode: true,
-      showCreditHours: true,
+      showGpa: cat.showGpa,
+      showCourseCode: cat.showCourseCode,
+      showCreditHours: cat.showCreditHours,
       showUniversityTimetable: true,
       showCommunity: true,
     },
-    nav: {
-      mainNav: [
-        { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-        { to: '/courses', label: 'Courses', icon: BookMarked },
-        { to: '/community', label: 'Community', icon: Users },
-        { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-        { to: '/notes', label: 'Notes', icon: BookOpen },
-        { to: '/planner', label: 'Planner', icon: CalendarCheck },
-        { to: '/timetable', label: 'Timetable', icon: CalendarDays },
-        { to: '/exams', label: 'Exams', icon: ClipboardCheck },
-        { to: '/focus', label: 'Focus', icon: Timer },
-        { to: '/grades', label: 'Grades', icon: Award },
-      ],
-      bottomNav: [
-        { to: '/', label: 'Home', icon: Home, end: true },
-        { to: '/courses', label: 'Courses', icon: BookMarked },
-        { to: '/community', label: 'Community', icon: Users },
-        { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-        { to: '/more', label: 'More', icon: MoreHorizontal },
-      ],
-      accountNav: ACCOUNT_NAV,
+    nav: TERTIARY_NAV,
+    aiQuickActions: TERTIARY_QUICK_ACTIONS,
+  };
+}
+
+export const EXPERIENCE_CONFIG: Record<LearnerExperienceType, ExperienceConfig> = {
+  university: buildTertiaryExperience('university', 'AI Study Workspace', { termOptions: [] }),
+  teacher_training: buildTertiaryExperience('teacher_training', 'Teacher Education Workspace', {
+    teacher: 'Tutor / Lecturer',
+  }),
+  nursing_training: buildTertiaryExperience('nursing_training', 'Nursing & Clinical Study Space', {
+    teacher: 'Nurse Educator / Preceptor',
+    slides: 'Lecture & Clinical Handouts',
+  }),
+  midwifery_training: buildTertiaryExperience(
+    'midwifery_training',
+    'Midwifery & Maternal Health Space',
+    {
+      teacher: 'Midwifery Educator / Preceptor',
+      slides: 'Lecture & Clinical Handouts',
     },
-    aiQuickActions: [
-      { id: 'explain_simple', label: 'Explain simply' },
-      { id: 'example', label: 'Give an example' },
-      { id: 'quiz_me', label: 'Quiz me' },
-      { id: 'summarize', label: 'Summarize' },
-    ],
-  },
+  ),
+  health_training: buildTertiaryExperience('health_training', 'Health Sciences Study Space', {
+    teacher: 'Tutor / Clinical Instructor',
+  }),
+  other_college: buildTertiaryExperience('other_college', 'College & Professional Study Space'),
   shs: {
     learnerType: 'shs',
     isShs: true,
@@ -201,12 +239,11 @@ export function useExperience(): ExperienceConfig {
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const previewParam = isAdmin ? new URLSearchParams(search).get('preview') : null;
   const effectiveType: LearnerExperienceType =
-    previewParam === 'shs'
-      ? 'shs'
-      : previewParam === 'university'
-        ? 'university'
-        : user?.learnerType === 'shs'
-          ? 'shs'
-          : 'university';
+    previewParam && (INSTITUTION_CATEGORIES as readonly string[]).includes(previewParam)
+      ? (previewParam as LearnerExperienceType)
+      : user?.learnerType &&
+          (INSTITUTION_CATEGORIES as readonly string[]).includes(user.learnerType)
+        ? user.learnerType
+        : 'university';
   return EXPERIENCE_CONFIG[effectiveType];
 }

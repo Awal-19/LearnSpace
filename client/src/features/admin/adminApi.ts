@@ -1,3 +1,4 @@
+import type { InstitutionCategory } from '../../app/institutionCatalog';
 import { ADMIN_API_BASE_URL, downloadFile, request } from '../../lib/apiClient';
 
 export type AdminRange = '7d' | '30d' | '90d' | 'custom';
@@ -1138,7 +1139,7 @@ export interface AdminLiveRoomsOverview {
     id: string;
     name: string;
     email: string;
-    learnerType: 'university' | 'shs';
+    learnerType: InstitutionCategory;
     roomsSuspendedUntil: string | null;
     roomsSuspendedReason: string | null;
   }>;

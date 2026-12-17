@@ -5,6 +5,8 @@
  * Only the separate tint layer and glass panel tokens change between modes.
  */
 
+import type { InstitutionCategory } from './institutionCatalog';
+
 export type BackdropArea = 'university' | 'shs' | 'admin' | 'auth';
 
 export interface BackdropConfig {
@@ -89,7 +91,7 @@ const AUTH_PATHS = new Set([
 
 export function resolveBackdropArea(
   pathname: string,
-  learnerType?: 'university' | 'shs' | null,
+  learnerType?: InstitutionCategory | null,
   isAuthenticated = true,
 ): BackdropArea {
   if (pathname.startsWith('/admin')) return 'admin';

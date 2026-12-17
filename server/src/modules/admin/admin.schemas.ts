@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  INSTITUTION_CATEGORIES,
+  type InstitutionCategory,
+} from '../institutions/institutionCatalog';
 
 export const overviewQuerySchema = z.object({
   range: z.enum(['7d', '30d', '90d', 'custom']).default('30d'),
@@ -12,7 +16,9 @@ export const listUsersQuerySchema = z.object({
   status: z.enum(['active', 'suspended']).optional(),
   verified: z.enum(['true', 'false']).optional(),
   authMethod: z.enum(['email', 'google']).optional(),
-  learnerType: z.enum(['university', 'shs']).optional(),
+  learnerType: z
+    .enum(INSTITUTION_CATEGORIES as [InstitutionCategory, ...InstitutionCategory[]])
+    .optional(),
   consentStatus: z.enum(['not_required', 'pending', 'given', 'withdrawn']).optional(),
   from: z.string().optional(),
   to: z.string().optional(),

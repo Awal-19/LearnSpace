@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INSTITUTION_CATEGORIES } from '../../app/institutionCatalog';
 
 export const passwordPolicy = z
   .string()
@@ -25,8 +26,14 @@ export const signupSchema = z
       .max(100, 'Name must be at most 100 characters'),
     email: z.string().trim().email('Enter a valid email address'),
     password: passwordPolicy,
-    learnerType: z.enum(['university', 'shs']).default('university'),
-    schoolYear: z.enum(['SHS 1', 'SHS 2', 'SHS 3']).optional(),
+    learnerType: z.enum(INSTITUTION_CATEGORIES).default('university'),
+    country: z.string().trim().max(80).optional(),
+    institutionName: z.string().trim().max(150).optional(),
+    department: z.string().trim().max(120).optional(),
+    programme: z.string().trim().max(120).optional(),
+    level: z.string().trim().max(30).optional(),
+    academicPeriod: z.string().trim().max(40).optional(),
+    schoolYear: z.string().trim().max(20).optional(),
     ageGroup: z.enum(['adult_18_plus', 'under_18']).default('adult_18_plus'),
     dateOfBirth: z.string().optional(),
     guardianEmail: z

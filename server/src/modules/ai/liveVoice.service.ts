@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { LearnerType, PrismaClient } from '@prisma/client';
 import type { Logger } from 'pino';
 import type { Env } from '../../config/env';
 import { AppError } from '../../lib/errors';
@@ -21,7 +21,7 @@ export interface LiveVoiceSessionResponse {
   voice: AwalVoicePreset;
   conversationId: string;
   maxDurationSeconds: number;
-  learnerType: 'university' | 'shs';
+  learnerType: LearnerType;
   serverTranscribeAvailable: boolean;
   selectedDocument: {
     id: string;
@@ -93,7 +93,16 @@ const REALTIME_TOOL_ADDENDUM = `
 
 function buildVoiceInstructions(params: {
   isShs: boolean;
-  profile?: { schoolYear?: string | null; programme?: string | null } | null;
+  profile?: {
+    learnerType?: LearnerType | null;
+    country?: string | null;
+    institutionName?: string | null;
+    department?: string | null;
+    programme?: string | null;
+    level?: string | null;
+    academicPeriod?: string | null;
+    schoolYear?: string | null;
+  } | null;
   recentTurns: Array<{ role: 'user' | 'assistant'; content: string }>;
   selectedDocument: {
     title: string;
@@ -103,7 +112,7 @@ function buildVoiceInstructions(params: {
 }): string {
   const basePrompt = params.isShs
     ? buildShsSystemPrompt(params.profile ?? undefined, 'normal')
-    : buildUniversitySystemPrompt('normal');
+    : buildUniversitySystemPrompt('normal', params.profile);
 
   const sections = [basePrompt, `${SPOKEN_CONVERSATION_ADDENDUM}${REALTIME_TOOL_ADDENDUM}`];
 
@@ -177,7 +186,18 @@ export function createLiveVoiceService({
         ? await prisma.user
             .findUnique({
               where: { id: userId },
-              select: { learnerType: true, ageGroup: true, schoolYear: true, programme: true },
+              select: {
+                learnerType: true,
+                ageGroup: true,
+                country: true,
+                institutionName: true,
+                university: true,
+                department: true,
+                programme: true,
+                level: true,
+                academicPeriod: true,
+                schoolYear: true,
+              },
             })
             .catch(() => null)
         : null;
@@ -381,7 +401,7 @@ export function createLiveVoiceService({
                 voice: selectedVoice,
                 conversationId,
                 maxDurationSeconds,
-                learnerType: isShs ? 'shs' : 'university',
+                learnerType: userProfile?.learnerType ?? (isShs ? 'shs' : 'university'),
                 serverTranscribeAvailable,
                 selectedDocument: selectedDocInfo,
                 realtime: {

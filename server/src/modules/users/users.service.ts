@@ -141,20 +141,36 @@ export function createUsersService({ prisma, storage, logger }: UsersServiceDeps
     },
 
     async updateMe(userId, input) {
-      const data: UpdateProfileInput = {};
+      const data: Record<string, unknown> = {};
       if (input.name !== undefined) data.name = input.name;
       if (input.studentId !== undefined) data.studentId = input.studentId;
       if (input.programme !== undefined) data.programme = input.programme;
       if (input.level !== undefined) data.level = input.level;
-      if (input.university !== undefined) data.university = input.university;
+      if (input.university !== undefined) {
+        data.university = input.university;
+        if (input.institutionName === undefined) data.institutionName = input.university;
+      }
+      if (input.institutionName !== undefined) {
+        data.institutionName = input.institutionName;
+        if (input.learnerType === 'shs') {
+          data.schoolName = input.institutionName;
+        } else if (input.university === undefined) {
+          data.university = input.institutionName;
+        }
+      }
+      if (input.country !== undefined) data.country = input.country;
+      if (input.department !== undefined) data.department = input.department;
+      if (input.academicPeriod !== undefined) data.academicPeriod = input.academicPeriod;
       if (input.bio !== undefined) data.bio = input.bio;
       if (input.learnerType !== undefined) data.learnerType = input.learnerType;
       if (input.schoolYear !== undefined) {
         data.schoolYear = input.schoolYear;
-        if (input.schoolYear) data.level = input.schoolYear;
+        if (input.schoolYear && input.level === undefined) data.level = input.schoolYear;
       }
-      if (input.schoolName !== undefined) data.schoolName = input.schoolName;
-      if (input.bio !== undefined) data.bio = input.bio;
+      if (input.schoolName !== undefined) {
+        data.schoolName = input.schoolName;
+        if (input.institutionName === undefined) data.institutionName = input.schoolName;
+      }
 
       const user = await prisma.user.update({
         where: { id: userId },
