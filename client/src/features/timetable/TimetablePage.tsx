@@ -491,7 +491,7 @@ export function TimetablePage() {
           aria-label="Filter timetable by course"
           value={courseFilter}
           onChange={(e) => setCourseFilter(e.target.value)}
-          className="h-9 rounded-xl border border-line bg-surface px-3 text-xs text-fg shadow-sm transition-colors focus:border-primary-500 focus:outline-none"
+          className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-base text-fg shadow-sm transition-colors focus:border-primary-500 focus:outline-none sm:h-9 sm:w-auto sm:text-xs"
         >
           <option value="">All courses</option>
           {courses.map((c) => (

@@ -463,93 +463,175 @@ export function AdminVideosPage() {
                 description="Add a trusted YouTube channel or playlist above to populate student video feeds."
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-line/70 text-[11px] uppercase tracking-wider text-muted">
-                    <tr>
-                      <th className="py-2.5 pr-3">Source</th>
-                      <th className="py-2.5 pr-3">Scope / Target</th>
-                      <th className="py-2.5 pr-3">Videos</th>
-                      <th className="py-2.5 pr-3">Status</th>
-                      <th className="py-2.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line/50">
-                    {sourcesQuery.data.items.map((src) => (
-                      <tr key={src.id} className="hover:bg-onPrimary/[0.04]">
-                        <td className="py-3 pr-3">
-                          <div className="font-semibold text-fg">{src.title}</div>
-                          <div className="text-[11px] text-muted">
+              <>
+                <div className="space-y-3 md:hidden">
+                  {sourcesQuery.data.items.map((src) => (
+                    <div
+                      key={src.id}
+                      className="space-y-2.5 rounded-2xl border border-line/75 bg-surface2/45 p-3.5 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-fg">{src.title}</div>
+                          <div className="truncate text-[11px] text-muted">
                             {src.kind} · {src.youtubeId}
                             {src.suggestedByStudent ? ' · Student suggestion' : ''}
                           </div>
-                          {src.syncError ? (
-                            <div className="mt-0.5 text-[11px] text-danger">{src.syncError}</div>
-                          ) : null}
-                        </td>
-                        <td className="py-3 pr-3">
+                        </div>
+                        <Badge
+                          tone={
+                            src.status === 'approved'
+                              ? 'success'
+                              : src.status === 'blocked'
+                                ? 'danger'
+                                : 'yellow'
+                          }
+                        >
+                          {src.status}
+                        </Badge>
+                      </div>
+                      {src.syncError ? (
+                        <div className="text-[11px] text-danger">{src.syncError}</div>
+                      ) : null}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
                           <Badge tone={src.learnerScope === 'shs' ? 'yellow' : 'primary'}>
                             {src.learnerScope.toUpperCase()}
                           </Badge>
-                          <div className="mt-1 text-muted">
-                            {src.subject?.name ?? src.courseKey ?? 'General'}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-3 tabular-nums text-fg">{src._count?.items ?? 0}</td>
-                        <td className="py-3 pr-3">
-                          <Badge
-                            tone={
-                              src.status === 'approved'
-                                ? 'success'
-                                : src.status === 'blocked'
-                                  ? 'danger'
-                                  : 'yellow'
-                            }
-                          >
-                            {src.status}
-                          </Badge>
-                        </td>
-                        <td className="py-3 text-right">
-                          <div className="inline-flex flex-wrap justify-end gap-1.5">
-                            {src.status !== 'approved' ? (
-                              <Button
-                                size="sm"
-                                variant="yellow"
-                                onClick={() =>
-                                  sourceStatusMutation.mutate({ id: src.id, status: 'approved' })
-                                }
-                              >
-                                Approve
-                              </Button>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                loading={syncMutation.isPending}
-                                onClick={() => syncMutation.mutate(src.id)}
-                              >
-                                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                                Sync
-                              </Button>
-                            )}
-                            {src.status !== 'blocked' ? (
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() =>
-                                  sourceStatusMutation.mutate({ id: src.id, status: 'blocked' })
-                                }
-                              >
-                                Block
-                              </Button>
-                            ) : null}
-                          </div>
-                        </td>
+                          <span className="text-muted">
+                            {src.subject?.name ?? src.courseKey ?? 'General'} ·{' '}
+                            {src._count?.items ?? 0} videos
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {src.status !== 'approved' ? (
+                            <Button
+                              size="sm"
+                              variant="yellow"
+                              onClick={() =>
+                                sourceStatusMutation.mutate({ id: src.id, status: 'approved' })
+                              }
+                            >
+                              Approve
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              loading={syncMutation.isPending}
+                              onClick={() => syncMutation.mutate(src.id)}
+                            >
+                              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                              Sync
+                            </Button>
+                          )}
+                          {src.status !== 'blocked' ? (
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              onClick={() =>
+                                sourceStatusMutation.mutate({ id: src.id, status: 'blocked' })
+                              }
+                            >
+                              Block
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-line/70 text-[11px] uppercase tracking-wider text-muted">
+                      <tr>
+                        <th className="py-2.5 pr-3">Source</th>
+                        <th className="py-2.5 pr-3">Scope / Target</th>
+                        <th className="py-2.5 pr-3">Videos</th>
+                        <th className="py-2.5 pr-3">Status</th>
+                        <th className="py-2.5 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-line/50">
+                      {sourcesQuery.data.items.map((src) => (
+                        <tr key={src.id} className="hover:bg-onPrimary/[0.04]">
+                          <td className="py-3 pr-3">
+                            <div className="font-semibold text-fg">{src.title}</div>
+                            <div className="text-[11px] text-muted">
+                              {src.kind} · {src.youtubeId}
+                              {src.suggestedByStudent ? ' · Student suggestion' : ''}
+                            </div>
+                            {src.syncError ? (
+                              <div className="mt-0.5 text-[11px] text-danger">{src.syncError}</div>
+                            ) : null}
+                          </td>
+                          <td className="py-3 pr-3">
+                            <Badge tone={src.learnerScope === 'shs' ? 'yellow' : 'primary'}>
+                              {src.learnerScope.toUpperCase()}
+                            </Badge>
+                            <div className="mt-1 text-muted">
+                              {src.subject?.name ?? src.courseKey ?? 'General'}
+                            </div>
+                          </td>
+                          <td className="py-3 pr-3 tabular-nums text-fg">
+                            {src._count?.items ?? 0}
+                          </td>
+                          <td className="py-3 pr-3">
+                            <Badge
+                              tone={
+                                src.status === 'approved'
+                                  ? 'success'
+                                  : src.status === 'blocked'
+                                    ? 'danger'
+                                    : 'yellow'
+                              }
+                            >
+                              {src.status}
+                            </Badge>
+                          </td>
+                          <td className="py-3 text-right">
+                            <div className="inline-flex flex-wrap justify-end gap-1.5">
+                              {src.status !== 'approved' ? (
+                                <Button
+                                  size="sm"
+                                  variant="yellow"
+                                  onClick={() =>
+                                    sourceStatusMutation.mutate({ id: src.id, status: 'approved' })
+                                  }
+                                >
+                                  Approve
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  loading={syncMutation.isPending}
+                                  onClick={() => syncMutation.mutate(src.id)}
+                                >
+                                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Sync
+                                </Button>
+                              )}
+                              {src.status !== 'blocked' ? (
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() =>
+                                    sourceStatusMutation.mutate({ id: src.id, status: 'blocked' })
+                                  }
+                                >
+                                  Block
+                                </Button>
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </GlassCard>
         </div>

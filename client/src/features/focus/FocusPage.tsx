@@ -238,7 +238,7 @@ export function FocusPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <Card className="relative overflow-hidden border-primary-200/80 bg-gradient-to-b from-primary-50/70 via-surface to-surface p-6 text-center dark:border-primary-500/20 dark:from-primary-600/10 sm:p-8 space-y-6">
         <div
-          className="inline-flex justify-center gap-1 rounded-xl border border-line bg-surface2/70 p-1"
+          className="inline-flex max-w-full justify-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface2/70 p-1"
           role="tablist"
           aria-label="Timer mode"
         >
@@ -257,7 +257,7 @@ export function FocusPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => switchMode(m.id)}
-                className={`relative rounded-lg px-4 py-1.5 text-sm font-medium transition-colors duration-fast ${
+                className={`relative min-h-[38px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors duration-fast sm:px-4 sm:text-sm ${
                   active ? 'text-primary-600 dark:text-primary-400' : 'text-muted hover:text-fg'
                 }`}
               >
@@ -339,7 +339,7 @@ export function FocusPage() {
                   const picked = (tasksQuery.data?.items ?? []).find((t) => t.id === nextTaskId);
                   if (picked?.courseId) setCourseId(picked.courseId);
                 }}
-                className="h-10 w-full rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+                className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:h-10 sm:text-sm"
               >
                 <option value="">General study</option>
                 {(tasksQuery.data?.items ?? []).map((t) => (

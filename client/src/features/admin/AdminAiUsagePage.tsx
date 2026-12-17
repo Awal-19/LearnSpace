@@ -275,31 +275,53 @@ export function AdminAiUsagePage() {
           {topUsers.length === 0 ? (
             <p className="mt-3 text-sm text-muted">No usage recorded yet.</p>
           ) : (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-line text-xs uppercase text-muted">
-                  <tr>
-                    <th className="py-2">User</th>
-                    <th className="py-2">Requests</th>
-                    <th className="py-2">Tokens</th>
-                    <th className="py-2 text-right">Est. Cost</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line/80">
-                  {topUsers.map((u) => (
-                    <tr key={u.userId} className="transition-colors hover:bg-surface2/40">
-                      <td className="py-2.5">
-                        <p className="font-medium">{u.name}</p>
-                        <p className="text-xs text-muted">{u.email}</p>
-                      </td>
-                      <td className="py-2.5 tabular-nums">{u.requests}</td>
-                      <td className="py-2.5 tabular-nums">{u.tokens.toLocaleString()}</td>
-                      <td className="py-2.5 text-right font-medium tabular-nums">${u.costUsd}</td>
+            <>
+              <div className="mt-3 space-y-2.5 md:hidden">
+                {topUsers.map((u) => (
+                  <div
+                    key={u.userId}
+                    className="rounded-xl border border-line/70 bg-surface2/45 p-3 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-fg">{u.name}</p>
+                        <p className="truncate text-muted">{u.email}</p>
+                      </div>
+                      <span className="shrink-0 font-bold text-fg tabular-nums">${u.costUsd}</span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-muted tabular-nums">
+                      <span>{u.requests} requests</span>
+                      <span>{u.tokens.toLocaleString()} tokens</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-line text-xs uppercase text-muted">
+                    <tr>
+                      <th className="py-2">User</th>
+                      <th className="py-2">Requests</th>
+                      <th className="py-2">Tokens</th>
+                      <th className="py-2 text-right">Est. Cost</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-line/80">
+                    {topUsers.map((u) => (
+                      <tr key={u.userId} className="transition-colors hover:bg-surface2/40">
+                        <td className="py-2.5">
+                          <p className="font-medium">{u.name}</p>
+                          <p className="text-xs text-muted">{u.email}</p>
+                        </td>
+                        <td className="py-2.5 tabular-nums">{u.requests}</td>
+                        <td className="py-2.5 tabular-nums">{u.tokens.toLocaleString()}</td>
+                        <td className="py-2.5 text-right font-medium tabular-nums">${u.costUsd}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </GlassCard>
 

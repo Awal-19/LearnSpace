@@ -242,7 +242,70 @@ export function AdminUsersPage() {
         />
       ) : (
         <GlassCard className="overflow-hidden !p-0">
-          <div className="overflow-x-auto">
+          {/* Mobile Card List */}
+          <div className="divide-y divide-line/80 md:hidden dark:divide-onPrimary/10">
+            {items.map((u) => (
+              <div key={u.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(u.id)}
+                      onChange={() => toggleOne(u.id)}
+                      aria-label={`Select ${u.email}`}
+                      className="h-4 w-4 shrink-0"
+                    />
+                    <Avatar
+                      name={u.name}
+                      size="sm"
+                      className={
+                        u.role === 'super_admin' ? 'ring-2 ring-highlightYellow' : undefined
+                      }
+                    />
+                    <div className="min-w-0">
+                      <Link
+                        to={`/admin/users/${u.id}`}
+                        className="inline-flex max-w-full items-center gap-1 font-semibold text-fg hover:text-primary-600"
+                      >
+                        <span className="truncate">{u.name}</span>
+                        {u.emailVerified ? <VerifiedBadge /> : null}
+                      </Link>
+                      <p className="truncate text-xs text-muted">{u.email}</p>
+                    </div>
+                  </div>
+                  <Link
+                    to={`/admin/users/${u.id}`}
+                    className="inline-flex min-h-[38px] shrink-0 items-center rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-primary-600 hover:bg-primary-50 dark:text-primary-400"
+                  >
+                    Manage
+                  </Link>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <Badge
+                    tone={
+                      u.role === 'super_admin'
+                        ? 'gold'
+                        : u.role === 'admin'
+                          ? 'primary'
+                          : 'whiteGlass'
+                    }
+                  >
+                    {u.role}
+                  </Badge>
+                  <Badge tone={u.status === 'active' ? 'primary' : 'danger'}>{u.status}</Badge>
+                  <Badge tone={u.emailVerified ? 'yellow' : 'coral'}>
+                    {u.emailVerified ? 'Verified' : 'Unverified'}
+                  </Badge>
+                  <span className="ml-auto text-[11px] text-muted capitalize tabular-nums">
+                    {u.authMethod} · {new Date(u.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 border-b border-line bg-surface2/80 text-xs uppercase tracking-wider text-muted dark:border-onPrimary/14 dark:bg-onPrimary/[0.08]">
                 <tr>

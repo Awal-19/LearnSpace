@@ -144,7 +144,7 @@ export function CommunityLayout({
               to={path(item.to)}
               end={item.end}
               className={({ isActive }) =>
-                `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
+                `inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
                   isActive
                     ? 'bg-primary-900 text-onPrimary shadow-sm dark:bg-highlightYellow dark:text-onYellow'
                     : 'border border-line bg-surface text-muted hover:bg-surface2 hover:text-fg'

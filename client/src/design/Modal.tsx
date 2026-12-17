@@ -45,7 +45,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
       onClose={onClose}
       aria-labelledby={titleId}
       className={cn(
-        'w-[calc(100%-2rem)] rounded-2xl border border-[rgb(var(--glass-border))] bg-surface p-0 text-fg shadow-lg dark:border-onPrimary/20',
+        'max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[rgb(var(--glass-border))] bg-surface p-0 text-fg shadow-lg dark:border-onPrimary/20 sm:w-[calc(100%-2rem)]',
         !className?.includes('max-w-') && 'max-w-md',
         'backdrop:bg-primary-950/70 backdrop:backdrop-blur-sm',
         className,
@@ -57,7 +57,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
         animate="animate"
         variants={modalCardVariants}
       >
-        <div className="flex items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 bg-surface p-4 pb-2 sm:p-6 sm:pb-0">
           <h2 id={titleId} className="text-lg">
             {title}
           </h2>
@@ -65,12 +65,12 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="-m-2 rounded-md p-2 text-muted transition-colors hover:bg-surface2 hover:text-fg"
+            className="-m-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface2 hover:text-fg"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="p-5 sm:p-6">{children}</div>
+        <div className="p-4 pt-3 sm:p-6">{children}</div>
       </motion.div>
     </dialog>
   );

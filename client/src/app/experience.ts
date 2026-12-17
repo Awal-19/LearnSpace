@@ -120,10 +120,10 @@ export const EXPERIENCE_CONFIG: Record<LearnerExperienceType, ExperienceConfig> 
         { to: '/grades', label: 'Grades', icon: Award },
       ],
       bottomNav: [
-        { to: '/', label: 'Home', icon: LayoutDashboard, end: true },
+        { to: '/', label: 'Home', icon: Home, end: true },
+        { to: '/courses', label: 'Courses', icon: BookMarked },
+        { to: '/community', label: 'Community', icon: Users },
         { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-        { to: '/notes', label: 'Notes', icon: BookOpen },
-        { to: '/planner', label: 'Planner', icon: CalendarCheck },
         { to: '/more', label: 'More', icon: MoreHorizontal },
       ],
       accountNav: ACCOUNT_NAV,
@@ -180,8 +180,8 @@ export const EXPERIENCE_CONFIG: Record<LearnerExperienceType, ExperienceConfig> 
       bottomNav: [
         { to: '/', label: 'Home', icon: Home, end: true },
         { to: '/courses', label: 'Subjects', icon: BookMarked },
+        { to: '/community', label: 'Spaces', icon: Users },
         { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-        { to: '/exams', label: 'Exam Prep', icon: ClipboardCheck },
         { to: '/more', label: 'More', icon: MoreHorizontal },
       ],
       accountNav: ACCOUNT_NAV,

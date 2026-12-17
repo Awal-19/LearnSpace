@@ -55,47 +55,50 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       </header>
 
       {/* Main Responsive Two-Column Split Content */}
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-8 sm:py-8 lg:py-10">
-        <div className="grid items-center gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
-          {/* Left Section — Welcome Introduction & Feature Cards */}
-          <section aria-label="About LearnSpace" className="space-y-6">
-            <div className="space-y-4">
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-5 sm:px-8 sm:py-8 lg:py-10">
+        <div className="grid items-center gap-6 sm:gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
+          {/* Left Section — Welcome Introduction & Feature Cards (below auth form on small login/signup screens so inputs are above the fold) */}
+          <section
+            aria-label="About LearnSpace"
+            className={`space-y-5 sm:space-y-6 ${!isWelcomeRoute ? 'order-2 lg:order-1' : 'order-1'}`}
+          >
+            <div className="space-y-3.5 sm:space-y-4">
               {/* Eyebrow badge */}
-              <div className="inline-flex items-center gap-2 rounded-full border border-onPrimary/30 bg-primary-950/55 px-4 py-1.5 text-xs font-bold tracking-wide text-onPrimary shadow-md backdrop-blur-md">
+              <div className="inline-flex items-center gap-2 rounded-full border border-onPrimary/30 bg-primary-950/55 px-3.5 py-1.5 text-xs font-bold tracking-wide text-onPrimary shadow-md backdrop-blur-md sm:px-4">
                 <span className="h-2 w-2 rounded-full bg-highlightYellow" aria-hidden="true" />
                 <span>Your Smart Learning Companion</span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2.5 sm:space-y-3">
                 {isWelcomeRoute ? (
-                  <h1 className="auth-hero-text-shadow font-display text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-onPrimary sm:text-[46px] xl:text-[52px]">
+                  <h1 className="auth-hero-text-shadow font-display text-3xl font-bold leading-[1.08] tracking-[-0.03em] text-onPrimary sm:text-[46px] xl:text-[52px]">
                     Welcome to <span className="text-highlightYellow">LearnSpace!</span>
                   </h1>
                 ) : (
-                  <h2 className="auth-hero-text-shadow font-display text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-onPrimary sm:text-[46px] xl:text-[52px]">
+                  <h2 className="auth-hero-text-shadow font-display text-3xl font-bold leading-[1.08] tracking-[-0.03em] text-onPrimary sm:text-[46px] xl:text-[52px]">
                     Welcome to <span className="text-highlightYellow">LearnSpace!</span>
                   </h2>
                 )}
 
-                <p className="auth-hero-text-shadow max-w-lg text-base font-semibold leading-relaxed text-onPrimary/95 sm:text-lg">
+                <p className="auth-hero-text-shadow max-w-lg text-sm font-semibold leading-relaxed text-onPrimary/95 sm:text-lg">
                   Access quality learning materials, track your progress and achieve more.
                 </p>
               </div>
             </div>
 
             {/* 3 Glassmorphism Feature Cards (stacked on small phones, 3-across on tablet & desktop) */}
-            <div className="grid gap-3.5 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-3 sm:gap-3.5">
               {featureCards.map(({ icon: Icon, title, description, iconBg }) => (
                 <div
                   key={title}
-                  className="auth-feature-card group rounded-2xl p-4 transition duration-base ease-soft hover:-translate-y-1 hover:shadow-lg"
+                  className="auth-feature-card group rounded-2xl p-3.5 transition duration-base ease-soft hover:-translate-y-1 hover:shadow-lg sm:p-4"
                 >
                   <span
                     className={`inline-flex h-10 w-10 items-center justify-center rounded-xl shadow-sm transition-transform duration-base group-hover:scale-105 ${iconBg}`}
                   >
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <h3 className="mt-3 font-display text-sm font-bold leading-snug text-fg">
+                  <h3 className="mt-2.5 font-display text-sm font-bold leading-snug text-fg sm:mt-3">
                     {title}
                   </h3>
                   <p className="mt-1 text-xs font-medium leading-relaxed text-muted">
@@ -107,8 +110,10 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           </section>
 
           {/* Right Section — Translucent Authentication / Welcome Glass Card */}
-          <main className="flex w-full justify-center lg:justify-end">
-            <div className="auth-form-glass w-full max-w-[440px] rounded-[28px] p-6 sm:p-8">
+          <main
+            className={`flex w-full justify-center lg:justify-end ${!isWelcomeRoute ? 'order-1 lg:order-2' : 'order-2'}`}
+          >
+            <div className="auth-form-glass w-full max-w-[440px] rounded-[24px] p-5 sm:rounded-[28px] sm:p-8">
               {children ?? <Outlet />}
             </div>
           </main>

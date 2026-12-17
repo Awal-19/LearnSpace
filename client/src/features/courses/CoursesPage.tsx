@@ -251,16 +251,16 @@ export function CoursesPage() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-muted" />
+        <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-muted sm:top-3" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, code, lecturer..."
               aria-label="Search courses"
-              className="liquid-glass-subcard h-10 rounded-full pl-10 pr-4 text-sm text-fg placeholder:text-muted/80 transition-colors focus:border-primary-500 focus:outline-none"
+              className="liquid-glass-subcard h-11 w-full rounded-full pl-10 pr-4 text-base text-fg placeholder:text-muted/80 transition-colors focus:border-primary-500 focus:outline-none sm:h-10 sm:text-sm"
             />
           </div>
 
@@ -269,7 +269,7 @@ export function CoursesPage() {
               aria-label="Filter by semester"
               value={semesterFilter}
               onChange={(e) => setSemesterFilter(e.target.value)}
-              className="liquid-glass-subcard h-10 rounded-full px-4 text-sm text-fg transition-colors focus:border-primary-500 focus:outline-none"
+              className="liquid-glass-subcard h-11 w-full rounded-full px-4 text-base text-fg transition-colors focus:border-primary-500 focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
             >
               <option value="">All semesters</option>
               {semesters.map((s) => (

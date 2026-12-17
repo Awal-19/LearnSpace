@@ -130,7 +130,7 @@ function PremiumVoiceOrb({
   return (
     <div
       aria-hidden="true"
-      className="relative flex h-64 w-64 items-center justify-center sm:h-80 sm:w-80"
+      className="relative flex h-52 w-52 shrink-0 items-center justify-center sm:h-72 sm:w-72 md:h-80 md:w-80 landscape:h-40 landscape:w-40 sm:landscape:h-64 sm:landscape:w-64"
     >
       {/* Ambient Outer Glow Aura */}
       <motion.div
@@ -251,7 +251,7 @@ function PremiumVoiceOrb({
         }}
         transition={{ duration: 0.08, ease: MOTION_EASE }}
         className={cn(
-          'relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-full shadow-2xl sm:h-52 sm:w-52',
+          'relative flex h-36 w-36 items-center justify-center overflow-hidden rounded-full shadow-2xl sm:h-52 sm:w-52 landscape:h-28 landscape:w-28 sm:landscape:h-44 sm:landscape:w-44',
           isDormant ? 'opacity-75 grayscale-[35%]' : 'opacity-100',
         )}
         style={{
@@ -425,25 +425,28 @@ export function AwalLiveOverlay({
           />
 
           {/* Minimal Top Bar — Zero Technical Model/Provider Labels */}
-          <header className="relative z-10 flex shrink-0 items-center justify-between gap-3 px-4 py-4 sm:px-8">
-            <div className="flex items-center gap-3">
+          <header
+            className="relative z-10 flex shrink-0 items-center justify-between gap-2 px-3 pb-2.5 pt-3 sm:gap-3 sm:px-8 sm:py-4"
+            style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
+          >
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <BrandLogo variant="lockup" size="sm" badge="LIVE" />
               <span
                 role="status"
                 aria-live="polite"
-                className="inline-flex items-center gap-2 rounded-full border border-line/70 bg-surface/80 px-3 py-1 text-xs font-semibold text-fg shadow-xs backdrop-blur-md dark:border-onPrimary/14 dark:bg-onPrimary/[0.08] dark:text-onPrimary"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line/70 bg-surface/80 px-2.5 py-1 text-xs font-semibold text-fg shadow-xs backdrop-blur-md dark:border-onPrimary/14 dark:bg-onPrimary/[0.08] dark:text-onPrimary sm:gap-2 sm:px-3"
               >
                 <span className={cn('h-2 w-2 rounded-full', presentation.dotClass)} />
                 <span>{displayLabel}</span>
                 {live.elapsedSeconds > 0 ? (
-                  <span className="border-l border-line/70 pl-2 font-mono text-[11px] text-muted tabular-nums dark:border-onPrimary/15">
+                  <span className="border-l border-line/70 pl-1.5 font-mono text-[11px] text-muted tabular-nums dark:border-onPrimary/15 sm:pl-2">
                     {formatDuration(live.elapsedSeconds)}
                   </span>
                 ) : null}
               </span>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-2">
               {studyDocument && studyDocument.status === 'ready' ? (
                 <span
                   title={`Active study document: ${studyDocument.title}`}
@@ -460,16 +463,17 @@ export function AwalLiveOverlay({
                 variant="secondary"
                 pill
                 onClick={() => void handleEndAndReturn()}
-                className="min-h-[40px] px-4 text-xs font-semibold shadow-xs"
+                className="min-h-[44px] px-3 text-xs font-semibold shadow-xs sm:min-h-[40px] sm:px-4"
               >
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Back to chat</span>
+                <span className="hidden sm:inline">Back to chat</span>
+                <span className="sm:hidden">Chat</span>
               </Button>
             </div>
           </header>
 
-          {/* Immersive Full-Canvas Center Stage (No Transcript Sidebar) */}
-          <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
+          {/* Immersive Full-Canvas Center Stage (Responsive to Portrait & Landscape Rotation) */}
+          <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-3 text-center sm:px-6">
             {studyDocument && studyDocument.status === 'ready' ? (
               <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-highlightYellow/55 bg-highlightYellow/15 px-3 py-1 text-xs font-semibold text-fg md:hidden dark:text-onPrimary">
                 <FileText className="h-3.5 w-3.5 text-highlightYellowText dark:text-highlightYellow" />
@@ -565,7 +569,7 @@ export function AwalLiveOverlay({
                 initial="initial"
                 animate="animate"
                 exit="exit"
-                className="relative z-20 mx-auto mb-3 w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-line/80 bg-surface/95 p-5 shadow-2xl backdrop-blur-2xl dark:border-onPrimary/16 dark:bg-primary-950/95"
+                className="relative z-20 mx-auto mb-2 max-h-[58dvh] w-[calc(100%-1.5rem)] max-w-sm overflow-y-auto overscroll-contain rounded-3xl border border-line/80 bg-surface/95 p-4 shadow-2xl backdrop-blur-2xl dark:border-onPrimary/16 dark:bg-primary-950/95 sm:mb-3 sm:p-5"
               >
                 <div className="mb-3.5 flex items-center justify-between">
                   <span className="font-display text-sm font-bold text-fg dark:text-onPrimary">
@@ -575,7 +579,7 @@ export function AwalLiveOverlay({
                     type="button"
                     onClick={() => setDevicesOpen(false)}
                     aria-label="Close audio settings"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-fg"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-fg sm:h-7 sm:w-7"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -593,7 +597,7 @@ export function AwalLiveOverlay({
                       id="awal-live-voice"
                       value={live.voicePreset}
                       onChange={(e) => live.setVoicePreset(e.target.value as AwalVoicePreset)}
-                      className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs font-medium text-fg focus:border-primary-500 focus:outline-none dark:bg-surface2"
+                      className="min-h-[44px] w-full rounded-xl border border-line bg-app px-3 py-2 text-base font-medium text-fg focus:border-primary-500 focus:outline-none dark:bg-surface2 sm:min-h-0 sm:text-xs"
                     >
                       {AWAL_VOICE_PRESETS.map((preset) => (
                         <option key={preset.id} value={preset.id}>
@@ -680,10 +684,10 @@ export function AwalLiveOverlay({
 
           {/* Ultra-Premium Floating Controls Dock */}
           <footer
-            className="relative z-10 flex shrink-0 flex-col items-center gap-2 px-4 pt-2"
-            style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+            className="relative z-10 flex shrink-0 flex-col items-center gap-2 px-3 pt-2 sm:px-4"
+            style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
           >
-            <div className="inline-flex items-center gap-3 rounded-full border border-line/80 bg-surface/85 px-3.5 py-2.5 shadow-xl backdrop-blur-2xl dark:border-onPrimary/16 dark:bg-onPrimary/[0.08]">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-line/80 bg-surface/85 px-2.5 py-2 shadow-xl backdrop-blur-2xl dark:border-onPrimary/16 dark:bg-onPrimary/[0.08] sm:gap-3 sm:px-3.5 sm:py-2.5">
               {/* Mute / Unmute Microphone */}
               <button
                 type="button"

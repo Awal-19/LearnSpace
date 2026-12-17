@@ -107,6 +107,7 @@ interface MessageListProps {
   onRetryLast: () => void;
   onContinueLast?: () => void;
   onSelectStarterPrompt?: (prompt: string) => void;
+  onOpenDocumentAttachment?: (att: MessageAttachment) => void;
 }
 
 function CopyMessageButton({ text }: { text: string }) {
@@ -142,9 +143,11 @@ function CopyMessageButton({ text }: { text: string }) {
 const AuthAttachmentThumb = memo(function AuthAttachmentThumb({
   att,
   onOpenLightbox,
+  onOpenDocument,
 }: {
   att: MessageAttachment;
   onOpenLightbox: (url: string, name: string) => void;
+  onOpenDocument?: (att: MessageAttachment) => void;
 }) {
   const [objectUrl, setObjectUrl] = useState<string | null>(() =>
     att.kind === 'image' ? (getCachedAttachmentPreview(att.id) ?? null) : null,
@@ -211,8 +214,15 @@ const AuthAttachmentThumb = memo(function AuthAttachmentThumb({
   return (
     <button
       type="button"
-      onClick={() => void handleDownload()}
-      className="inline-flex items-center gap-2 rounded-xl border border-line/80 bg-surface px-3 py-1.5 text-xs text-fg shadow-sm transition-colors hover:border-primary-300 hover:bg-primary-50/40 dark:bg-surface2"
+      onClick={() => {
+        if (onOpenDocument) {
+          onOpenDocument(att);
+        } else {
+          void handleDownload();
+        }
+      }}
+      title={onOpenDocument ? `Open ${att.originalName}` : `Download ${att.originalName}`}
+      className="inline-flex items-center gap-2 rounded-xl border border-line/80 bg-surface px-3 py-1.5 text-xs text-fg shadow-sm transition-colors hover:border-primary-400 hover:bg-primary-50/40 dark:bg-surface2"
     >
       <FileText
         className="h-3.5 w-3.5 shrink-0 text-primary-600 dark:text-primary-400"
@@ -220,7 +230,9 @@ const AuthAttachmentThumb = memo(function AuthAttachmentThumb({
       />
       <span className="max-w-[150px] truncate font-medium">{att.originalName}</span>
       <span className="text-muted">({formatBytes(att.sizeBytes)})</span>
-      <Download className="h-3 w-3 shrink-0 text-muted" aria-hidden="true" />
+      {!onOpenDocument ? (
+        <Download className="h-3 w-3 shrink-0 text-muted" aria-hidden="true" />
+      ) : null}
     </button>
   );
 });
@@ -233,10 +245,12 @@ const UserMessageBubble = memo(function UserMessageBubble({
   msg,
   user,
   onOpenLightbox,
+  onOpenDocumentAttachment,
 }: {
   msg: ChatMessage;
   user: { name: string; avatarUrl?: string | null } | null | undefined;
   onOpenLightbox: (url: string, name: string) => void;
+  onOpenDocumentAttachment?: (att: MessageAttachment) => void;
 }) {
   const reduced = useReducedMotion();
   return (
@@ -246,11 +260,16 @@ const UserMessageBubble = memo(function UserMessageBubble({
       animate="animate"
       className="flex items-start justify-end gap-3"
     >
-      <div className="max-w-[85%] space-y-2.5 sm:max-w-[76%]">
+      <div className="max-w-[90%] space-y-2 sm:max-w-[76%] sm:space-y-2.5">
         {msg.attachments && msg.attachments.length > 0 ? (
           <div className="flex flex-wrap justify-end gap-2">
             {msg.attachments.map((att) => (
-              <AuthAttachmentThumb key={att.id} att={att} onOpenLightbox={onOpenLightbox} />
+              <AuthAttachmentThumb
+                key={att.id}
+                att={att}
+                onOpenLightbox={onOpenLightbox}
+                onOpenDocument={onOpenDocumentAttachment}
+              />
             ))}
           </div>
         ) : null}
@@ -455,6 +474,7 @@ export function MessageList({
   onRetryLast,
   onContinueLast,
   onSelectStarterPrompt,
+  onOpenDocumentAttachment,
 }: MessageListProps) {
   const { user } = useAuth();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -642,9 +662,9 @@ export function MessageList({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8"
+        className="flex-1 overflow-y-auto px-3 py-4 sm:px-8 sm:py-8"
       >
-        <div className="mx-auto max-w-3xl space-y-7 pb-6">
+        <div className="mx-auto max-w-3xl space-y-5 pb-6 sm:space-y-7">
           {messages.map((msg, index) => {
             const isLast = index === messages.length - 1;
             if (msg.role === 'user') {
@@ -654,6 +674,7 @@ export function MessageList({
                   msg={msg}
                   user={user}
                   onOpenLightbox={handleOpenLightbox}
+                  onOpenDocumentAttachment={onOpenDocumentAttachment}
                 />
               );
             }

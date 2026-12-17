@@ -87,18 +87,22 @@ export function attachmentsRouter({
       const parsedId = uuidSchema.safeParse(req.params.id ?? '');
       if (!parsedId.success) throw new AppError('NOT_FOUND', 'Attachment not found');
 
+      const forceBytes = req.query.mode === 'bytes' || req.query.download === '1';
+      const isDownload = req.query.download === '1';
       const { attachment, signedUrl, buffer } = await attachments.getContent(
         req.user!.id,
         parsedId.data,
+        { forceBytes },
       );
-      if (signedUrl) {
+      if (signedUrl && !forceBytes) {
         res.redirect(302, signedUrl);
         return;
       }
       res.setHeader('Content-Type', attachment.mimeType);
+      res.setHeader('Cache-Control', 'private, max-age=300');
       res.setHeader(
         'Content-Disposition',
-        `${attachment.kind === 'image' ? 'inline' : 'attachment'}; filename="${safeContentDispositionFilename(attachment.originalName, 'attachment')}"`,
+        `${isDownload ? 'attachment' : 'inline'}; filename="${safeContentDispositionFilename(attachment.originalName, 'attachment')}"`,
       );
       res.send(buffer);
     }),

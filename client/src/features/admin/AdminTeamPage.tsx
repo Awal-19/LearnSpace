@@ -165,148 +165,276 @@ export function AdminTeamPage() {
         {teamQuery.isLoading ? (
           <Skeleton className="h-48 rounded-2xl" />
         ) : (
-          <DataTable>
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-line bg-surface2/80 text-xs uppercase tracking-wider text-muted dark:border-onPrimary/14 dark:bg-onPrimary/[0.08]">
-                <tr>
-                  <th className="px-4 py-3">Admin</th>
-                  <th className="px-4 py-3">Role &amp; Status</th>
-                  <th className="px-4 py-3">Last Login / IP</th>
-                  <th className="px-4 py-3">Actions Taken</th>
-                  <th className="px-4 py-3">Permissions</th>
-                  <th className="px-4 py-3 text-right">Controls</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line dark:divide-onPrimary/10">
-                {members.map((m) => {
-                  const isSelf = m.id === user?.id;
-                  return (
-                    <tr
-                      key={m.id}
-                      className="align-top bg-surface/65 transition-colors even:bg-primary-50/35 hover:bg-primary-50/80 dark:bg-onPrimary/[0.02] dark:even:bg-onPrimary/[0.06] dark:hover:bg-onPrimary/[0.12]"
-                    >
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-fg">{m.name}</p>
-                        <p className="text-xs text-muted">{m.email}</p>
-                      </td>
-                      <td className="px-4 py-3 space-y-1">
-                        <div className="flex flex-wrap gap-1.5">
-                          <Badge tone={m.role === 'super_admin' ? 'gold' : 'primary'}>
-                            {m.role}
-                          </Badge>
-                          <Badge tone={m.status === 'active' ? 'whiteGlass' : 'danger'}>
-                            {m.status}
-                          </Badge>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted">
-                        <p>{m.lastLoginAt ? new Date(m.lastLoginAt).toLocaleString() : 'Never'}</p>
-                        <p>{m.lastLoginIp ?? '—'}</p>
-                      </td>
-                      <td className="px-4 py-3 tabular-nums">{m.actionsCount}</td>
-                      <td className="px-4 py-3">
-                        {m.role === 'super_admin' ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-primary-600">
-                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            Full access
-                          </span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1.5">
-                            {PERMISSION_LABELS.map(({ key, label }) => {
-                              const enabled = m.permissions[key] !== false;
-                              return (
-                                <button
-                                  key={key}
-                                  type="button"
-                                  onClick={() => void togglePermission(m, key)}
-                                  className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
-                                    enabled
-                                      ? 'border-primary-500/40 bg-primary-500/10 text-primary-600'
-                                      : 'border-line bg-surface2 text-muted line-through'
-                                  }`}
-                                >
-                                  {label}
-                                </button>
+          <>
+            {/* Mobile Admin Team Cards */}
+            <div className="space-y-3 md:hidden">
+              {members.map((m) => {
+                const isSelf = m.id === user?.id;
+                return (
+                  <GlassCard key={m.id} className="space-y-3 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-fg">{m.name}</p>
+                        <p className="truncate text-muted">{m.email}</p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap gap-1">
+                        <Badge tone={m.role === 'super_admin' ? 'gold' : 'primary'}>{m.role}</Badge>
+                        <Badge tone={m.status === 'active' ? 'whiteGlass' : 'danger'}>
+                          {m.status}
+                        </Badge>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-muted">
+                      <span>
+                        Last login:{' '}
+                        {m.lastLoginAt ? new Date(m.lastLoginAt).toLocaleDateString() : 'Never'}
+                      </span>
+                      <span className="tabular-nums">{m.actionsCount} actions</span>
+                    </div>
+
+                    {m.role === 'super_admin' ? (
+                      <span className="inline-flex items-center gap-1 font-medium text-primary-600 dark:text-primary-400">
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        Full access
+                      </span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {PERMISSION_LABELS.map(({ key, label }) => {
+                          const enabled = m.permissions[key] !== false;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => void togglePermission(m, key)}
+                              className={`min-h-[32px] rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                                enabled
+                                  ? 'border-primary-500/40 bg-primary-500/10 text-primary-600 dark:text-primary-300'
+                                  : 'border-line bg-surface2 text-muted line-through'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {isSelf ? (
+                      <p className="text-muted">Current account</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5 border-t border-line/60 pt-2.5">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            void handleRoleToggle(m, m.role === 'admin' ? 'super_admin' : 'admin')
+                          }
+                        >
+                          {m.role === 'admin' ? 'Promote' : 'Demote'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            void runWithStepUp(async () => {
+                              await updateAdminUserStatus(
+                                m.id,
+                                m.status === 'active' ? 'suspended' : 'active',
+                                'Updated from Team / Admins',
                               );
-                            })}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {isSelf ? (
-                          <span className="text-xs text-muted">Current account</span>
-                        ) : (
-                          <div className="flex flex-wrap justify-end gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                void handleRoleToggle(
-                                  m,
-                                  m.role === 'admin' ? 'super_admin' : 'admin',
-                                )
-                              }
-                            >
-                              {m.role === 'admin' ? 'Promote' : 'Demote'}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                void runWithStepUp(async () => {
-                                  await updateAdminUserStatus(
-                                    m.id,
-                                    m.status === 'active' ? 'suspended' : 'active',
-                                    'Updated from Team / Admins',
-                                  );
-                                  await qc.invalidateQueries({
-                                    queryKey: ['admin', 'super', 'team'],
-                                  });
-                                })
-                              }
-                            >
-                              {m.status === 'active' ? 'Suspend' : 'Reactivate'}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() =>
-                                void runWithStepUp(async () => {
-                                  await forceLogoutAdminUser(m.id);
-                                  toast.show({ kind: 'success', title: 'Sessions revoked' });
-                                })
-                              }
-                            >
-                              Force logout
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() =>
-                                void runWithStepUp(async () => {
-                                  await triggerAdminUserReset(m.id);
-                                  toast.show({ kind: 'success', title: 'Password reset sent' });
-                                })
-                              }
-                            >
-                              Reset PW
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() => void handleRoleToggle(m, 'student')}
-                            >
-                              Remove access
-                            </Button>
-                          </div>
-                        )}
-                      </td>
+                              await qc.invalidateQueries({ queryKey: ['admin', 'super', 'team'] });
+                            })
+                          }
+                        >
+                          {m.status === 'active' ? 'Suspend' : 'Reactivate'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            void runWithStepUp(async () => {
+                              await forceLogoutAdminUser(m.id);
+                              toast.show({ kind: 'success', title: 'Sessions revoked' });
+                            })
+                          }
+                        >
+                          Force logout
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            void runWithStepUp(async () => {
+                              await triggerAdminUserReset(m.id);
+                              toast.show({ kind: 'success', title: 'Password reset sent' });
+                            })
+                          }
+                        >
+                          Reset PW
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => void handleRoleToggle(m, 'student')}
+                        >
+                          Remove access
+                        </Button>
+                      </div>
+                    )}
+                  </GlassCard>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block">
+              <DataTable>
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-line bg-surface2/80 text-xs uppercase tracking-wider text-muted dark:border-onPrimary/14 dark:bg-onPrimary/[0.08]">
+                    <tr>
+                      <th className="px-4 py-3">Admin</th>
+                      <th className="px-4 py-3">Role &amp; Status</th>
+                      <th className="px-4 py-3">Last Login / IP</th>
+                      <th className="px-4 py-3">Actions Taken</th>
+                      <th className="px-4 py-3">Permissions</th>
+                      <th className="px-4 py-3 text-right">Controls</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </DataTable>
+                  </thead>
+                  <tbody className="divide-y divide-line dark:divide-onPrimary/10">
+                    {members.map((m) => {
+                      const isSelf = m.id === user?.id;
+                      return (
+                        <tr
+                          key={m.id}
+                          className="align-top bg-surface/65 transition-colors even:bg-primary-50/35 hover:bg-primary-50/80 dark:bg-onPrimary/[0.02] dark:even:bg-onPrimary/[0.06] dark:hover:bg-onPrimary/[0.12]"
+                        >
+                          <td className="px-4 py-3">
+                            <p className="font-medium text-fg">{m.name}</p>
+                            <p className="text-xs text-muted">{m.email}</p>
+                          </td>
+                          <td className="px-4 py-3 space-y-1">
+                            <div className="flex flex-wrap gap-1.5">
+                              <Badge tone={m.role === 'super_admin' ? 'gold' : 'primary'}>
+                                {m.role}
+                              </Badge>
+                              <Badge tone={m.status === 'active' ? 'whiteGlass' : 'danger'}>
+                                {m.status}
+                              </Badge>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-muted">
+                            <p>
+                              {m.lastLoginAt ? new Date(m.lastLoginAt).toLocaleString() : 'Never'}
+                            </p>
+                            <p>{m.lastLoginIp ?? '—'}</p>
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">{m.actionsCount}</td>
+                          <td className="px-4 py-3">
+                            {m.role === 'super_admin' ? (
+                              <span className="inline-flex items-center gap-1 text-xs text-primary-600">
+                                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                Full access
+                              </span>
+                            ) : (
+                              <div className="flex flex-wrap gap-1.5">
+                                {PERMISSION_LABELS.map(({ key, label }) => {
+                                  const enabled = m.permissions[key] !== false;
+                                  return (
+                                    <button
+                                      key={key}
+                                      type="button"
+                                      onClick={() => void togglePermission(m, key)}
+                                      className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
+                                        enabled
+                                          ? 'border-primary-500/40 bg-primary-500/10 text-primary-600'
+                                          : 'border-line bg-surface2 text-muted line-through'
+                                      }`}
+                                    >
+                                      {label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {isSelf ? (
+                              <span className="text-xs text-muted">Current account</span>
+                            ) : (
+                              <div className="flex flex-wrap justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() =>
+                                    void handleRoleToggle(
+                                      m,
+                                      m.role === 'admin' ? 'super_admin' : 'admin',
+                                    )
+                                  }
+                                >
+                                  {m.role === 'admin' ? 'Promote' : 'Demote'}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() =>
+                                    void runWithStepUp(async () => {
+                                      await updateAdminUserStatus(
+                                        m.id,
+                                        m.status === 'active' ? 'suspended' : 'active',
+                                        'Updated from Team / Admins',
+                                      );
+                                      await qc.invalidateQueries({
+                                        queryKey: ['admin', 'super', 'team'],
+                                      });
+                                    })
+                                  }
+                                >
+                                  {m.status === 'active' ? 'Suspend' : 'Reactivate'}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    void runWithStepUp(async () => {
+                                      await forceLogoutAdminUser(m.id);
+                                      toast.show({ kind: 'success', title: 'Sessions revoked' });
+                                    })
+                                  }
+                                >
+                                  Force logout
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    void runWithStepUp(async () => {
+                                      await triggerAdminUserReset(m.id);
+                                      toast.show({ kind: 'success', title: 'Password reset sent' });
+                                    })
+                                  }
+                                >
+                                  Reset PW
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() => void handleRoleToggle(m, 'student')}
+                                >
+                                  Remove access
+                                </Button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </DataTable>
+            </div>
+          </>
         )}
 
         {invites.length > 0 && (

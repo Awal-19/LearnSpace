@@ -1,5 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, FilePlus2, FolderPlus, Layers, Search, Sparkles, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  FilePlus2,
+  FolderPlus,
+  Layers,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
@@ -51,6 +60,7 @@ export function NotesPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [activeNoteId, setActiveNoteId] = useState<string | null>(routeNoteId ?? null);
+  const [mobileShowEditor, setMobileShowEditor] = useState<boolean>(Boolean(routeNoteId));
   const [newCourseName, setNewCourseName] = useState('');
   const [creatingCourse, setCreatingCourse] = useState(false);
   const [courseError, setCourseError] = useState<string | null>(null);
@@ -72,6 +82,7 @@ export function NotesPage() {
   useEffect(() => {
     if (routeNoteId) {
       setActiveNoteId(routeNoteId);
+      setMobileShowEditor(true);
     }
   }, [routeNoteId]);
 
@@ -205,6 +216,7 @@ export function NotesPage() {
         },
       });
       setActiveNoteId(created.id);
+      setMobileShowEditor(true);
       setTitle(created.title);
       setBody(created.body);
       setCourseId(created.courseId ?? '');
@@ -332,8 +344,8 @@ export function NotesPage() {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[270px_1fr]">
-      <div className="space-y-4">
+    <div className="grid gap-5 lg:grid-cols-[270px_1fr] lg:gap-6">
+      <div className={mobileShowEditor && activeNote ? 'hidden space-y-4 lg:block' : 'space-y-4'}>
         <Card className="p-4 space-y-4">
           <Button type="button" className="w-full" onClick={() => void handleCreateNote()}>
             <FilePlus2 className="h-4 w-4" aria-hidden="true" />
@@ -467,8 +479,11 @@ export function NotesPage() {
               <button
                 key={n.id}
                 type="button"
-                onClick={() => setActiveNoteId(n.id)}
-                className={`w-full rounded-lg p-2.5 text-left transition-colors ${
+                onClick={() => {
+                  setActiveNoteId(n.id);
+                  setMobileShowEditor(true);
+                }}
+                className={`min-h-[44px] w-full rounded-lg p-2.5 text-left transition-colors ${
                   n.id === activeNoteId
                     ? 'bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300'
                     : 'hover:bg-surface2'
@@ -489,15 +504,21 @@ export function NotesPage() {
         </Card>
       </div>
 
-      <div>
+      <div className={mobileShowEditor || !activeNote ? 'min-w-0' : 'hidden min-w-0 lg:block'}>
         {!activeNote ? (
-          <Card className="p-10">
+          <Card className="p-6 sm:p-10">
             <EmptyState
               icon={BookOpen}
               title="Select or create a note"
               description="Organize your lecture notes by course, search them anytime, and summarize them with AI."
               action={
-                <Button type="button" onClick={() => void handleCreateNote()}>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setMobileShowEditor(true);
+                    void handleCreateNote();
+                  }}
+                >
                   Create your first note
                 </Button>
               }
@@ -510,8 +531,18 @@ export function NotesPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={MOTION_FAST}
           >
-            <Card className="p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <Card className="space-y-4 p-4 sm:p-6">
+              <div className="flex items-center justify-between border-b border-line/60 pb-2.5 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileShowEditor(false)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-primary-600 transition-colors hover:bg-surface2 dark:text-primary-400"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>All notes</span>
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"

@@ -17,6 +17,7 @@ import { ApiError, request } from '../../lib/apiClient';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
 import { listCourses } from '../courses/coursesApi';
+import { DocumentViewerModal, type DocumentViewerTarget } from '../documents/DocumentViewerModal';
 import {
   createConversation,
   deleteChatAttachment,
@@ -63,6 +64,8 @@ function ChatPageView({
   const qc = useQueryClient();
 
   const [search, setSearch] = useState('');
+  const [viewerTarget, setViewerTarget] = useState<DocumentViewerTarget | null>(null);
+  const [composerFocusSignal, setComposerFocusSignal] = useState(0);
   const [courseFilter, setCourseFilter] = useState('');
   const [pendingCourseId, setPendingCourseId] = useState<string>(initialCourseId ?? '');
   const [prefillText, setPrefillText] = useState<string | undefined>(initialPrefill);
@@ -1172,6 +1175,15 @@ function ChatPageView({
             }}
             onContinueLast={() => void handleSend('Continue from where you stopped.', null)}
             onSelectStarterPrompt={(prompt) => void handleSend(prompt, null)}
+            onOpenDocumentAttachment={(att) =>
+              setViewerTarget({
+                contentUrl: att.url,
+                title: att.originalName,
+                originalName: att.originalName,
+                mimeType: att.mimeType,
+                sizeBytes: att.sizeBytes,
+              })
+            }
           />
         )}
 
@@ -1181,16 +1193,36 @@ function ChatPageView({
           isEmptyConversation={messages.length === 0}
           attachments={draftAttachments}
           prefillText={prefillText}
+          focusSignal={composerFocusSignal}
           onPrefillConsumed={() => setPrefillText(undefined)}
           onFilesSelected={(files) => void handleFilesSelected(files)}
           onRemoveAttachment={handleRemoveAttachment}
           onRetryAttachment={(localId) => void handleRetryAttachment(localId)}
+          onPreviewAttachment={(att) =>
+            setViewerTarget({
+              contentUrl: att.uploaded?.url,
+              localFile: att.file,
+              title: att.file.name,
+              originalName: att.file.name,
+              mimeType: att.uploaded?.mimeType || att.file.type || 'application/octet-stream',
+              sizeBytes: att.file.size,
+            })
+          }
           onSend={(content, action) => void handleSend(content, action)}
           onStop={stop}
           responseStyle={responseStyle}
           onResponseStyleChange={handleResponseStyleChange}
         />
       </div>
+
+      <DocumentViewerModal
+        target={viewerTarget}
+        onClose={() => setViewerTarget(null)}
+        onAskAwal={() => {
+          setViewerTarget(null);
+          setComposerFocusSignal((n) => n + 1);
+        }}
+      />
     </div>
   );
 }

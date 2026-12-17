@@ -266,6 +266,7 @@ export interface AttachmentsService {
   getContent(
     userId: string,
     attachmentId: string,
+    opts?: { forceBytes?: boolean },
   ): Promise<{ attachment: MessageAttachment; signedUrl: string | null; buffer?: Buffer }>;
   deleteAttachment(userId: string, attachmentId: string): Promise<void>;
   deleteConversationAttachments(conversationId: string): Promise<void>;
@@ -378,11 +379,13 @@ export function createAttachmentsService({
       return row;
     },
 
-    async getContent(userId, attachmentId) {
+    async getContent(userId, attachmentId, opts) {
       const attachment = await this.getOwnedAttachment(userId, attachmentId);
-      const signedUrl = storage.getSignedAttachmentUrl(attachment.storageKey, attachment.kind);
-      if (signedUrl) {
-        return { attachment, signedUrl };
+      if (!opts?.forceBytes) {
+        const signedUrl = storage.getSignedAttachmentUrl(attachment.storageKey, attachment.kind);
+        if (signedUrl) {
+          return { attachment, signedUrl };
+        }
       }
       const buffer = await storage.readAttachmentBytes(
         attachment.storageKey,

@@ -232,8 +232,8 @@ export function GradesPage() {
       </StaggerContainer>
 
       {/* GPA Trend Chart */}
-      <Card className="p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card className="min-w-0 space-y-4 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600/10 text-primary-600 dark:text-primary-400">
               <TrendingUp className="h-4 w-4" aria-hidden="true" />
@@ -247,14 +247,14 @@ export function GradesPage() {
           <div
             role="tablist"
             aria-label="Grades workspace views"
-            className="inline-flex rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
+            className="inline-flex max-w-full overflow-x-auto rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
           >
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'transcript'}
               onClick={() => setTab('transcript')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
                 tab === 'transcript'
                   ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
                   : 'text-muted hover:text-fg'
@@ -268,7 +268,7 @@ export function GradesPage() {
               role="tab"
               aria-selected={tab === 'whatif'}
               onClick={() => setTab('whatif')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
                 tab === 'whatif'
                   ? 'bg-surface text-primary-600 shadow-sm dark:text-primary-400'
                   : 'text-muted hover:text-fg'

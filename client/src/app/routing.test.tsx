@@ -80,11 +80,22 @@ describe('route protection (T-AUTH-15)', () => {
       status: 'authenticated',
       user: { id: 'u1', email: 'a@b.co', name: 'Test User', emailVerified: true, avatarUrl: null },
     });
-    // No permanent global left sidebar or bottom nav on initial render
+    // No permanent global left sidebar on initial render; mobile BottomNav is present
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+    const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' });
+    expect(mobileNav).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Your profile' })).toBeInTheDocument();
+
+    // Opening the "More" bottom sheet reveals secondary study tools and account links
+    await user.click(screen.getByRole('button', { name: 'More destinations' }));
+    const moreDialog = await screen.findByRole('dialog', {
+      name: 'More LearnSpace destinations',
+    });
+    expect(moreDialog).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Admin Console' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close more menu' }));
 
     // Clicking the workspace menu button reveals all main sections on demand
     const menuBtn = screen.getByRole('button', { name: 'Open navigation menu' });

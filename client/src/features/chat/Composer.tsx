@@ -88,6 +88,9 @@ interface ComposerProps {
   onSelectSavedDocument?: (doc: ComposerStudyDocument) => void;
   onRemoveDocument?: () => void;
   onRetryDocument?: (id: string) => void;
+  onPreviewDocument?: (doc: ComposerStudyDocument) => void;
+  onPreviewAttachment?: (att: DraftAttachment) => void;
+  focusSignal?: number;
   onDismissUploadingDocument?: (localId: string) => void;
   onRetryUploadingDocument?: (localId: string) => void;
   onSend: (content: string, action: AiAction | null) => void;
@@ -151,15 +154,18 @@ const StudyDocumentAttachmentCard = memo(function StudyDocumentAttachmentCard({
   retrying,
   onRemove,
   onRetry,
+  onPreview,
 }: {
   doc: ComposerStudyDocument;
   retrying?: boolean;
   onRemove?: () => void;
   onRetry?: (id: string) => void;
+  onPreview?: (doc: ComposerStudyDocument) => void;
 }) {
   const reduced = useReducedMotion();
   const isProcessing = doc.status === 'uploaded' || doc.status === 'extracting';
   const isFailed = doc.status === 'failed';
+  const isClickable = Boolean(onPreview && !isFailed);
   const { label, Icon, toneClass } = getFileTypeMeta(doc.originalName || doc.title, doc.mimeType);
 
   const unitLabel = doc.type === 'slides' ? 'slide' : 'page';
@@ -171,6 +177,12 @@ const StudyDocumentAttachmentCard = memo(function StudyDocumentAttachmentCard({
         ? `${label} · ${doc.pageCount} ${unitLabel}${doc.pageCount === 1 ? '' : 's'}`
         : `${label} · ${formatBytes(doc.sizeBytes)}`;
 
+  const handleOpenPreview = () => {
+    if (isClickable) {
+      onPreview?.(doc);
+    }
+  };
+
   return (
     <motion.div
       layout="position"
@@ -179,16 +191,30 @@ const StudyDocumentAttachmentCard = memo(function StudyDocumentAttachmentCard({
       exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 2 }}
       transition={MOTION_FAST}
       data-testid="composer-document-attachment"
-      className={`group relative flex h-14 max-w-[270px] items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-xs shadow-xs transition-colors ${
+      role={isClickable ? 'button' : undefined}
+      tabIndex={isClickable ? 0 : undefined}
+      aria-label={isClickable ? `Open ${doc.title}` : undefined}
+      title={isClickable ? `Open ${doc.title}` : doc.title}
+      onClick={handleOpenPreview}
+      onKeyDown={(e) => {
+        if (!isClickable || e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleOpenPreview();
+        }
+      }}
+      className={`group relative flex h-14 max-w-[calc(100%-0.25rem)] items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-xs shadow-xs transition-all sm:max-w-[270px] ${
         isFailed
           ? 'border-danger/50 bg-danger/10 text-danger'
-          : 'border-line/85 bg-surface/95 text-fg dark:border-onPrimary/16 dark:bg-surface2/90'
+          : isClickable
+            ? 'cursor-pointer border-line/85 bg-surface/95 text-fg hover:border-primary-400/80 hover:bg-surface hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:border-onPrimary/16 dark:bg-surface2/90 dark:hover:border-primary-400/50 dark:hover:bg-surface2'
+            : 'border-line/85 bg-surface/95 text-fg dark:border-onPrimary/16 dark:bg-surface2/90'
       }`}
     >
       <div
-        className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-          isFailed ? 'bg-danger/15 text-danger' : toneClass
-        }`}
+        className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
+          isClickable ? 'group-hover:scale-[1.03]' : ''
+        } ${isFailed ? 'bg-danger/15 text-danger' : toneClass}`}
       >
         {isProcessing ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -220,7 +246,10 @@ const StudyDocumentAttachmentCard = memo(function StudyDocumentAttachmentCard({
             disabled={retrying}
             aria-label={`Retry processing ${doc.title}`}
             title="Retry processing"
-            onClick={() => onRetry(doc.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRetry(doc.id);
+            }}
             className="inline-flex h-6 w-6 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/15 disabled:opacity-40"
           >
             <RotateCcw
@@ -234,7 +263,10 @@ const StudyDocumentAttachmentCard = memo(function StudyDocumentAttachmentCard({
             type="button"
             aria-label={`Remove ${doc.title}`}
             title="Remove document"
-            onClick={onRemove}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove();
+            }}
             className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-fg dark:hover:bg-onPrimary/12"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -342,13 +374,16 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
   att,
   onRemove,
   onRetry,
+  onPreview,
 }: {
   att: DraftAttachment;
   onRemove: (localId: string) => void;
   onRetry?: (localId: string) => void;
+  onPreview?: (att: DraftAttachment) => void;
 }) {
   const reduced = useReducedMotion();
   const isBusy = att.status === 'uploading' || att.status === 'preparing';
+  const isClickable = Boolean(onPreview && att.status !== 'error');
   const { label, Icon, toneClass } = getFileTypeMeta(att.file.name, att.file.type);
   const statusText =
     att.status === 'preparing'
@@ -361,6 +396,12 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
           ? (att.error ?? 'Upload failed')
           : `${att.kind === 'image' ? 'Image' : label} · ${formatBytes(att.file.size)}`;
 
+  const handleOpenPreview = () => {
+    if (isClickable) {
+      onPreview?.(att);
+    }
+  };
+
   return (
     <motion.div
       layout="position"
@@ -368,10 +409,24 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 2 }}
       transition={MOTION_FAST}
-      className={`relative flex h-14 max-w-[260px] items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-xs shadow-xs ${
+      role={isClickable ? 'button' : undefined}
+      tabIndex={isClickable ? 0 : undefined}
+      aria-label={isClickable ? `Open ${att.file.name}` : undefined}
+      title={isClickable ? `Open ${att.file.name}` : att.file.name}
+      onClick={handleOpenPreview}
+      onKeyDown={(e) => {
+        if (!isClickable || e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleOpenPreview();
+        }
+      }}
+      className={`group relative flex h-14 max-w-[calc(100%-0.25rem)] items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-xs shadow-xs transition-all sm:max-w-[260px] ${
         att.status === 'error'
           ? 'border-danger/50 bg-danger/10 text-danger'
-          : 'border-line/85 bg-surface/95 text-fg dark:border-onPrimary/16 dark:bg-surface2/90'
+          : isClickable
+            ? 'cursor-pointer border-line/85 bg-surface/95 text-fg hover:border-primary-400/80 hover:bg-surface hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:border-onPrimary/16 dark:bg-surface2/90 dark:hover:border-primary-400/50 dark:hover:bg-surface2'
+            : 'border-line/85 bg-surface/95 text-fg dark:border-onPrimary/16 dark:bg-surface2/90'
       }`}
     >
       <div
@@ -413,7 +468,10 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
           <button
             type="button"
             aria-label={`Retry ${att.file.name}`}
-            onClick={() => onRetry(att.localId)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRetry(att.localId);
+            }}
             className="inline-flex h-6 w-6 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/15"
             title="Retry upload"
           >
@@ -423,7 +481,10 @@ const DraftAttachmentChip = memo(function DraftAttachmentChip({
         <button
           type="button"
           aria-label={`Remove ${att.file.name}`}
-          onClick={() => onRemove(att.localId)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(att.localId);
+          }}
           className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-fg dark:hover:bg-onPrimary/12"
           title={isBusy ? 'Cancel upload' : 'Remove'}
         >
@@ -456,6 +517,9 @@ export function Composer({
   onSelectSavedDocument,
   onRemoveDocument,
   onRetryDocument,
+  onPreviewDocument,
+  onPreviewAttachment,
+  focusSignal,
   onDismissUploadingDocument,
   onRetryUploadingDocument,
   onSend,
@@ -476,6 +540,11 @@ export function Composer({
     onPrefillConsumed?.();
     requestAnimationFrame(() => textareaRef.current?.focus());
   }, [prefillText, onPrefillConsumed]);
+
+  useEffect(() => {
+    if (!focusSignal) return;
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [focusSignal]);
 
   const docInputRef = useRef<HTMLInputElement>(null);
   const imgInputRef = useRef<HTMLInputElement>(null);
@@ -647,6 +716,7 @@ export function Composer({
                       retrying={retryingDocumentId === attachedDocument.id}
                       onRemove={onRemoveDocument}
                       onRetry={onRetryDocument}
+                      onPreview={onPreviewDocument}
                     />
                   ) : null}
                   {uploadingDocuments.map((item) => (
@@ -663,6 +733,7 @@ export function Composer({
                       att={att}
                       onRemove={onRemoveAttachment}
                       onRetry={onRetryAttachment}
+                      onPreview={onPreviewAttachment}
                     />
                   ))}
                 </AnimatePresence>
@@ -729,7 +800,7 @@ export function Composer({
                 aria-label="Attach file, image, or photo"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-primary-50 hover:text-primary-600 disabled:opacity-40 dark:hover:bg-white/[0.08] dark:hover:text-primary-400"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-primary-50 hover:text-primary-600 disabled:opacity-40 dark:hover:bg-onPrimary/[0.08] dark:hover:text-primary-400 sm:h-9 sm:w-9"
               >
                 <Paperclip className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
@@ -869,7 +940,7 @@ export function Composer({
                   onClick={onOpenLiveVoice}
                   aria-label="Start AWAL Live voice conversation"
                   title="AWAL Live voice conversation"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-900 px-3 text-xs font-bold text-highlightYellow shadow-sm transition-transform hover:scale-[1.02] hover:bg-primary-800 disabled:opacity-40 dark:bg-highlightYellow/20 dark:text-highlightYellow dark:hover:bg-highlightYellow/30"
+                  className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-primary-900 px-3 text-xs font-bold text-highlightYellow shadow-sm transition-transform hover:scale-[1.02] hover:bg-primary-800 disabled:opacity-40 dark:bg-highlightYellow/20 dark:text-highlightYellow dark:hover:bg-highlightYellow/30 sm:h-9"
                 >
                   <AudioLines className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Live</span>
@@ -881,7 +952,7 @@ export function Composer({
                   type="button"
                   onClick={onStop}
                   aria-label="Stop generating"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 text-onPrimary shadow-sm transition-opacity hover:bg-primary-700"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-onPrimary shadow-sm transition-opacity hover:bg-primary-700 sm:h-9 sm:w-9"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 </button>
@@ -890,7 +961,7 @@ export function Composer({
                   type="submit"
                   disabled={!canSend}
                   aria-label="Send message"
-                  className={`flex h-9 w-9 items-center justify-center rounded-full transition-all ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-full transition-all sm:h-9 sm:w-9 ${
                     canSend
                       ? 'bg-highlightYellow text-onYellow shadow-[var(--glow-sun)] hover:scale-[1.03] hover:bg-highlightYellowHover'
                       : 'bg-surface2 text-muted/60 dark:bg-onPrimary/[0.08]'

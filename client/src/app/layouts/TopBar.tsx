@@ -29,15 +29,18 @@ export function TopBar({ base = '' }: { base?: string }) {
   };
 
   return (
-    <header className="glass-shell sticky top-0 z-20 flex h-14 w-full items-center justify-between gap-2 border-b px-3 sm:gap-3 sm:px-5 lg:px-6">
-      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+    <header
+      className="glass-shell sticky top-0 z-20 flex min-h-[3.5rem] w-full items-center justify-between gap-2 border-b px-2.5 sm:gap-3 sm:px-5 lg:px-6"
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    >
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2.5">
         <button
           type="button"
           onClick={nav.open}
           aria-label="Open navigation menu"
           aria-expanded={nav.isOpen}
           title="Open workspaces menu"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 px-2.5 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12 sm:px-3"
+          className="inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 px-2.5 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12 sm:h-9 sm:px-3"
         >
           <Menu className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">Menu</span>
@@ -49,7 +52,7 @@ export function TopBar({ base = '' }: { base?: string }) {
             onClick={handleBack}
             aria-label="Go back"
             title="Go back"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface2 hover:text-primary-600 dark:text-onPrimary/85 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface2 hover:text-primary-600 dark:text-onPrimary/85 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary sm:h-9 sm:w-9"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -59,7 +62,7 @@ export function TopBar({ base = '' }: { base?: string }) {
           to={path('/')}
           aria-label="LearnSpace Home"
           title="Return to Dashboard"
-          className="inline-flex shrink-0 items-center transition-opacity hover:opacity-85"
+          className={`${!isHome ? 'hidden sm:inline-flex' : 'inline-flex'} shrink-0 items-center transition-opacity hover:opacity-85`}
         >
           <BrandLogo variant="mark" size="sm" />
         </Link>
@@ -69,7 +72,7 @@ export function TopBar({ base = '' }: { base?: string }) {
         </h1>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {user ? <NotificationBell /> : null}
         <ThemeToggle />
         {user ? (

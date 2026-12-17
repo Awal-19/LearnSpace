@@ -217,41 +217,70 @@ export function AdminContentPage() {
           ) : (convQuery.data?.items.length ?? 0) === 0 ? (
             <EmptyState title="No conversations" description="No chat sessions match." />
           ) : (
-            <DataTable>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-line bg-surface2/70 text-xs uppercase tracking-wider text-muted">
-                  <tr>
-                    <th className="px-4 py-3">Title (Metadata)</th>
-                    <th className="px-4 py-3">User</th>
-                    <th className="px-4 py-3">Messages</th>
-                    <th className="px-4 py-3">Updated</th>
-                    <th className="px-4 py-3 text-right">Moderation</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line/80">
-                  {convQuery.data?.items.map((c) => (
-                    <tr key={c.id} className="transition-colors hover:bg-surface2/40">
-                      <td className="px-4 py-3 font-medium text-fg">{c.title}</td>
-                      <td className="px-4 py-3 text-xs text-muted">{c.user.email}</td>
-                      <td className="px-4 py-3 tabular-nums">{c._count.messages}</td>
-                      <td className="px-4 py-3 text-xs text-muted tabular-nums">
-                        {new Date(c.updatedAt).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void handleInspectConversation(c.id)}
-                        >
-                          <Eye className="mr-1 h-3.5 w-3.5" />
-                          Inspect
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </DataTable>
+            <>
+              <div className="space-y-2.5 md:hidden">
+                {convQuery.data?.items.map((c) => (
+                  <GlassCard key={c.id} className="space-y-2.5 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-fg">{c.title}</p>
+                        <p className="truncate text-muted">{c.user.email}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void handleInspectConversation(c.id)}
+                      >
+                        <Eye className="mr-1 h-3.5 w-3.5" />
+                        Inspect
+                      </Button>
+                    </div>
+                    <div className="flex items-center justify-between text-muted tabular-nums">
+                      <span>{c._count.messages} messages</span>
+                      <span>{new Date(c.updatedAt).toLocaleString()}</span>
+                    </div>
+                  </GlassCard>
+                ))}
+              </div>
+
+              <div className="hidden md:block">
+                <DataTable>
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-line bg-surface2/70 text-xs uppercase tracking-wider text-muted">
+                      <tr>
+                        <th className="px-4 py-3">Title (Metadata)</th>
+                        <th className="px-4 py-3">User</th>
+                        <th className="px-4 py-3">Messages</th>
+                        <th className="px-4 py-3">Updated</th>
+                        <th className="px-4 py-3 text-right">Moderation</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line/80">
+                      {convQuery.data?.items.map((c) => (
+                        <tr key={c.id} className="transition-colors hover:bg-surface2/40">
+                          <td className="px-4 py-3 font-medium text-fg">{c.title}</td>
+                          <td className="px-4 py-3 text-xs text-muted">{c.user.email}</td>
+                          <td className="px-4 py-3 tabular-nums">{c._count.messages}</td>
+                          <td className="px-4 py-3 text-xs text-muted tabular-nums">
+                            {new Date(c.updatedAt).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => void handleInspectConversation(c.id)}
+                            >
+                              <Eye className="mr-1 h-3.5 w-3.5" />
+                              Inspect
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </DataTable>
+              </div>
+            </>
           )}
 
           {inspectedConv ? (
@@ -345,56 +374,97 @@ export function AdminContentPage() {
             {(uploadsQuery.data?.items.length ?? 0) === 0 ? (
               <EmptyState title="No uploads yet" description="Uploaded files will appear here." />
             ) : (
-              <DataTable>
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-line bg-surface2/70 text-xs uppercase tracking-wider text-muted">
-                    <tr>
-                      <th className="px-4 py-3">File</th>
-                      <th className="px-4 py-3">Source</th>
-                      <th className="px-4 py-3">Owner</th>
-                      <th className="px-4 py-3">Size</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line/80">
-                    {uploadsQuery.data?.items.map((u) => (
-                      <tr
-                        key={`${u.source}-${u.id}`}
-                        className="transition-colors hover:bg-surface2/40"
-                      >
-                        <td className="px-4 py-3 font-medium text-fg">{u.name}</td>
-                        <td className="px-4 py-3 capitalize text-muted">{u.source}</td>
-                        <td className="px-4 py-3 text-xs text-muted">{u.owner.email}</td>
-                        <td className="px-4 py-3 text-xs tabular-nums">
-                          {formatBytes(u.sizeBytes)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge tone="neutral">{u.status}</Badge>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex justify-end gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => void handleInspectUpload(u.source, u.id)}
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() => void handleDeleteUpload(u.source, u.id, u.name)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </DataTable>
+              <>
+                <div className="space-y-2.5 md:hidden">
+                  {uploadsQuery.data?.items.map((u) => (
+                    <GlassCard key={`${u.source}-${u.id}`} className="space-y-2.5 p-4 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-fg">{u.name}</p>
+                          <p className="truncate text-muted">{u.owner.email}</p>
+                        </div>
+                        <Badge tone="neutral">{u.status}</Badge>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="capitalize text-muted tabular-nums">
+                          {u.source} · {formatBytes(u.sizeBytes)}
+                        </span>
+                        <div className="flex gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-label={`Inspect ${u.name}`}
+                            onClick={() => void handleInspectUpload(u.source, u.id)}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            aria-label={`Delete ${u.name}`}
+                            onClick={() => void handleDeleteUpload(u.source, u.id, u.name)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    </GlassCard>
+                  ))}
+                </div>
+
+                <div className="hidden md:block">
+                  <DataTable>
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-line bg-surface2/70 text-xs uppercase tracking-wider text-muted">
+                        <tr>
+                          <th className="px-4 py-3">File</th>
+                          <th className="px-4 py-3">Source</th>
+                          <th className="px-4 py-3">Owner</th>
+                          <th className="px-4 py-3">Size</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line/80">
+                        {uploadsQuery.data?.items.map((u) => (
+                          <tr
+                            key={`${u.source}-${u.id}`}
+                            className="transition-colors hover:bg-surface2/40"
+                          >
+                            <td className="px-4 py-3 font-medium text-fg">{u.name}</td>
+                            <td className="px-4 py-3 capitalize text-muted">{u.source}</td>
+                            <td className="px-4 py-3 text-xs text-muted">{u.owner.email}</td>
+                            <td className="px-4 py-3 text-xs tabular-nums">
+                              {formatBytes(u.sizeBytes)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <Badge tone="neutral">{u.status}</Badge>
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <div className="flex justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => void handleInspectUpload(u.source, u.id)}
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() => void handleDeleteUpload(u.source, u.id, u.name)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </DataTable>
+                </div>
+              </>
             )}
 
             {inspectedUpload ? (

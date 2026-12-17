@@ -46,9 +46,9 @@ export const ACCOUNT_NAV: NavItem[] = [
 /** Mobile bottom bar: four primary destinations plus "More". */
 export const BOTTOM_NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: LayoutDashboard, end: true },
+  { to: '/courses', label: 'Courses', icon: BookMarked },
+  { to: '/community', label: 'Community', icon: Users },
   { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-  { to: '/notes', label: 'Notes', icon: BookOpen },
-  { to: '/planner', label: 'Planner', icon: CalendarCheck },
   { to: '/more', label: 'More', icon: MoreHorizontal },
 ];
 

@@ -12,6 +12,7 @@ import {
   Megaphone,
   Menu,
   MessageSquareWarning,
+  MoreHorizontal,
   Search,
   Settings,
   ShieldCheck,
@@ -158,6 +159,25 @@ export function AdminLayout() {
                 >
                   <X className="h-4 w-4" />
                 </button>
+              </div>
+
+              <div className="relative z-10 border-b border-line/60 px-3 py-2.5 md:hidden dark:border-onPrimary/12">
+                <form
+                  onSubmit={(e) => {
+                    handleSearch(e);
+                    setSidebarOpen(false);
+                  }}
+                  className="relative"
+                >
+                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted" />
+                  <input
+                    value={quickSearch}
+                    onChange={(e) => setQuickSearch(e.target.value)}
+                    placeholder="Search users by name or email…"
+                    aria-label="Search users"
+                    className="h-10 w-full rounded-xl border border-line bg-surface/85 pl-9 pr-3 text-base text-fg placeholder:text-[rgb(var(--color-placeholder))] focus:border-primary-500 focus:outline-none dark:bg-surface2/60 sm:text-xs"
+                  />
+                </form>
               </div>
 
               <nav
@@ -315,7 +335,10 @@ export function AdminLayout() {
       </AnimatePresence>
 
       <div className="relative z-10 flex min-h-dvh w-full min-w-0 flex-1 flex-col">
-        <header className="glass-shell sticky top-0 z-30 flex h-14 w-full min-w-0 items-center justify-between gap-2 border-b px-3 sm:gap-3 sm:px-5 lg:px-6">
+        <header
+          className="glass-shell sticky top-0 z-30 flex min-h-[3.5rem] w-full min-w-0 items-center justify-between gap-2 border-b px-2.5 sm:gap-3 sm:px-5 lg:px-6"
+          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        >
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
@@ -394,13 +417,81 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main className="w-full min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
+        <main className="w-full min-w-0 flex-1 px-3.5 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-5 lg:px-8 lg:pb-8">
           <PageTransition routeKey={location.pathname} className="w-full min-w-0">
             <AdminPageErrorBoundary key={location.pathname}>
               <Outlet />
             </AdminPageErrorBoundary>
           </PageTransition>
         </main>
+
+        {/* Mobile Admin Bottom Navigation */}
+        <nav
+          aria-label="Admin mobile navigation"
+          className="glass-shell fixed inset-x-0 bottom-0 z-30 border-t lg:hidden"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <ul className="mx-auto flex h-16 max-w-lg items-stretch justify-around px-1.5">
+            {[
+              { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+              { to: '/admin/users', label: 'Users', icon: Users, end: false },
+              { to: '/admin/ai-usage', label: 'AI Usage', icon: Cpu, end: false },
+              { to: '/admin/content', label: 'Content', icon: FileSearch, end: false },
+            ].map(({ to, label, icon: Icon, end }) => (
+              <li key={to} className="min-w-0 flex-1">
+                <NavLink
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-full min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold transition-colors',
+                      isActive ? 'text-fg dark:text-onPrimary' : 'text-muted hover:text-fg',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className={cn(
+                          'flex h-7 w-11 items-center justify-center rounded-full transition-colors',
+                          isActive
+                            ? 'bg-highlightYellow text-onYellow shadow-sm dark:border dark:border-onPrimary/22 dark:bg-onPrimary/[0.16] dark:text-highlightYellow'
+                            : '',
+                        )}
+                      >
+                        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                      </span>
+                      <span className="max-w-full truncate">{label}</span>
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+            <li className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open all admin sections"
+                className={cn(
+                  'flex h-full w-full min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold transition-colors',
+                  sidebarOpen ? 'text-fg dark:text-onPrimary' : 'text-muted hover:text-fg',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex h-7 w-11 items-center justify-center rounded-full transition-colors',
+                    sidebarOpen
+                      ? 'bg-highlightYellow text-onYellow shadow-sm dark:bg-onPrimary/[0.16] dark:text-highlightYellow'
+                      : '',
+                  )}
+                >
+                  <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <span>More</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
       </div>
     </div>
   );

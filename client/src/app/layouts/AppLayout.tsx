@@ -19,6 +19,7 @@ import { ApiError, request } from '../../lib/apiClient';
 import { isEmailJsConfigured, sendEmail } from '../../services/email';
 import { useAuth } from '../AuthContext';
 import { RoomMiniBar } from '../../features/rooms/RoomMiniBar';
+import { BottomNav } from './BottomNav';
 import { TopBar } from './TopBar';
 import { WorkspaceDrawer } from './WorkspaceDrawer';
 import { WorkspaceNavProvider } from './WorkspaceNavContext';
@@ -249,7 +250,7 @@ function FeedbackWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
-        className={`glass-white fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-30 inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-fg shadow-md transition-opacity hover:border-highlightYellow lg:bottom-4 lg:right-5 lg:h-9 lg:w-auto lg:px-3 ${
+        className={`glass-white fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-30 inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-fg shadow-md transition-[opacity,transform] hover:border-highlightYellow lg:bottom-4 lg:right-5 lg:h-9 lg:w-auto lg:px-3 ${
           hiddenMobile
             ? 'pointer-events-none translate-y-4 opacity-0 lg:pointer-events-auto lg:translate-y-0 lg:opacity-100'
             : 'opacity-100'
@@ -369,7 +370,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
             className={
               isAssistantFullscreen
                 ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
-                : 'w-full min-w-0 flex-1 px-4 py-5 pb-16 outline-none sm:px-6 lg:px-8'
+                : 'w-full min-w-0 flex-1 px-3.5 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 sm:py-5 lg:px-8 lg:pb-12'
             }
           >
             {isAssistantFullscreen ? (
@@ -397,6 +398,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
             )}
           </main>
         </div>
+        {!isAssistantFullscreen ? <BottomNav base={base} /> : null}
         {!isAssistantFullscreen ? <FeedbackWidget /> : null}
         <RoomMiniBar />
       </div>

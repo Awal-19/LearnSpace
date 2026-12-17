@@ -63,39 +63,70 @@ export function AdminAuditLogPage() {
           description="Admin actions will be logged here automatically."
         />
       ) : (
-        <DataTable>
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line bg-surface2/70 text-xs uppercase tracking-wider text-muted">
-              <tr>
-                <th className="px-4 py-3">When</th>
-                <th className="px-4 py-3">Actor</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Target</th>
-                <th className="px-4 py-3">Reason</th>
-                <th className="px-4 py-3">IP</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line/80">
-              {query.data?.items.map((log) => (
-                <tr key={log.id} className="transition-colors hover:bg-surface2/40">
-                  <td className="px-4 py-3 text-xs text-muted tabular-nums">
+        <>
+          {/* Mobile Audit Event Cards */}
+          <div className="space-y-2.5 md:hidden">
+            {query.data?.items.map((log) => (
+              <div
+                key={log.id}
+                className="glass-card space-y-2 rounded-2xl border border-line/80 p-4 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone="neutral">{log.action}</Badge>
+                  <span className="text-[11px] text-muted tabular-nums">
                     {new Date(log.createdAt).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3 text-xs font-medium text-fg">{log.actor.email}</td>
-                  <td className="px-4 py-3">
-                    <Badge tone="neutral">{log.action}</Badge>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted">
-                    {log.targetType}
+                  </span>
+                </div>
+                <p className="truncate font-semibold text-fg">{log.actor.email}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-muted">
+                  <span>
+                    Target: {log.targetType}
                     {log.targetId ? `:${log.targetId.slice(0, 8)}` : ''}
-                  </td>
-                  <td className="px-4 py-3 text-xs">{log.reason ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs text-muted tabular-nums">{log.ip ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </DataTable>
+                  </span>
+                  <span className="tabular-nums">IP: {log.ip ?? '—'}</span>
+                </div>
+                {log.reason ? <p className="text-fg/90">{log.reason}</p> : null}
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Audit Table */}
+          <div className="hidden md:block">
+            <DataTable>
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line bg-surface2/70 text-xs uppercase tracking-wider text-muted">
+                  <tr>
+                    <th className="px-4 py-3">When</th>
+                    <th className="px-4 py-3">Actor</th>
+                    <th className="px-4 py-3">Action</th>
+                    <th className="px-4 py-3">Target</th>
+                    <th className="px-4 py-3">Reason</th>
+                    <th className="px-4 py-3">IP</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/80">
+                  {query.data?.items.map((log) => (
+                    <tr key={log.id} className="transition-colors hover:bg-surface2/40">
+                      <td className="px-4 py-3 text-xs text-muted tabular-nums">
+                        {new Date(log.createdAt).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-xs font-medium text-fg">{log.actor.email}</td>
+                      <td className="px-4 py-3">
+                        <Badge tone="neutral">{log.action}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted">
+                        {log.targetType}
+                        {log.targetId ? `:${log.targetId.slice(0, 8)}` : ''}
+                      </td>
+                      <td className="px-4 py-3 text-xs">{log.reason ?? '—'}</td>
+                      <td className="px-4 py-3 text-xs text-muted tabular-nums">{log.ip ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </DataTable>
+          </div>
+        </>
       )}
     </div>
   );

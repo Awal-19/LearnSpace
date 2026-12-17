@@ -155,7 +155,7 @@ export function ExamsPage() {
         <div
           role="tablist"
           aria-label="Exam sections"
-          className="inline-flex rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
+          className="inline-flex max-w-full overflow-x-auto rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
         >
           {[
             { id: 'exams' as const, label: `Exam countdowns (${upcomingCount})` },
@@ -170,7 +170,7 @@ export function ExamsPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setTab(item.id)}
-                className={`relative rounded-lg px-4 py-1.5 text-sm font-medium transition-colors duration-fast ${
+                className={`relative min-h-[38px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors duration-fast sm:px-4 sm:text-sm ${
                   active ? 'text-primary-600 dark:text-primary-400' : 'text-muted hover:text-fg'
                 }`}
               >

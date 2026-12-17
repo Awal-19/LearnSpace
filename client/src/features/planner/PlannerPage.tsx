@@ -247,7 +247,7 @@ export function PlannerPage() {
               type="datetime-local"
               value={dueLocal}
               onChange={(e) => setDueLocal(e.target.value)}
-              className="h-10 rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+              className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:h-10 sm:text-sm"
             />
           </div>
           <div>
@@ -258,7 +258,7 @@ export function PlannerPage() {
               id="task-priority"
               value={priority}
               onChange={(e) => setPriority(e.target.value as 'low' | 'medium' | 'high')}
-              className="h-10 rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+              className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:h-10 sm:text-sm"
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
@@ -274,7 +274,7 @@ export function PlannerPage() {
               value={offset}
               disabled={!dueLocal}
               onChange={(e) => setOffset(e.target.value)}
-              className="h-10 rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none disabled:opacity-50"
+              className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none disabled:opacity-50 sm:h-10 sm:text-sm"
             >
               <option value="">None</option>
               <option value="0">At due time</option>
@@ -282,7 +282,7 @@ export function PlannerPage() {
               <option value="1440">1 day before</option>
             </select>
           </div>
-          <Button type="submit" loading={creating}>
+          <Button type="submit" loading={creating} className="h-11 w-full sm:h-10 sm:w-auto">
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add
           </Button>

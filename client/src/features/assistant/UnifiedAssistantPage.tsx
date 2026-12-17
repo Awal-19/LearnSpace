@@ -57,6 +57,7 @@ import { useChatStream } from '../chat/useChatStream';
 import { CourseBadge } from '../courses/CourseBadge';
 import { CourseSelect } from '../courses/CourseSelect';
 import { listCourses } from '../courses/coursesApi';
+import { DocumentViewerModal, type DocumentViewerTarget } from '../documents/DocumentViewerModal';
 import {
   listDocuments as listStudyDocuments,
   retryDocumentProcessing,
@@ -124,6 +125,8 @@ function UnifiedAssistantView({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [examModalOpen, setExamModalOpen] = useState(false);
   const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
+  const [viewerTarget, setViewerTarget] = useState<DocumentViewerTarget | null>(null);
+  const [composerFocusSignal, setComposerFocusSignal] = useState(0);
 
   // Selected document (attached inside the ChatGPT-style composer for AWAL context)
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(initialDocId);
@@ -168,6 +171,7 @@ function UnifiedAssistantView({
   const messagesRef = useRef<ChatMessage[]>(messages);
   messagesRef.current = messages;
   const quickDocInputRef = useRef<HTMLInputElement>(null);
+  const localUploadedFilesRef = useRef<Map<string, File>>(new Map());
 
   const { isStreaming, send, stop } = useChatStream();
   const isStreamingRef = useRef(isStreaming);
@@ -582,6 +586,7 @@ function UnifiedAssistantView({
                 };
           },
         );
+        localUploadedFilesRef.current.set(res.document.id, prepared);
         setUploadingDocuments((prev) => prev.filter((d) => d.localId !== localId));
         setSelectedDocumentId(res.document.id);
         toast.show({
@@ -1214,9 +1219,21 @@ function UnifiedAssistantView({
       {/* Main Unified Workspace Area */}
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-transparent">
         {/* Top Assistant Header */}
-        <header className="shrink-0 border-b border-line/70 bg-surface/82 px-3 py-2.5 backdrop-blur-2xl backdrop-saturate-150 dark:border-onPrimary/12 dark:bg-primary-950/68 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+        <header
+          className="shrink-0 border-b border-line/70 bg-surface/82 px-2.5 pb-2 pt-2 backdrop-blur-2xl backdrop-saturate-150 dark:border-onPrimary/12 dark:bg-primary-950/68 sm:px-5 sm:py-2.5"
+          style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
+        >
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen((v) => !v)}
+                aria-label={sidebarOpen ? 'Close workspace sidebar' : 'Open workspace sidebar'}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-fg transition-colors hover:bg-surface2 md:hidden"
+              >
+                {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+
               {workspaceNav.available ? (
                 <button
                   type="button"
@@ -1224,7 +1241,7 @@ function UnifiedAssistantView({
                   aria-label="Open navigation menu"
                   aria-expanded={workspaceNav.isOpen}
                   title="Switch LearnSpace workspace"
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 px-2.5 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12 sm:h-8 sm:w-auto sm:px-2.5"
                 >
                   <LayoutGrid className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="hidden lg:inline">Workspaces</span>
@@ -1237,21 +1254,12 @@ function UnifiedAssistantView({
                   onClick={onExitAssistant}
                   aria-label="Back to Dashboard"
                   title="Back to LearnSpace Dashboard"
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 px-2.5 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line/80 bg-surface2/75 text-xs font-semibold text-fg transition-colors hover:border-primary-400/60 hover:bg-surface hover:text-primary-600 dark:border-onPrimary/14 dark:bg-onPrimary/[0.06] dark:text-onPrimary dark:hover:bg-onPrimary/12 sm:h-8 sm:w-auto sm:px-2.5"
                 >
                   <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Dashboard</span>
                 </button>
               ) : null}
-
-              <button
-                type="button"
-                onClick={() => setSidebarOpen((v) => !v)}
-                aria-label={sidebarOpen ? 'Close workspace sidebar' : 'Open workspace sidebar'}
-                className="rounded-xl p-1.5 text-fg transition-colors hover:bg-surface2 md:hidden"
-              >
-                {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-              </button>
 
               {sidebarCollapsed ? (
                 <div className="hidden items-center gap-1 md:flex">
@@ -1278,14 +1286,14 @@ function UnifiedAssistantView({
               ) : null}
 
               {/* Simplified Chat Pill */}
-              <div className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-highlightYellow px-3.5 text-xs font-semibold text-onYellow shadow-xs">
+              <div className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-highlightYellow px-2.5 text-xs font-semibold text-onYellow shadow-xs sm:px-3.5">
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Chat</span>
               </div>
             </div>
 
             {/* Right Controls */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
               <input
                 ref={quickDocInputRef}
                 type="file"
@@ -1317,8 +1325,9 @@ function UnifiedAssistantView({
                 variant="secondary"
                 loading={uploadingDoc}
                 disabled={!user?.emailVerified}
+                aria-label="Upload document"
                 onClick={() => quickDocInputRef.current?.click()}
-                className="h-8 rounded-full px-3 text-xs font-semibold"
+                className="h-9 min-w-[36px] rounded-full px-2.5 text-xs font-semibold sm:h-8 sm:px-3"
               >
                 <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Upload</span>
@@ -1330,10 +1339,11 @@ function UnifiedAssistantView({
                 variant={toolsOpen ? 'primary' : 'secondary'}
                 onClick={() => setToolsOpen((v) => !v)}
                 aria-expanded={toolsOpen}
-                className="h-8 rounded-full px-3 text-xs font-semibold"
+                aria-label="Study Tools"
+                className="h-9 min-w-[36px] rounded-full px-2.5 text-xs font-semibold sm:h-8 sm:px-3"
               >
                 <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Study Tools</span>
+                <span className="hidden sm:inline">Study Tools</span>
               </Button>
 
               {activeId ? (
@@ -1345,7 +1355,7 @@ function UnifiedAssistantView({
                   onClick={() => void handleDeleteConversation(activeId)}
                   aria-label="Clear conversation"
                   title="Delete conversation"
-                  className="h-8 rounded-full px-2 text-muted hover:text-danger"
+                  className="hidden h-8 rounded-full px-2 text-muted hover:text-danger sm:inline-flex"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
@@ -1406,6 +1416,15 @@ function UnifiedAssistantView({
             }}
             onContinueLast={() => void handleSend('Continue from where you stopped.', null)}
             onSelectStarterPrompt={(prompt) => void handleSend(prompt, null)}
+            onOpenDocumentAttachment={(att) =>
+              setViewerTarget({
+                contentUrl: att.url,
+                title: att.originalName,
+                originalName: att.originalName,
+                mimeType: att.mimeType,
+                sizeBytes: att.sizeBytes,
+              })
+            }
           />
         )}
 
@@ -1419,6 +1438,7 @@ function UnifiedAssistantView({
           uploadingDocuments={uploadingDocuments}
           retryingDocumentId={retryingDocId}
           prefillText={prefillText}
+          focusSignal={composerFocusSignal}
           onPrefillConsumed={() => setPrefillText(undefined)}
           onFilesSelected={(files) => void handleFilesSelected(files)}
           onRemoveAttachment={handleRemoveAttachment}
@@ -1433,6 +1453,28 @@ function UnifiedAssistantView({
           }}
           onRemoveDocument={() => setSelectedDocumentId(null)}
           onRetryDocument={(id) => void handleRetryStudyDocument(id)}
+          onPreviewDocument={(doc) =>
+            setViewerTarget({
+              documentId: doc.id,
+              localFile: localUploadedFilesRef.current.get(doc.id),
+              title: doc.title,
+              originalName: doc.originalName,
+              mimeType: doc.mimeType,
+              sizeBytes: doc.sizeBytes,
+              pageCount: doc.pageCount,
+              status: doc.status,
+            })
+          }
+          onPreviewAttachment={(att) =>
+            setViewerTarget({
+              contentUrl: att.uploaded?.url,
+              localFile: att.file,
+              title: att.file.name,
+              originalName: att.file.name,
+              mimeType: att.uploaded?.mimeType || att.file.type || 'application/octet-stream',
+              sizeBytes: att.file.size,
+            })
+          }
           onDismissUploadingDocument={handleDismissUploadingDocument}
           onRetryUploadingDocument={handleRetryUploadingDocument}
           onSend={(content, action) => void handleSend(content, action)}
@@ -1450,6 +1492,19 @@ function UnifiedAssistantView({
           }}
         />
       </div>
+
+      {/* Full-Screen Document Viewer */}
+      <DocumentViewerModal
+        target={viewerTarget}
+        onClose={() => setViewerTarget(null)}
+        onAskAwal={(t) => {
+          if (t.documentId) {
+            setSelectedDocumentId(t.documentId);
+          }
+          setViewerTarget(null);
+          setComposerFocusSignal((n) => n + 1);
+        }}
+      />
 
       {/* Practice Examination Builder Modal */}
       <PracticeExamModal

@@ -139,11 +139,84 @@ export function listDocuments(
   );
 }
 
+export interface PptxSlidePreview {
+  index: number;
+  label: string;
+  title: string;
+  paragraphs: string[];
+  tables: string[][][];
+  images: Array<{ alt: string; dataUrl: string }>;
+  notes: string;
+}
+
+export interface DocumentPreviewPayload {
+  kind: 'pdf' | 'docx' | 'pptx' | 'csv' | 'text' | 'image';
+  pageCount: number;
+  html?: string;
+  slides?: PptxSlidePreview[];
+  rows?: string[][];
+  totalRows?: number;
+  truncated?: boolean;
+  pages?: Array<{ index: number; label: string; text: string }>;
+}
+
+export interface DocumentPreviewResponse {
+  document: StudyDoc;
+  preview: DocumentPreviewPayload;
+}
+
 export function getDocumentDetail(
   id: string,
   signal?: AbortSignal,
 ): Promise<DocumentDetailResponse> {
   return request<DocumentDetailResponse>(`/documents/${id}`, { signal });
+}
+
+export function getDocumentPreview(
+  id: string,
+  signal?: AbortSignal,
+): Promise<DocumentPreviewResponse> {
+  return request<DocumentPreviewResponse>(`/documents/${id}/preview`, { signal });
+}
+
+export async function fetchDocumentBytes(
+  id: string,
+  signal?: AbortSignal,
+): Promise<{ bytes: ArrayBuffer; mimeType: string }> {
+  const res = await requestRaw(`/documents/${id}/content?mode=bytes`, {
+    method: 'GET',
+    cookie: true,
+    signal,
+  });
+  const mimeType = res.headers.get('Content-Type') || 'application/octet-stream';
+  const bytes = await res.arrayBuffer();
+  return { bytes, mimeType };
+}
+
+export async function fetchAuthenticatedUrlBytes(
+  url: string,
+  signal?: AbortSignal,
+): Promise<{ bytes: ArrayBuffer; mimeType: string }> {
+  const cleanPath = url.replace(/^\/api\/v1/, '');
+  const sep = cleanPath.includes('?') ? '&' : '?';
+  const res = await requestRaw(`${cleanPath}${sep}mode=bytes`, {
+    method: 'GET',
+    cookie: true,
+    signal,
+  });
+  const mimeType = res.headers.get('Content-Type') || 'application/octet-stream';
+  const bytes = await res.arrayBuffer();
+  return { bytes, mimeType };
+}
+
+export async function downloadOriginalDocument(
+  id: string,
+  filenameFallback: string,
+): Promise<void> {
+  await downloadFile(`/documents/${id}/content?download=1`, filenameFallback, {
+    method: 'GET',
+    cookie: true,
+  });
 }
 
 export function updateDocumentMetadata(

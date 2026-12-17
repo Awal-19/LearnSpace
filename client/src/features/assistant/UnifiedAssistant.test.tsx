@@ -109,6 +109,51 @@ describe('Unified Assistant Navigation & Workspace', () => {
       if (url.includes('/conversations')) {
         return Response.json({ items: [], nextCursor: null });
       }
+      if (url.includes('/documents/doc-1/preview')) {
+        return Response.json({
+          document: {
+            id: 'doc-1',
+            title: 'Cell Biology Lecture Slides',
+            type: 'slides',
+            courseId: null,
+            originalName: 'cell-bio.pptx',
+            mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            kind: 'document',
+            sizeBytes: 120000,
+            pageCount: 2,
+            truncated: false,
+            status: 'ready',
+            errorMessage: null,
+            contentUrl: '/api/v1/documents/doc-1/content',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+          preview: {
+            kind: 'pptx',
+            pageCount: 2,
+            slides: [
+              {
+                index: 1,
+                label: 'Slide 1',
+                title: 'Cell Membrane Structure',
+                paragraphs: ['Phospholipid bilayer controls transport'],
+                tables: [],
+                images: [],
+                notes: '',
+              },
+              {
+                index: 2,
+                label: 'Slide 2',
+                title: 'Mitochondria & ATP',
+                paragraphs: ['Site of aerobic respiration'],
+                tables: [],
+                images: [],
+                notes: '',
+              },
+            ],
+          },
+        });
+      }
       if (url.includes('/documents')) {
         return Response.json({
           documents: [
@@ -218,11 +263,26 @@ describe('Unified Assistant Navigation & Workspace', () => {
     expect(composerDocCard).toHaveTextContent('Cell Biology Lecture Slides');
     expect(composerDocCard).toHaveTextContent('PPTX · 14 slides');
 
-    // Clicking the remove (X) button detaches the document from the composer
+    // Clicking the uploaded document card opens the full-screen Document Viewer with actual slides
+    await user.click(composerDocCard);
+    const viewer = await screen.findByTestId('document-viewer-modal');
+    expect(viewer).toBeInTheDocument();
+    expect(await screen.findByText('Cell Membrane Structure')).toBeInTheDocument();
+    expect(screen.getByText('Mitochondria & ATP')).toBeInTheDocument();
+
+    // Clicking "Ask AWAL about this document" returns to Assistant while preserving the attached document
+    await user.click(screen.getByRole('button', { name: /Ask AWAL about this document/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('document-viewer-modal')).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId('composer-document-attachment')).toBeInTheDocument();
+
+    // Clicking the remove (X) button detaches the document WITHOUT opening the viewer
     await user.click(screen.getByRole('button', { name: 'Remove Cell Biology Lecture Slides' }));
     await waitFor(() => {
       expect(screen.queryByTestId('composer-document-attachment')).not.toBeInTheDocument();
     });
+    expect(screen.queryByTestId('document-viewer-modal')).not.toBeInTheDocument();
   });
 
   it('runs Assistant and Dashboard full-screen without a permanent sidebar while providing workspace navigation', async () => {

@@ -27,6 +27,7 @@ import {
 import { buildDocxBuffer, buildPdfBuffer } from './documents.export';
 import type { DocumentJobQueue } from './documents.jobs';
 import { generateJsonWithRetry } from './documents.llmJson';
+import { buildDocumentPreview, type DocumentPreviewPayload } from './documents.preview';
 import {
   buildGenerateQuestionsSystemPrompt,
   buildPastQuestionSystemPrompt,
@@ -143,7 +144,13 @@ export interface DocumentsService {
   getContent(
     userId: string,
     documentId: string,
+    opts?: { forceBytes?: boolean },
   ): Promise<{ redirectUrl: string | null; bytes?: Buffer; mimeType: string; filename: string }>;
+
+  getPreview(
+    userId: string,
+    documentId: string,
+  ): Promise<{ document: PublicDocument; preview: DocumentPreviewPayload }>;
 
   remove(userId: string, documentId: string): Promise<void>;
 
@@ -483,15 +490,17 @@ export function createDocumentsService(deps: {
       };
     },
 
-    async getContent(userId, documentId) {
+    async getContent(userId, documentId, opts) {
       const doc = await this.getOwnedDocument(userId, documentId);
-      const redirectUrl = storage.getSignedAttachmentUrl(doc.storageKey, doc.kind);
-      if (redirectUrl) {
-        return {
-          redirectUrl,
-          mimeType: doc.mimeType,
-          filename: doc.originalName,
-        };
+      if (!opts?.forceBytes) {
+        const redirectUrl = storage.getSignedAttachmentUrl(doc.storageKey, doc.kind);
+        if (redirectUrl) {
+          return {
+            redirectUrl,
+            mimeType: doc.mimeType,
+            filename: doc.originalName,
+          };
+        }
       }
       const bytes = await storage.readAttachmentBytes(doc.storageKey, doc.storageUrl, doc.kind);
       return {
@@ -499,6 +508,47 @@ export function createDocumentsService(deps: {
         bytes,
         mimeType: doc.mimeType,
         filename: doc.originalName,
+      };
+    },
+
+    async getPreview(userId, documentId) {
+      const doc = await this.getOwnedDocument(userId, documentId);
+      const lowerMime = doc.mimeType.toLowerCase();
+      const lowerName = doc.originalName.toLowerCase();
+      const needsBytes =
+        lowerMime.includes('wordprocessingml') ||
+        lowerName.endsWith('.docx') ||
+        lowerMime.includes('presentationml') ||
+        lowerName.endsWith('.pptx') ||
+        lowerMime.includes('csv') ||
+        lowerName.endsWith('.csv') ||
+        lowerMime === 'text/plain' ||
+        lowerName.endsWith('.txt');
+
+      let buffer: Buffer | null = null;
+      if (needsBytes) {
+        try {
+          buffer = await storage.readAttachmentBytes(doc.storageKey, doc.storageUrl, doc.kind);
+        } catch (err) {
+          logger.warn(
+            { err, documentId: doc.id },
+            'Could not read raw bytes for document preview; falling back to extracted pages',
+          );
+        }
+      }
+
+      const preview = await buildDocumentPreview({
+        buffer,
+        mimeType: doc.mimeType,
+        filename: doc.originalName,
+        pageCount: doc.pageCount,
+        pagesJson: doc.pagesJson,
+        extractedText: doc.extractedText,
+      });
+
+      return {
+        document: toPublicDocument(doc),
+        preview,
       };
     },
 

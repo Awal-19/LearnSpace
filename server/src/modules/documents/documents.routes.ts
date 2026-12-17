@@ -154,17 +154,34 @@ export function documentsRouter({ documents, env, isEmailVerified }: DocumentsRo
       if (!parsedId.success) {
         throw new AppError('NOT_FOUND', 'Document not found');
       }
-      const content = await documents.getContent(req.user!.id, parsedId.data);
-      if (content.redirectUrl) {
+      const forceBytes = req.query.mode === 'bytes' || req.query.download === '1';
+      const isDownload = req.query.download === '1';
+      const content = await documents.getContent(req.user!.id, parsedId.data, { forceBytes });
+      if (content.redirectUrl && !forceBytes) {
         res.redirect(302, content.redirectUrl);
         return;
       }
       res.setHeader('Content-Type', content.mimeType);
+      res.setHeader('Cache-Control', 'private, max-age=300');
       res.setHeader(
         'Content-Disposition',
-        `inline; filename="${safeContentDispositionFilename(content.filename, 'document')}"`,
+        `${isDownload ? 'attachment' : 'inline'}; filename="${safeContentDispositionFilename(content.filename, 'document')}"`,
       );
       res.send(content.bytes);
+    }),
+  );
+
+  router.get(
+    '/documents/:id/preview',
+    auth,
+    asyncHandler(async (req, res) => {
+      const parsedId = uuidSchema.safeParse(req.params.id);
+      if (!parsedId.success) {
+        throw new AppError('NOT_FOUND', 'Document not found');
+      }
+      const preview = await documents.getPreview(req.user!.id, parsedId.data);
+      res.setHeader('Cache-Control', 'private, max-age=120');
+      res.json(preview);
     }),
   );
 
