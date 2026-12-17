@@ -8,6 +8,7 @@ import { requireAuth, requireVerifiedEmail } from '../../middleware/auth';
 import { createRateLimiter } from '../../middleware/rateLimit';
 import { asyncHandler, validateBody, validateQuery } from '../../middleware/validate';
 import { MAX_DOC_BYTES } from '../ai/attachments.service';
+import type { DiscoveryFilterMode } from './community.discovery.service';
 import type { createCommunityGroupsService } from './community.groups.service';
 import type { CommunityRealtimeHub } from './community.realtime';
 import {
@@ -140,6 +141,130 @@ export function communityRouter(deps: {
     asyncHandler(async (req, res) => {
       const query = req.query as unknown as z.infer<typeof searchQuerySchema>;
       res.json(await core.hub.discover(req.user!.id, query.q));
+    }),
+  );
+
+  // Student Discovery, Public Profiles, Connections & Privacy Settings
+  const discoverStudentsQuerySchema = z.object({
+    q: z.string().trim().max(120).optional(),
+    filter: z.enum(['all', 'institution', 'programme', 'department', 'level']).optional(),
+    category: z.string().trim().max(40).optional(),
+    limit: z.coerce.number().int().min(1).max(60).optional(),
+  });
+
+  const privacyUpdateSchema = z
+    .object({
+      discoverable: z.boolean().optional(),
+      showInstitution: z.boolean().optional(),
+      showProgramme: z.boolean().optional(),
+      showDepartment: z.boolean().optional(),
+      showLevel: z.boolean().optional(),
+      showAvatar: z.boolean().optional(),
+      showBio: z.boolean().optional(),
+    })
+    .strict();
+
+  const connectionRequestBodySchema = z
+    .object({
+      targetUserId: uuidSchema,
+    })
+    .strict();
+
+  router.get(
+    '/community/students/discover',
+    auth,
+    verified,
+    validateQuery(discoverStudentsQuerySchema),
+    asyncHandler(async (req, res) => {
+      const q = req.query as unknown as z.infer<typeof discoverStudentsQuerySchema>;
+      res.json(
+        await core.discovery.discoverStudents(req.user!.id, {
+          q: q.q,
+          filter: q.filter as DiscoveryFilterMode | undefined,
+          category: q.category,
+          limit: q.limit,
+        }),
+      );
+    }),
+  );
+
+  router.get(
+    '/community/students/privacy',
+    auth,
+    verified,
+    asyncHandler(async (req, res) => {
+      res.json(await core.discovery.getPrivacySettings(req.user!.id));
+    }),
+  );
+
+  router.put(
+    '/community/students/privacy',
+    auth,
+    verified,
+    validateBody(privacyUpdateSchema),
+    asyncHandler(async (req, res) => {
+      res.json(await core.discovery.updatePrivacySettings(req.user!.id, req.body));
+    }),
+  );
+
+  router.get(
+    '/community/students/connections',
+    auth,
+    verified,
+    asyncHandler(async (req, res) => {
+      res.json(await core.discovery.listConnections(req.user!.id));
+    }),
+  );
+
+  router.post(
+    '/community/students/connections/request',
+    auth,
+    verified,
+    postLimiter,
+    validateBody(connectionRequestBodySchema),
+    asyncHandler(async (req, res) => {
+      const { targetUserId } = req.body as z.infer<typeof connectionRequestBodySchema>;
+      res.status(201).json(await core.discovery.requestConnection(req.user!.id, targetUserId));
+    }),
+  );
+
+  router.post(
+    '/community/students/connections/:connectionId/accept',
+    auth,
+    verified,
+    asyncHandler(async (req, res) => {
+      const connectionId = parseUuid(req.params.connectionId, 'Connection');
+      res.json(await core.discovery.respondConnection(req.user!.id, connectionId, 'accept'));
+    }),
+  );
+
+  router.post(
+    '/community/students/connections/:connectionId/decline',
+    auth,
+    verified,
+    asyncHandler(async (req, res) => {
+      const connectionId = parseUuid(req.params.connectionId, 'Connection');
+      res.json(await core.discovery.respondConnection(req.user!.id, connectionId, 'decline'));
+    }),
+  );
+
+  router.delete(
+    '/community/students/connections/:connectionId',
+    auth,
+    verified,
+    asyncHandler(async (req, res) => {
+      const connectionId = parseUuid(req.params.connectionId, 'Connection');
+      res.json(await core.discovery.cancelOrRemoveConnection(req.user!.id, connectionId));
+    }),
+  );
+
+  router.get(
+    '/community/students/:userId/profile',
+    auth,
+    verified,
+    asyncHandler(async (req, res) => {
+      const targetUserId = parseUuid(req.params.userId, 'Student');
+      res.json(await core.discovery.getPublicProfile(req.user!.id, targetUserId));
     }),
   );
 

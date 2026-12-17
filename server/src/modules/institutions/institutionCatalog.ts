@@ -1,4 +1,4 @@
-﻿import type { LearnerType } from '@prisma/client';
+import type { LearnerType, PrismaClient } from '@prisma/client';
 import { buildGhanaSeededInstitutions } from './ghanaInstitutionsData';
 
 export const INSTITUTION_CATEGORIES: readonly LearnerType[] = [
@@ -412,4 +412,41 @@ export function getCategoryConfig(category?: string | null): InstitutionCategory
     return INSTITUTION_CATEGORY_CONFIGS[category];
   }
   return INSTITUTION_CATEGORY_CONFIGS.university;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function findVerifiedInstitutionById(
+  prisma: PrismaClient | null | undefined,
+  institutionId: string,
+  expectedCategory?: InstitutionCategory,
+): Promise<SeededInstitution | null> {
+  const id = institutionId.trim();
+  if (!id) return null;
+
+  const seeded = SEEDED_INSTITUTIONS.find((item) => item.id === id);
+  if (seeded) {
+    if (expectedCategory && seeded.category !== expectedCategory) return null;
+    return seeded;
+  }
+
+  if (UUID_RE.test(id) && prisma?.academicInstitution?.findUnique) {
+    const row = await prisma.academicInstitution.findUnique({ where: { id } }).catch(() => null);
+    if (!row || !row.isActive) return null;
+    if (expectedCategory && row.category !== expectedCategory) return null;
+    return {
+      id: row.id,
+      category: row.category,
+      country: row.country,
+      name: row.name,
+      shortName: row.shortName,
+      departments: row.departments,
+      programmes: row.programmes,
+      levels: row.levels,
+      periods: row.periods,
+      isCustom: true,
+    };
+  }
+
+  return null;
 }

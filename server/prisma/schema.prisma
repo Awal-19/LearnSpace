@@ -511,6 +511,7 @@ model User {
   onboardingCompleted     Boolean               @default(false)
   learnerType             LearnerType           @default(university)
   universityStudyLevel    UniversityStudyLevel?
+  institutionId           String?               @db.VarChar(120)
   country                 String?               @db.VarChar(80)
   institutionName         String?               @db.VarChar(150)
   department              String?               @db.VarChar(120)
@@ -614,9 +615,14 @@ model User {
   studyRoomBansIssued      StudyRoomBan[]      @relation("StudyRoomBanIssuer")
   studyRoomSessionsCreated StudyRoomSession[]
   studyRoomUsageDaily      StudyRoomUsageDaily[]
+  discoveryPreference      StudentDiscoveryPreference?
+  connectionsRequested     StudentConnection[] @relation("ConnectionRequester")
+  connectionsReceived      StudentConnection[] @relation("ConnectionRecipient")
+  institutionRequests      InstitutionRequest[]
 
   @@index([role])
   @@index([status])
+  @@index([institutionId])
   @@index([createdAt(sort: Desc)])
   @@map("users")
 }
@@ -2781,4 +2787,67 @@ model AcademicInstitution {
   @@unique([category, country, name])
   @@index([category, country, isActive])
   @@map("academic_institutions")
+}
+
+enum InstitutionRequestStatus {
+  pending
+  approved
+  rejected
+}
+
+model InstitutionRequest {
+  id              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category        LearnerType
+  name            String                   @db.VarChar(150)
+  requesterEmail  String?                  @db.VarChar(200)
+  requesterUserId String?                  @db.Uuid
+  notes           String?                  @db.VarChar(500)
+  status          InstitutionRequestStatus @default(pending)
+  createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                 @updatedAt @db.Timestamptz(3)
+
+  requester User? @relation(fields: [requesterUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("institution_requests")
+}
+
+model StudentDiscoveryPreference {
+  userId          String   @id @db.Uuid
+  discoverable    Boolean  @default(false)
+  showInstitution Boolean  @default(true)
+  showProgramme   Boolean  @default(true)
+  showDepartment  Boolean  @default(true)
+  showLevel       Boolean  @default(true)
+  showAvatar      Boolean  @default(true)
+  showBio         Boolean  @default(true)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([discoverable])
+  @@map("student_discovery_preferences")
+}
+
+enum ConnectionStatus {
+  pending
+  accepted
+  declined
+}
+
+model StudentConnection {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterId String           @db.Uuid
+  recipientId String           @db.Uuid
+  status      ConnectionStatus @default(pending)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+
+  requester User @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient User @relation("ConnectionRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, recipientId])
+  @@index([recipientId, status])
+  @@index([requesterId, status])
+  @@map("student_connections")
 }

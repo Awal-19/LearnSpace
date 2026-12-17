@@ -14,6 +14,7 @@ import { SearchableCombobox, type SearchableOption } from '../profile/Searchable
 
 export interface AcademicProfileFieldValues {
   learnerType: InstitutionCategory;
+  institutionId: string;
   institutionName: string;
   department: string;
   programme: string;
@@ -53,6 +54,7 @@ export function AcademicProfileFields({
     async (query: string): Promise<SearchableOption[]> => {
       const { items } = await searchInstitutions({ category, q: query, limit: 20 });
       return items.map((inst) => ({
+        id: inst.id,
         value: inst.name,
         label: inst.name,
         sublabel: inst.shortName,
@@ -125,7 +127,10 @@ export function AcademicProfileFields({
         <SearchableCombobox
           label={categoryConfig.institutionLabel}
           value={values.institutionName}
-          onChange={(institutionName) => onChange({ institutionName })}
+          onChange={(institutionName) => onChange({ institutionName, institutionId: '' })}
+          onSelectOption={(opt) =>
+            onChange({ institutionName: opt.value, institutionId: opt.id ?? '' })
+          }
           fetchOptions={fetchInstitutions}
           placeholder={`Search or type ${categoryConfig.institutionLabel.toLowerCase()}...`}
           emptyMessage={`No matching ${categoryConfig.institutionLabel.toLowerCase()} found.`}

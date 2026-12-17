@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword } from '../../lib/password';
 import { detectImageMime, type StorageService } from '../../lib/storage';
 import { hashToken } from '../../lib/tokens';
 import { toPublicUser, type PublicUser } from '../auth/auth.service';
+import { findVerifiedInstitutionById } from '../institutions/institutionCatalog';
 import { getUserStats, type UserStats } from './stats';
 import {
   collectUserStorageAssets,
@@ -157,7 +158,32 @@ export function createUsersService({ prisma, storage, logger }: UsersServiceDeps
         data.university = input.university;
         if (input.institutionName === undefined) data.institutionName = input.university;
       }
-      if (input.institutionName !== undefined) {
+      if (input.institutionId !== undefined) {
+        if (input.institutionId === null) {
+          data.institutionId = null;
+        } else {
+          const verifiedInst = await findVerifiedInstitutionById(
+            prisma,
+            input.institutionId,
+            existing.learnerType,
+          );
+          if (!verifiedInst) {
+            throw new AppError(
+              'VALIDATION_ERROR',
+              'Selected institution does not match your institution category.',
+            );
+          }
+          data.institutionId = verifiedInst.id;
+          data.institutionName = verifiedInst.name;
+          if (isShs) {
+            data.schoolName = verifiedInst.name;
+          } else {
+            data.university = verifiedInst.name;
+          }
+        }
+      }
+      if (input.institutionName !== undefined && input.institutionId === undefined) {
+        data.institutionId = null;
         data.institutionName = input.institutionName;
         if (isShs) {
           data.schoolName = input.institutionName;

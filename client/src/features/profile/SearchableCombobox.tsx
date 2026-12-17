@@ -6,12 +6,15 @@ export interface SearchableOption {
   value: string;
   label: string;
   sublabel?: string | null;
+  id?: string;
 }
 
 interface SearchableComboboxProps {
   label: string;
   value: string;
   onChange: (nextValue: string) => void;
+  onSelectOption?: (option: SearchableOption) => void;
+  onRequestMissing?: (query: string) => void;
   fetchOptions: (query: string) => Promise<SearchableOption[]>;
   placeholder?: string;
   error?: string;
@@ -24,6 +27,8 @@ export function SearchableCombobox({
   label,
   value,
   onChange,
+  onSelectOption,
+  onRequestMissing,
   fetchOptions,
   placeholder,
   error,
@@ -85,8 +90,11 @@ export function SearchableCombobox({
   const showManualOption = allowManualEntry && trimmed.length > 0 && !exactMatch;
   const totalItems = options.length + (showManualOption ? 1 : 0);
 
-  const selectValue = (next: string) => {
+  const selectValue = (next: string, option?: SearchableOption) => {
     onChange(next);
+    if (option && onSelectOption) {
+      onSelectOption(option);
+    }
     setOpen(false);
     setActiveIndex(-1);
   };
@@ -111,7 +119,8 @@ export function SearchableCombobox({
     } else if (e.key === 'Enter' && activeIndex >= 0) {
       e.preventDefault();
       if (activeIndex < options.length) {
-        selectValue(options[activeIndex]!.value);
+        const chosen = options[activeIndex]!;
+        selectValue(chosen.value, chosen);
       } else if (showManualOption) {
         selectValue(trimmed);
       }
@@ -184,12 +193,12 @@ export function SearchableCombobox({
             <>
               {options.map((opt, idx) => (
                 <li
-                  key={opt.value}
+                  key={opt.id ?? opt.value}
                   role="option"
                   aria-selected={opt.value.toLowerCase() === trimmed.toLowerCase()}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    selectValue(opt.value);
+                    selectValue(opt.value, opt);
                   }}
                   className={cn(
                     'flex min-h-[44px] cursor-pointer flex-col justify-center rounded-xl px-3 py-2 text-left transition-colors',
@@ -221,6 +230,21 @@ export function SearchableCombobox({
                   )}
                 >
                   Use &ldquo;{trimmed}&rdquo; manually
+                </li>
+              ) : null}
+              {onRequestMissing ? (
+                <li className="mt-0.5 border-t border-line/60 pt-1">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setOpen(false);
+                      onRequestMissing(trimmed);
+                    }}
+                    className="flex min-h-[40px] w-full items-center rounded-xl px-3 py-2 text-left text-xs font-medium text-primary-700 hover:bg-surface2/80 dark:text-primary-300"
+                  >
+                    Can&apos;t find your institution? Request to add it
+                  </button>
                 </li>
               ) : null}
             </>

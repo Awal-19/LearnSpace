@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Check, Circle, Lock, Mail, User } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
@@ -12,8 +12,11 @@ import { GoogleButton } from './GoogleButton';
 import {
   FALLBACK_CATEGORY_CONFIGS,
   INSTITUTION_CATEGORIES,
+  requestMissingInstitution,
+  searchInstitutions,
   type InstitutionCategory,
 } from '../../app/institutionCatalog';
+import { SearchableCombobox, type SearchableOption } from '../profile/SearchableCombobox';
 import { setPendingVerifyEmail } from './pendingVerify';
 import { signupSchema, type SignupValues } from './schemas';
 
@@ -35,6 +38,9 @@ export function SignupPage() {
   const termsCheckboxId = useId();
   const [serverError, setServerError] = useState<string | null>(null);
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocumentKind | null>(null);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestName, setRequestName] = useState('');
+  const [requestSending, setRequestSending] = useState(false);
 
   const {
     register,
@@ -52,6 +58,8 @@ export function SignupPage() {
       password: '',
       learnerType: 'university',
       universityStudyLevel: 'undergraduate',
+      institutionId: '',
+      institutionName: '',
       programme: '',
       level: '',
       schoolYear: 'SHS 1',
@@ -63,13 +71,31 @@ export function SignupPage() {
     },
   });
 
+  const learnerTypeValue = watch('learnerType', 'university');
+  const universityStudyLevelValue = watch('universityStudyLevel', 'undergraduate');
+  const institutionNameValue = watch('institutionName', '') ?? '';
+  const programmeValue = watch('programme', '') ?? '';
+
+  const fetchSignupInstitutions = useCallback(
+    async (query: string): Promise<SearchableOption[]> => {
+      const { items } = await searchInstitutions({
+        category: learnerTypeValue,
+        q: query,
+        limit: 20,
+      });
+      return items.map((inst) => ({
+        id: inst.id,
+        value: inst.name,
+        label: inst.name,
+        sublabel: inst.shortName,
+      }));
+    },
+    [learnerTypeValue],
+  );
+
   if (status === 'authenticated') {
     return <Navigate to={user?.emailVerified ? '/' : '/verify-email'} replace />;
   }
-
-  const learnerTypeValue = watch('learnerType', 'university');
-  const universityStudyLevelValue = watch('universityStudyLevel', 'undergraduate');
-  const programmeValue = watch('programme', '') ?? '';
   const levelValue = watch('level', '') ?? '';
   const schoolYearValue = watch('schoolYear', 'SHS 1') ?? 'SHS 1';
   const ageGroupValue = watch('ageGroup', 'adult_18_plus');
@@ -95,6 +121,7 @@ export function SignupPage() {
         acceptTerms: values.acceptTerms,
         learnerType: values.learnerType,
         universityStudyLevel: isUniversity ? values.universityStudyLevel : undefined,
+        institutionId: values.institutionId,
         programme: isShs ? values.programme?.trim() || undefined : undefined,
         level: isUniversity
           ? undefined
@@ -187,6 +214,8 @@ export function SignupPage() {
                 const nextCategory = e.target.value as InstitutionCategory;
                 const nextCfg = FALLBACK_CATEGORY_CONFIGS[nextCategory];
                 setValue('learnerType', nextCategory);
+                setValue('institutionId', '');
+                setValue('institutionName', '');
                 setValue('programme', '');
                 if (nextCategory !== 'shs') {
                   setValue('ageGroup', 'adult_18_plus');
@@ -209,6 +238,83 @@ export function SignupPage() {
               ))}
             </select>
           </label>
+
+          <SearchableCombobox
+            label={activeCategoryConfig.institutionLabel}
+            value={institutionNameValue}
+            allowManualEntry={false}
+            onChange={(val) => {
+              setValue('institutionName', val);
+              setValue('institutionId', '', { shouldValidate: true });
+            }}
+            onSelectOption={(opt) => {
+              setValue('institutionName', opt.value);
+              setValue('institutionId', opt.id ?? '', { shouldValidate: true });
+            }}
+            onRequestMissing={(q) => {
+              setRequestName(q);
+              setRequestOpen(true);
+            }}
+            fetchOptions={fetchSignupInstitutions}
+            placeholder={`Search and select ${activeCategoryConfig.institutionLabel.toLowerCase()}...`}
+            emptyMessage={`No matching ${activeCategoryConfig.institutionLabel.toLowerCase()} found.`}
+            error={errors.institutionId?.message}
+          />
+
+          {requestOpen ? (
+            <div className="space-y-2 rounded-2xl border border-[rgb(var(--glass-border))] bg-surface2/50 p-3 text-xs">
+              <p className="font-medium text-fg">
+                Request to add your {activeCategoryConfig.institutionLabel.toLowerCase()}
+              </p>
+              <input
+                type="text"
+                value={requestName}
+                onChange={(e) => setRequestName(e.target.value)}
+                placeholder={`Full name of ${activeCategoryConfig.institutionLabel.toLowerCase()}`}
+                className="h-9 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-3 text-xs text-fg focus:outline-none"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRequestOpen(false)}
+                  className="rounded-full px-3 py-1.5 text-xs text-muted hover:text-fg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={requestSending || requestName.trim().length < 3}
+                  onClick={async () => {
+                    setRequestSending(true);
+                    try {
+                      await requestMissingInstitution({
+                        category: learnerTypeValue,
+                        name: requestName.trim(),
+                        requesterEmail: watch('email')?.trim() || undefined,
+                      });
+                      toast.show({
+                        kind: 'success',
+                        title: 'Request submitted',
+                        description: 'An administrator will review and add this institution.',
+                      });
+                      setRequestOpen(false);
+                    } catch {
+                      toast.show({
+                        kind: 'error',
+                        title: 'Could not submit request',
+                        description: 'Please check the institution name and try again.',
+                      });
+                    } finally {
+                      setRequestSending(false);
+                    }
+                  }}
+                  className="rounded-full bg-primary-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                >
+                  {requestSending ? 'Sending...' : 'Submit request'}
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {learnerTypeValue === 'university' ? (
             <div className="space-y-1.5">

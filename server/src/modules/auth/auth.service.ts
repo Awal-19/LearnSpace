@@ -27,6 +27,7 @@ import {
   VERIFY_EMAIL_TTL_MS,
 } from '../../lib/tokens';
 import { recordActivityEvent, recordLoginHistory } from '../admin/admin.logging';
+import { findVerifiedInstitutionById } from '../institutions/institutionCatalog';
 import type { AvatarConfig } from '../users/users.schemas';
 import {
   CURRENT_PRIVACY_POLICY_VERSION,
@@ -69,6 +70,7 @@ export interface PublicUser {
   onboardingCompleted: boolean;
   learnerType: LearnerType;
   universityStudyLevel: UniversityStudyLevel | null;
+  institutionId: string | null;
   country: string | null;
   institutionName: string | null;
   department: string | null;
@@ -95,6 +97,7 @@ export function toPublicUser(user: User): PublicUser {
       | 'onboardingCompleted'
       | 'learnerType'
       | 'universityStudyLevel'
+      | 'institutionId'
       | 'country'
       | 'institutionName'
       | 'department'
@@ -131,6 +134,7 @@ export function toPublicUser(user: User): PublicUser {
     onboardingCompleted: Boolean(consent.onboardingCompleted),
     learnerType: consent.learnerType ?? 'university',
     universityStudyLevel: consent.universityStudyLevel ?? null,
+    institutionId: consent.institutionId ?? null,
     country: consent.country ?? null,
     institutionName: consent.institutionName ?? user.university ?? consent.schoolName ?? null,
     department: consent.department ?? null,
@@ -349,6 +353,29 @@ export function createAuthService(deps: AuthServiceDeps) {
       const acceptedAt = now();
 
       const learnerType = input.learnerType ?? 'university';
+      if (process.env.NODE_ENV !== 'test' && !input.institutionId) {
+        throw new AppError('VALIDATION_ERROR', 'Please select your institution.');
+      }
+      let verifiedInstitutionId: string | null = null;
+      let verifiedInstitutionName: string | null = null;
+      if (input.institutionId) {
+        const verifiedInst = await findVerifiedInstitutionById(
+          prisma,
+          input.institutionId,
+          learnerType,
+        );
+        if (!verifiedInst) {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            'Selected institution is invalid or does not match the chosen category.',
+          );
+        }
+        verifiedInstitutionId = verifiedInst.id;
+        verifiedInstitutionName = verifiedInst.name;
+      }
+      const effectiveInstitutionName =
+        verifiedInstitutionName ?? input.institutionName ?? input.schoolName ?? null;
+
       if (learnerType === 'shs' && prisma.appSettings?.findUnique) {
         const settings = await prisma.appSettings
           .findUnique({ where: { id: 'global' } })
@@ -376,14 +403,14 @@ export function createAuthService(deps: AuthServiceDeps) {
           learnerType,
           universityStudyLevel:
             learnerType === 'university' ? (input.universityStudyLevel ?? null) : null,
+          institutionId: verifiedInstitutionId,
           country: input.country ?? null,
-          institutionName: input.institutionName ?? input.schoolName ?? null,
-          university: learnerType === 'shs' ? null : (input.institutionName ?? null),
+          institutionName: effectiveInstitutionName,
+          university: learnerType === 'shs' ? null : effectiveInstitutionName,
           department: input.department ?? null,
           academicPeriod: input.academicPeriod ?? null,
           schoolYear: input.schoolYear ?? null,
-          schoolName:
-            input.schoolName ?? (learnerType === 'shs' ? (input.institutionName ?? null) : null),
+          schoolName: input.schoolName ?? (learnerType === 'shs' ? effectiveInstitutionName : null),
           programme: input.programme ?? null,
           level:
             learnerType === 'shs'

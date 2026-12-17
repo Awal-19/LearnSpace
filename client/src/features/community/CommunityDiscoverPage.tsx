@@ -28,6 +28,7 @@ import {
 import { ApiError } from '../../lib/apiClient';
 import { fetchCommunityDiscover, joinCourseCommunity, toggleFollowStudent } from './communityApi';
 import { CommunityLayout } from './CommunityLayout';
+import { StudentDiscoverySection } from './StudentDiscoverySection';
 
 export function CommunityDiscoverPage() {
   const path = useAppPath();
@@ -131,6 +132,9 @@ export function CommunityDiscoverPage() {
         />
       ) : (
         <>
+          {/* Student Discovery & People from Your Institution */}
+          <StudentDiscoverySection />
+
           {/* Popular Topic Tags */}
           {query.data.popularTags.length > 0 ? (
             <GlassCard className="space-y-3 p-4 sm:p-5">

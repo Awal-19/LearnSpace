@@ -4,6 +4,7 @@ import { AppError } from '../../lib/errors';
 import type { LLMProvider } from '../../lib/llm/provider';
 import { recordUsageEvent } from '../admin/admin.logging';
 import { enforceAiQuota } from '../ai/aiQuota';
+import { createCommunityDiscoveryService } from './community.discovery.service';
 import { createCommunityHubService } from './community.hub.service';
 import {
   assertSafeCommunityLinks,
@@ -1337,5 +1338,7 @@ export function createCommunityService(deps: CommunityServiceDeps) {
         update: input,
       });
     },
+
+    discovery: createCommunityDiscoveryService(prisma),
   };
 }

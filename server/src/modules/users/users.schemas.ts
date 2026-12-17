@@ -20,6 +20,7 @@ export const updateProfileSchema = z
     level: optionalProfileText(30),
     university: optionalProfileText(120),
     bio: optionalProfileText(500),
+    institutionId: optionalProfileText(120),
     country: optionalProfileText(80),
     institutionName: optionalProfileText(150),
     department: optionalProfileText(120),

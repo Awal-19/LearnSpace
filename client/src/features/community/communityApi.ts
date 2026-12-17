@@ -747,3 +747,119 @@ export function subscribeGroupStream(
 
   return () => controller.abort();
 }
+
+// =============================================================================
+// Student Discovery, Connections & Privacy Settings
+// =============================================================================
+
+export type DiscoveryFilterMode = 'all' | 'institution' | 'programme' | 'department' | 'level';
+
+export interface DiscoveryPrivacySettings {
+  discoverable: boolean;
+  showInstitution: boolean;
+  showProgramme: boolean;
+  showDepartment: boolean;
+  showLevel: boolean;
+  showAvatar: boolean;
+  showBio: boolean;
+}
+
+export interface DiscoverStudentCard {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  learnerType: string;
+  institutionId: string | null;
+  institutionName: string | null;
+  programme: string | null;
+  department: string | null;
+  level: string | null;
+  connectionStatus: 'none' | 'pending_outgoing' | 'pending_incoming' | 'connected';
+  connectionId: string | null;
+  canDirectMessage: boolean;
+}
+
+export interface PublicStudentProfile extends DiscoverStudentCard {
+  bio: string | null;
+  isMinorOrShs: boolean;
+}
+
+export interface DiscoverStudentsResponse {
+  myInstitution: { id: string; name: string | null } | null;
+  viewerProfile: {
+    learnerType: string;
+    programme: string | null;
+    department: string | null;
+    level: string | null;
+    isMinorOrShs: boolean;
+  };
+  sameInstitution: DiscoverStudentCard[];
+  students: DiscoverStudentCard[];
+}
+
+export interface StudentConnectionsResponse {
+  accepted: DiscoverStudentCard[];
+  incoming: DiscoverStudentCard[];
+  outgoing: DiscoverStudentCard[];
+}
+
+export function discoverStudents(params: {
+  q?: string;
+  filter?: DiscoveryFilterMode;
+  category?: string;
+  limit?: number;
+}) {
+  const sp = new URLSearchParams();
+  if (params.q?.trim()) sp.set('q', params.q.trim());
+  if (params.filter) sp.set('filter', params.filter);
+  if (params.category) sp.set('category', params.category);
+  if (params.limit) sp.set('limit', String(params.limit));
+  const qs = sp.toString();
+  return request<DiscoverStudentsResponse>(`/community/students/discover${qs ? `?${qs}` : ''}`);
+}
+
+export function fetchPublicStudentProfile(userId: string) {
+  return request<PublicStudentProfile>(`/community/students/${userId}/profile`);
+}
+
+export function fetchStudentConnections() {
+  return request<StudentConnectionsResponse>('/community/students/connections');
+}
+
+export function requestStudentConnection(targetUserId: string) {
+  return request<{ id: string; status: string }>('/community/students/connections/request', {
+    method: 'POST',
+    body: { targetUserId },
+  });
+}
+
+export function acceptStudentConnection(connectionId: string) {
+  return request<{ id: string; status: string }>(
+    `/community/students/connections/${connectionId}/accept`,
+    { method: 'POST' },
+  );
+}
+
+export function declineStudentConnection(connectionId: string) {
+  return request<{ id: string; status: string }>(
+    `/community/students/connections/${connectionId}/decline`,
+    { method: 'POST' },
+  );
+}
+
+export function removeStudentConnection(connectionId: string) {
+  return request<{ removed: boolean }>(`/community/students/connections/${connectionId}`, {
+    method: 'DELETE',
+  });
+}
+
+export function fetchDiscoveryPrivacy() {
+  return request<DiscoveryPrivacySettings>('/community/students/privacy');
+}
+
+export function updateDiscoveryPrivacy(patch: Partial<DiscoveryPrivacySettings>) {
+  return request<DiscoveryPrivacySettings>('/community/students/privacy', {
+    method: 'PUT',
+    body: patch,
+  });
+}

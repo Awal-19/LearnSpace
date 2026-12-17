@@ -18,6 +18,7 @@ const profileSchema = z.object({
     .trim()
     .min(1, 'Name is required')
     .max(100, 'Name must be 100 characters or fewer'),
+  institutionId: z.string().trim().max(120),
   institutionName: z.string().trim().max(150, 'Institution must be 150 characters or fewer'),
   department: z.string().trim().max(120, 'Department must be 120 characters or fewer'),
   studentId: z.string().trim().max(50, 'Index / Student ID must be 50 characters or fewer'),
@@ -32,6 +33,7 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 function toFormValues(user: AuthUser): ProfileFormValues {
   return {
     name: user.name ?? '',
+    institutionId: user.institutionId ?? '',
     institutionName: user.institutionName ?? user.university ?? user.schoolName ?? '',
     department: user.department ?? '',
     studentId: user.studentId ?? '',
@@ -77,6 +79,7 @@ export function ProfileDetailsForm() {
         method: 'PATCH',
         body: {
           name: values.name,
+          institutionId: values.institutionId ? values.institutionId : null,
           institutionName: values.institutionName || null,
           university: currentLearnerType === 'shs' ? null : values.institutionName || null,
           schoolName: currentLearnerType === 'shs' ? values.institutionName || null : null,
@@ -132,6 +135,7 @@ export function ProfileDetailsForm() {
           universityStudyLevel={user.universityStudyLevel}
           values={{
             learnerType: currentLearnerType,
+            institutionId: watch('institutionId') ?? '',
             institutionName: watch('institutionName') ?? '',
             department: watch('department') ?? '',
             programme: watch('programme') ?? '',
@@ -140,6 +144,8 @@ export function ProfileDetailsForm() {
           }}
           onChange={(patch) => {
             const opts = { shouldDirty: true, shouldValidate: true } as const;
+            if (patch.institutionId !== undefined)
+              setValue('institutionId', patch.institutionId, opts);
             if (patch.institutionName !== undefined)
               setValue('institutionName', patch.institutionName, opts);
             if (patch.department !== undefined) setValue('department', patch.department, opts);

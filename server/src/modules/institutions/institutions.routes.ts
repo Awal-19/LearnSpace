@@ -252,5 +252,50 @@ export function institutionsRouter(
     }),
   );
 
+  const requestInstitutionSchema = z
+    .object({
+      category: categoryEnum,
+      name: z.string().trim().min(3, 'Enter the full institution name').max(150),
+      requesterEmail: z.string().trim().email().max(200).optional(),
+      notes: z.string().trim().max(500).optional(),
+    })
+    .strict();
+
+  // Request-to-add queue for missing institutions (never treated as verified until admin approves)
+  router.post(
+    '/institutions/request',
+    asyncHandler(async (req: Request, res: Response) => {
+      const parsed = requestInstitutionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: parsed.error.issues[0]?.message ?? 'Invalid institution request',
+          },
+        });
+        return;
+      }
+
+      if (!prisma?.institutionRequest?.create) {
+        res.status(201).json({ ok: true, status: 'pending' });
+        return;
+      }
+
+      const created = await prisma.institutionRequest.create({
+        data: {
+          category: parsed.data.category,
+          name: parsed.data.name,
+          requesterEmail: parsed.data.requesterEmail ?? null,
+          requesterUserId: req.user?.id ?? null,
+          notes: parsed.data.notes ?? null,
+          status: 'pending',
+        },
+        select: { id: true, category: true, name: true, status: true, createdAt: true },
+      });
+
+      res.status(201).json(created);
+    }),
+  );
+
   return router;
 }

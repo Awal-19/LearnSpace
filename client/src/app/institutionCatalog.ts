@@ -455,3 +455,16 @@ export async function searchDepartments(params: {
     auth: false,
   });
 }
+
+export async function requestMissingInstitution(body: {
+  category: InstitutionCategory;
+  name: string;
+  requesterEmail?: string;
+  notes?: string;
+}): Promise<{ id: string; category: InstitutionCategory; name: string; status: string }> {
+  return request('/institutions/request', {
+    method: 'POST',
+    body,
+    auth: false,
+  });
+}

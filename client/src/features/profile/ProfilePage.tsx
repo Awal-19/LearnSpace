@@ -5,6 +5,7 @@ import { useExperience } from '../../app/experience';
 import { Card, motion, MOTION_FAST, MOTION_SPRING, VerifiedBadge } from '../../design';
 import { request } from '../../lib/apiClient';
 import { AvatarUploader } from './AvatarUploader';
+import { DiscoveryPrivacyCard } from '../community/DiscoveryPrivacyCard';
 import { ProfileDetailsForm } from './ProfileDetailsForm';
 import { SecurityTab } from './SecurityTab';
 import { StatsGrid, type UserStats } from './StatsGrid';
@@ -101,7 +102,14 @@ export function ProfilePage() {
         animate={{ opacity: 1, y: 0 }}
         transition={MOTION_FAST}
       >
-        {tab === 'details' ? <ProfileDetailsForm /> : <SecurityTab />}
+        {tab === 'details' ? (
+          <div className="space-y-6">
+            <ProfileDetailsForm />
+            <DiscoveryPrivacyCard />
+          </div>
+        ) : (
+          <SecurityTab />
+        )}
       </motion.div>
     </div>
   );
