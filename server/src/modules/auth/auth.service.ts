@@ -364,7 +364,7 @@ export function createAuthService(deps: AuthServiceDeps) {
           passwordHash,
           emailVerified: false,
           learnerType,
-          country: input.country ?? 'Ghana',
+          country: input.country ?? null,
           institutionName: input.institutionName ?? input.schoolName ?? null,
           university: learnerType === 'shs' ? null : (input.institutionName ?? null),
           department: input.department ?? null,

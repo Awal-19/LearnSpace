@@ -8,7 +8,7 @@ import {
   INSTITUTION_CATEGORIES,
   type InstitutionCategory,
 } from '../../app/institutionCatalog';
-import { cn } from '../../design';
+import { cn, Input } from '../../design';
 
 export interface AcademicProfileFieldValues {
   learnerType: InstitutionCategory;
@@ -27,12 +27,8 @@ interface AcademicProfileFieldsProps {
   showCategorySelect?: boolean;
 }
 
-const CUSTOM_VALUE = '__custom__';
-
 const selectClass =
   'h-10 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-4 text-sm text-fg shadow-sm focus:border-primary-500 focus:outline-none';
-const inputClass =
-  'h-10 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-4 text-sm text-fg placeholder:text-muted shadow-sm focus:border-primary-500 focus:outline-none';
 
 export function AcademicProfileFields({
   values,
@@ -41,7 +37,7 @@ export function AcademicProfileFields({
   showCategorySelect = true,
 }: AcademicProfileFieldsProps) {
   const category = values.learnerType || 'university';
-  const country = values.country || 'Ghana';
+  const country = values.country || '';
 
   const catalogQuery = useQuery({
     queryKey: ['institutions-catalog'],
@@ -55,12 +51,17 @@ export function AcademicProfileFields({
     return fromApi ?? getInstitutionCategoryConfig(category);
   }, [catalogQuery.data?.categories, category]);
 
-  const countries = catalogQuery.data?.countries ?? FALLBACK_COUNTRIES;
+  const countries = useMemo(
+    () => (catalogQuery.data?.countries ?? FALLBACK_COUNTRIES).filter((c) => c !== 'Other'),
+    [catalogQuery.data?.countries],
+  );
 
   const matchingInstitutions = useMemo(() => {
     const all = catalogQuery.data?.institutions ?? [];
     return all.filter(
-      (inst) => inst.category === category && inst.country.toLowerCase() === country.toLowerCase(),
+      (inst) =>
+        inst.category === category &&
+        (!country.trim() || inst.country.toLowerCase() === country.trim().toLowerCase()),
     );
   }, [catalogQuery.data?.institutions, category, country]);
 
@@ -72,7 +73,7 @@ export function AcademicProfileFields({
     [matchingInstitutions, values.institutionName],
   );
 
-  const levelOptions = useMemo(
+  const levelSuggestions = useMemo(
     () =>
       selectedCatalogInst?.levels?.length
         ? selectedCatalogInst.levels
@@ -80,7 +81,7 @@ export function AcademicProfileFields({
     [selectedCatalogInst, categoryConfig],
   );
 
-  const periodOptions = useMemo(
+  const periodSuggestions = useMemo(
     () =>
       selectedCatalogInst?.periods?.length
         ? selectedCatalogInst.periods
@@ -104,30 +105,9 @@ export function AcademicProfileFields({
     [selectedCatalogInst, categoryConfig],
   );
 
-  const isKnownInstitution = Boolean(selectedCatalogInst);
-  const instSelectValue =
-    values.institutionName && isKnownInstitution
-      ? selectedCatalogInst!.name
-      : values.institutionName
-        ? CUSTOM_VALUE
-        : '';
-
-  const isKnownCountry = countries.some(
-    (c) => c.toLowerCase() === country.toLowerCase() && c !== 'Other',
-  );
-  const countrySelectValue = isKnownCountry ? country : 'Other';
-
   const handleCategoryChange = (nextCategory: InstitutionCategory) => {
-    const nextCfg =
-      catalogQuery.data?.categories?.find((c) => c.id === nextCategory) ??
-      FALLBACK_CATEGORY_CONFIGS[nextCategory];
     onChange({
       learnerType: nextCategory,
-      institutionName: '',
-      department: '',
-      programme: '',
-      level: nextCfg.defaultLevels[0] ?? '',
-      academicPeriod: nextCfg.defaultPeriods[0] ?? '',
     });
   };
 
@@ -157,178 +137,99 @@ export function AcademicProfileFields({
         </label>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1 text-xs">
-          <span className="font-medium text-fg">Country</span>
-          <select
-            aria-label="Country"
-            value={countrySelectValue}
-            onChange={(e) => {
-              const val = e.target.value;
-              onChange({
-                country: val === 'Other' ? '' : val,
-                institutionName: '',
-              });
-            }}
-            className={selectClass}
-          >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Input
+            label="Country"
+            list={`country-list-${category}`}
+            value={values.country}
+            onChange={(e) => onChange({ country: e.target.value })}
+            placeholder="e.g. Ghana"
+          />
+          <datalist id={`country-list-${category}`}>
             {countries.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
+              <option key={c} value={c} />
             ))}
-          </select>
-          {countrySelectValue === 'Other' ? (
-            <input
-              type="text"
-              aria-label="Enter country"
-              value={values.country}
-              onChange={(e) => onChange({ country: e.target.value })}
-              placeholder="Enter your country"
-              className={cn(inputClass, 'mt-1.5')}
-            />
-          ) : null}
-        </label>
+          </datalist>
+        </div>
 
-        <label className="block space-y-1 text-xs">
-          <span className="font-medium text-fg">{categoryConfig.institutionLabel}</span>
-          {matchingInstitutions.length > 0 ? (
-            <>
-              <select
-                aria-label={categoryConfig.institutionLabel}
-                value={instSelectValue}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === CUSTOM_VALUE) {
-                    onChange({ institutionName: '' });
-                  } else {
-                    onChange({ institutionName: val });
-                  }
-                }}
-                className={selectClass}
-              >
-                <option value="">Select {categoryConfig.institutionLabel.toLowerCase()}...</option>
-                {matchingInstitutions.map((inst) => (
-                  <option key={inst.id} value={inst.name}>
-                    {inst.name}
-                  </option>
-                ))}
-                <option value={CUSTOM_VALUE}>Other (enter manually)</option>
-              </select>
-              {instSelectValue === CUSTOM_VALUE ||
-              (!instSelectValue && values.institutionName !== '') ? (
-                <input
-                  type="text"
-                  aria-label={`Custom ${categoryConfig.institutionLabel}`}
-                  value={values.institutionName}
-                  onChange={(e) => onChange({ institutionName: e.target.value })}
-                  placeholder={categoryConfig.institutionPlaceholder}
-                  className={cn(inputClass, 'mt-1.5')}
-                />
-              ) : null}
-            </>
-          ) : (
-            <input
-              type="text"
-              aria-label={categoryConfig.institutionLabel}
-              value={values.institutionName}
-              onChange={(e) => onChange({ institutionName: e.target.value })}
-              placeholder={categoryConfig.institutionPlaceholder}
-              className={inputClass}
-            />
-          )}
-        </label>
-      </div>
+        <div>
+          <Input
+            label={categoryConfig.institutionLabel}
+            list={`inst-list-${category}`}
+            value={values.institutionName}
+            onChange={(e) => onChange({ institutionName: e.target.value })}
+            placeholder={categoryConfig.institutionPlaceholder}
+          />
+          <datalist id={`inst-list-${category}`}>
+            {matchingInstitutions.map((inst) => (
+              <option key={inst.id} value={inst.name} />
+            ))}
+          </datalist>
+        </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1 text-xs">
-          <span className="font-medium text-fg">{categoryConfig.programmeLabel}</span>
-          <input
-            type="text"
+        <div>
+          <Input
+            label={categoryConfig.programmeLabel}
             list={`prog-list-${category}`}
-            aria-label={categoryConfig.programmeLabel}
             value={values.programme}
             onChange={(e) => onChange({ programme: e.target.value })}
             placeholder={categoryConfig.programmePlaceholder}
-            className={inputClass}
           />
           <datalist id={`prog-list-${category}`}>
             {programmeSuggestions.map((p) => (
               <option key={p} value={p} />
             ))}
           </datalist>
-        </label>
+        </div>
 
         {categoryConfig.showDepartment ? (
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-fg">{categoryConfig.departmentLabel}</span>
-            <input
-              type="text"
+          <div>
+            <Input
+              label={categoryConfig.departmentLabel}
               list={`dept-list-${category}`}
-              aria-label={categoryConfig.departmentLabel}
               value={values.department}
               onChange={(e) => onChange({ department: e.target.value })}
               placeholder={categoryConfig.departmentPlaceholder}
-              className={inputClass}
             />
             <datalist id={`dept-list-${category}`}>
               {departmentSuggestions.map((d) => (
                 <option key={d} value={d} />
               ))}
             </datalist>
-          </label>
+          </div>
         ) : null}
 
-        <label className="block space-y-1 text-xs">
-          <span className="font-medium text-fg">{categoryConfig.levelLabel}</span>
-          <select
-            aria-label={categoryConfig.levelLabel}
-            value={
-              levelOptions.includes(values.level) ? values.level : values.level ? CUSTOM_VALUE : ''
-            }
-            onChange={(e) => {
-              const val = e.target.value;
-              onChange({ level: val === CUSTOM_VALUE ? '' : val });
-            }}
-            className={selectClass}
-          >
-            <option value="">Select {categoryConfig.levelLabel.toLowerCase()}...</option>
-            {levelOptions.map((lvl) => (
-              <option key={lvl} value={lvl}>
-                {lvl}
-              </option>
+        <div>
+          <Input
+            label={categoryConfig.levelLabel}
+            list={`level-list-${category}`}
+            value={values.level}
+            onChange={(e) => onChange({ level: e.target.value })}
+            placeholder={levelSuggestions[0] ?? 'e.g. Year 1 / Level 100'}
+          />
+          <datalist id={`level-list-${category}`}>
+            {levelSuggestions.map((lvl) => (
+              <option key={lvl} value={lvl} />
             ))}
-            <option value={CUSTOM_VALUE}>Other</option>
-          </select>
-        </label>
+          </datalist>
+        </div>
 
         {categoryConfig.showAcademicPeriod ? (
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-fg">{categoryConfig.periodLabel}</span>
-            <select
-              aria-label={categoryConfig.periodLabel}
-              value={
-                periodOptions.includes(values.academicPeriod)
-                  ? values.academicPeriod
-                  : values.academicPeriod
-                    ? CUSTOM_VALUE
-                    : ''
-              }
-              onChange={(e) => {
-                const val = e.target.value;
-                onChange({ academicPeriod: val === CUSTOM_VALUE ? '' : val });
-              }}
-              className={selectClass}
-            >
-              <option value="">Select {categoryConfig.periodLabel.toLowerCase()}...</option>
-              {periodOptions.map((per) => (
-                <option key={per} value={per}>
-                  {per}
-                </option>
+          <div>
+            <Input
+              label={categoryConfig.periodLabel}
+              list={`period-list-${category}`}
+              value={values.academicPeriod}
+              onChange={(e) => onChange({ academicPeriod: e.target.value })}
+              placeholder={periodSuggestions[0] ?? 'e.g. Semester 1'}
+            />
+            <datalist id={`period-list-${category}`}>
+              {periodSuggestions.map((per) => (
+                <option key={per} value={per} />
               ))}
-              <option value={CUSTOM_VALUE}>Other</option>
-            </select>
-          </label>
+            </datalist>
+          </div>
         ) : null}
       </div>
 

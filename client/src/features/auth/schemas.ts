@@ -48,7 +48,7 @@ export const signupSchema = z
     }),
   })
   .superRefine((data, ctx) => {
-    if (data.ageGroup === 'under_18' && !data.guardianEmail?.trim()) {
+    if (data.learnerType === 'shs' && data.ageGroup === 'under_18' && !data.guardianEmail?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['guardianEmail'],

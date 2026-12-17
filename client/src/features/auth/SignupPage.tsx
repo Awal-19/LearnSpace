@@ -9,7 +9,11 @@ import { ApiError, request } from '../../lib/apiClient';
 import { LegalDocumentModal } from '../legal/LegalDocumentModal';
 import type { LegalDocumentKind } from '../legal/legalContent';
 import { GoogleButton } from './GoogleButton';
-import { AcademicProfileFields } from './AcademicProfileFields';
+import {
+  FALLBACK_CATEGORY_CONFIGS,
+  INSTITUTION_CATEGORIES,
+  type InstitutionCategory,
+} from '../../app/institutionCatalog';
 import { setPendingVerifyEmail } from './pendingVerify';
 import { signupSchema, type SignupValues } from './schemas';
 
@@ -47,12 +51,8 @@ export function SignupPage() {
       email: '',
       password: '',
       learnerType: 'university',
-      country: 'Ghana',
-      institutionName: '',
-      department: '',
       programme: '',
-      level: 'Level 100',
-      academicPeriod: 'Semester 1',
+      level: '',
       schoolYear: 'SHS 1',
       ageGroup: 'adult_18_plus',
       dateOfBirth: '',
@@ -67,13 +67,11 @@ export function SignupPage() {
   }
 
   const learnerTypeValue = watch('learnerType', 'university');
-  const countryValue = watch('country', 'Ghana') ?? 'Ghana';
-  const institutionNameValue = watch('institutionName', '') ?? '';
-  const departmentValue = watch('department', '') ?? '';
   const programmeValue = watch('programme', '') ?? '';
   const levelValue = watch('level', '') ?? '';
-  const academicPeriodValue = watch('academicPeriod', '') ?? '';
+  const schoolYearValue = watch('schoolYear', 'SHS 1') ?? 'SHS 1';
   const ageGroupValue = watch('ageGroup', 'adult_18_plus');
+  const activeCategoryConfig = FALLBACK_CATEGORY_CONFIGS[learnerTypeValue];
   const passwordValue = watch('password', '');
   const checks = [
     { label: 'At least 8 characters', ok: passwordValue.length >= 8 },
@@ -85,26 +83,32 @@ export function SignupPage() {
     setServerError(null);
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     try {
+      const isShs = values.learnerType === 'shs';
+      const isUniversity = values.learnerType === 'university';
+      const effectiveAgeGroup = isShs ? values.ageGroup : 'adult_18_plus';
       const payload = {
-        ...values,
-        country: values.country?.trim() || undefined,
-        institutionName: values.institutionName?.trim() || undefined,
-        department:
-          values.learnerType === 'shs' ? undefined : values.department?.trim() || undefined,
-        programme: values.programme?.trim() || undefined,
-        level: values.level?.trim() || undefined,
-        academicPeriod: values.academicPeriod?.trim() || undefined,
-        schoolYear:
-          values.learnerType === 'shs'
-            ? values.level?.trim() || values.schoolYear || 'SHS 1'
-            : undefined,
-        schoolName:
-          values.learnerType === 'shs' ? values.institutionName?.trim() || undefined : undefined,
+        name: values.name,
+        email: values.email,
+        password: values.password,
+        acceptTerms: values.acceptTerms,
+        learnerType: values.learnerType,
+        programme: isShs ? values.programme?.trim() || undefined : undefined,
+        level: isUniversity
+          ? undefined
+          : isShs
+            ? values.schoolYear || 'SHS 1'
+            : values.level?.trim() || undefined,
+        schoolYear: isShs ? values.schoolYear || 'SHS 1' : undefined,
+        ageGroup: effectiveAgeGroup,
         dateOfBirth: values.dateOfBirth?.trim() || undefined,
         guardianEmail:
-          values.ageGroup === 'under_18' ? values.guardianEmail?.trim() || undefined : undefined,
+          isShs && effectiveAgeGroup === 'under_18'
+            ? values.guardianEmail?.trim() || undefined
+            : undefined,
         guardianPhone:
-          values.ageGroup === 'under_18' ? values.guardianPhone?.trim() || undefined : undefined,
+          isShs && effectiveAgeGroup === 'under_18'
+            ? values.guardianPhone?.trim() || undefined
+            : undefined,
         timezone,
       };
       const data = await request<SignupResponse>('/auth/signup', {
@@ -170,87 +174,148 @@ export function SignupPage() {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-        <AcademicProfileFields
-          compact
-          values={{
-            learnerType: learnerTypeValue,
-            country: countryValue,
-            institutionName: institutionNameValue,
-            department: departmentValue,
-            programme: programmeValue,
-            level: levelValue,
-            academicPeriod: academicPeriodValue,
-          }}
-          onChange={(patch) => {
-            if (patch.learnerType !== undefined) setValue('learnerType', patch.learnerType);
-            if (patch.country !== undefined) setValue('country', patch.country);
-            if (patch.institutionName !== undefined)
-              setValue('institutionName', patch.institutionName);
-            if (patch.department !== undefined) setValue('department', patch.department);
-            if (patch.programme !== undefined) setValue('programme', patch.programme);
-            if (patch.level !== undefined) {
-              setValue('level', patch.level);
-              if (
-                learnerTypeValue === 'shs' &&
-                (patch.level === 'SHS 1' || patch.level === 'SHS 2' || patch.level === 'SHS 3')
-              ) {
-                setValue('schoolYear', patch.level);
-              }
-            }
-            if (patch.academicPeriod !== undefined)
-              setValue('academicPeriod', patch.academicPeriod);
-          }}
-        />
+        <div className="space-y-3">
+          <label className="block space-y-1 text-xs">
+            <span className="font-medium text-fg">Institution Category</span>
+            <select
+              aria-label="Institution Category"
+              value={learnerTypeValue}
+              onChange={(e) => {
+                const nextCategory = e.target.value as InstitutionCategory;
+                const nextCfg = FALLBACK_CATEGORY_CONFIGS[nextCategory];
+                setValue('learnerType', nextCategory);
+                setValue('programme', '');
+                if (nextCategory !== 'shs') {
+                  setValue('ageGroup', 'adult_18_plus');
+                }
+                if (nextCategory === 'university') {
+                  setValue('level', '');
+                } else if (nextCategory === 'shs') {
+                  setValue('schoolYear', 'SHS 1');
+                  setValue('level', 'SHS 1');
+                } else {
+                  setValue('level', nextCfg.defaultLevels[0] ?? '');
+                }
+              }}
+              className="h-10 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-4 text-sm text-fg shadow-sm focus:border-primary-500 focus:outline-none"
+            >
+              {INSTITUTION_CATEGORIES.map((id) => (
+                <option key={id} value={id}>
+                  {FALLBACK_CATEGORY_CONFIGS[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
 
-        <div className="space-y-1.5">
-          <span className="block text-xs font-medium text-fg">Age confirmation</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ['adult_18_plus', '18 or older'],
-                ['under_18', 'Under 18'],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setValue('ageGroup', val)}
-                className={cn(
-                  'rounded-full border px-3 py-2 text-xs font-medium transition-colors',
-                  ageGroupValue === val
-                    ? 'border-primary-600 bg-primary-600/10 text-primary-700 dark:text-primary-300'
-                    : 'border-line bg-surface2/50 text-muted hover:text-fg',
-                )}
+          {learnerTypeValue === 'shs' ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-xs">
+                <span className="font-medium text-fg">Year of Study</span>
+                <select
+                  aria-label="Year of Study"
+                  value={schoolYearValue}
+                  onChange={(e) => {
+                    setValue('schoolYear', e.target.value);
+                    setValue('level', e.target.value);
+                  }}
+                  className="h-10 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-4 text-sm text-fg shadow-sm focus:border-primary-500 focus:outline-none"
+                >
+                  <option value="SHS 1">SHS 1</option>
+                  <option value="SHS 2">SHS 2</option>
+                  <option value="SHS 3">SHS 3</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1 text-xs">
+                <span className="font-medium text-fg">Programme of Study</span>
+                <input
+                  type="text"
+                  list="signup-shs-programmes"
+                  aria-label="Programme of Study"
+                  value={programmeValue}
+                  onChange={(e) => setValue('programme', e.target.value)}
+                  placeholder="e.g. General Science"
+                  className="h-10 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-4 text-sm text-fg placeholder:text-muted shadow-sm focus:border-primary-500 focus:outline-none"
+                />
+                <datalist id="signup-shs-programmes">
+                  {activeCategoryConfig.defaultProgrammes.map((p) => (
+                    <option key={p} value={p} />
+                  ))}
+                </datalist>
+              </label>
+            </div>
+          ) : learnerTypeValue !== 'university' ? (
+            <label className="block space-y-1 text-xs">
+              <span className="font-medium text-fg">Year of Study</span>
+              <select
+                aria-label="Year of Study"
+                value={levelValue}
+                onChange={(e) => setValue('level', e.target.value)}
+                className="h-10 w-full rounded-full border border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] px-4 text-sm text-fg shadow-sm focus:border-primary-500 focus:outline-none"
               >
-                {label}
-              </button>
-            ))}
-          </div>
+                {activeCategoryConfig.defaultLevels.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
 
-        {ageGroupValue === 'under_18' ? (
-          <div className="space-y-3 rounded-2xl border border-yellow-300/60 bg-yellow-50/50 p-3.5 text-xs dark:border-yellow-500/25 dark:bg-yellow-500/10">
-            <p className="font-medium text-fg">
-              Parent or guardian permission is required for students under 18. We will email them a
-              link to approve your account.
-            </p>
-            <Input
-              label="Parent or guardian email"
-              type="email"
-              placeholder="parent@example.com"
-              className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4"
-              error={errors.guardianEmail?.message}
-              {...register('guardianEmail')}
-            />
-            <Input
-              label="Parent or guardian phone (optional)"
-              type="tel"
-              placeholder="e.g. 024 000 0000"
-              className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4"
-              error={errors.guardianPhone?.message}
-              {...register('guardianPhone')}
-            />
-          </div>
+        {learnerTypeValue === 'shs' ? (
+          <>
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-fg">Age confirmation</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ['adult_18_plus', '18 or older'],
+                    ['under_18', 'Under 18'],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setValue('ageGroup', val)}
+                    className={cn(
+                      'rounded-full border px-3 py-2 text-xs font-medium transition-colors',
+                      ageGroupValue === val
+                        ? 'border-primary-600 bg-primary-600/10 text-primary-700 dark:text-primary-300'
+                        : 'border-line bg-surface2/50 text-muted hover:text-fg',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {ageGroupValue === 'under_18' ? (
+              <div className="space-y-3 rounded-2xl border border-yellow-300/60 bg-yellow-50/50 p-3.5 text-xs dark:border-yellow-500/25 dark:bg-yellow-500/10">
+                <p className="font-medium text-fg">
+                  Parent or guardian permission is required for students under 18. We will email
+                  them a link to approve your account.
+                </p>
+                <Input
+                  label="Parent or guardian email"
+                  type="email"
+                  placeholder="parent@example.com"
+                  className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4"
+                  error={errors.guardianEmail?.message}
+                  {...register('guardianEmail')}
+                />
+                <Input
+                  label="Parent or guardian phone (optional)"
+                  type="tel"
+                  placeholder="e.g. 024 000 0000"
+                  className="rounded-full border-[rgb(var(--glass-border))] bg-[rgb(var(--glass-bg))] pr-4"
+                  error={errors.guardianPhone?.message}
+                  {...register('guardianPhone')}
+                />
+              </div>
+            ) : null}
+          </>
         ) : null}
 
         <Input
