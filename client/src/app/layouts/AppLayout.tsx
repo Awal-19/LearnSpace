@@ -369,7 +369,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
             tabIndex={-1}
             className={
               isAssistantFullscreen
-                ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
+                ? 'flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0'
                 : 'w-full min-w-0 flex-1 px-3.5 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 sm:py-5 lg:px-8 lg:pb-12'
             }
           >
@@ -398,7 +398,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
             )}
           </main>
         </div>
-        {!isAssistantFullscreen ? <BottomNav base={base} /> : null}
+        <BottomNav base={base} />
         {!isAssistantFullscreen ? <FeedbackWidget /> : null}
         <RoomMiniBar />
       </div>

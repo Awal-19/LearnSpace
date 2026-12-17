@@ -273,7 +273,7 @@ function UniversityDashboardPage() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
       {/* Hero Welcome Banner */}
-      <Card className="app-hero-glass specular-rim relative overflow-hidden rounded-[28px] p-6 sm:p-7">
+      <Card className="app-hero-glass specular-rim relative overflow-hidden rounded-[24px] p-4 sm:rounded-[28px] sm:p-7">
         {/* Soft curved translucent RYWB wave ribbons inside right edge */}
         <svg
           aria-hidden="true"

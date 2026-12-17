@@ -26,6 +26,18 @@ export function BottomNav({ base = '' }: { base?: string }) {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // Hide mobile bottom navigation while soft virtual keyboard is open so it never sits above the keyboard
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const onResize = () => {
+      setKeyboardOpen(window.innerHeight - vv.height > 120);
+    };
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
 
@@ -82,7 +94,10 @@ export function BottomNav({ base = '' }: { base?: string }) {
     <>
       <nav
         aria-label="Mobile navigation"
-        className="glass-shell fixed inset-x-0 bottom-0 z-30 border-t shadow-[0_-6px_24px_-8px_rgba(11,14,20,0.12)] lg:hidden"
+        className={cn(
+          'glass-shell fixed inset-x-0 bottom-0 z-30 border-t shadow-[0_-6px_24px_-8px_rgba(11,14,20,0.12)] transition-transform duration-150 lg:hidden',
+          keyboardOpen && !moreOpen ? 'pointer-events-none translate-y-full' : 'translate-y-0',
+        )}
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <ul className="mx-auto flex h-16 max-w-lg items-stretch justify-around px-1.5">

@@ -136,9 +136,9 @@ export function AssistantSidebar({
               type="button"
               onClick={onMobileClose}
               aria-label="Close sidebar"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-muted transition-colors hover:bg-primary-50/80 hover:text-fg dark:hover:bg-onPrimary/10 md:hidden"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted transition-colors hover:bg-primary-50/80 hover:text-fg dark:hover:bg-onPrimary/10 md:hidden"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
           ) : null}
         </div>
@@ -149,7 +149,7 @@ export function AssistantSidebar({
         <Button
           type="button"
           variant="yellow"
-          className="h-10 w-full justify-start gap-2.5 rounded-full px-4 text-sm font-semibold"
+          className="h-11 w-full justify-start gap-2.5 rounded-full px-4 text-sm font-semibold sm:h-10"
           loading={isCreatingConversation}
           onClick={onCreateConversation}
         >

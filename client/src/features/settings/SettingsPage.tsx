@@ -243,7 +243,7 @@ export function SettingsPage() {
               id="setting-class-reminder"
               value={String(form.classReminderMinutes ?? 15)}
               onChange={(e) => setForm({ ...form, classReminderMinutes: Number(e.target.value) })}
-              className="h-10 w-full rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+              className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:h-10 sm:text-sm"
             >
               <option value="0">At class start time</option>
               <option value="5">5 minutes before</option>
@@ -264,7 +264,7 @@ export function SettingsPage() {
               id="setting-exam-reminder"
               value={String(form.examReminderMinutes ?? 1440)}
               onChange={(e) => setForm({ ...form, examReminderMinutes: Number(e.target.value) })}
-              className="h-10 w-full rounded-xl border border-line bg-surface2/50 px-3 text-sm text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none"
+              className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:h-10 sm:text-sm"
             >
               <option value="0">Off</option>
               <option value="60">1 hour before</option>

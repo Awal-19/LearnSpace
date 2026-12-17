@@ -332,7 +332,7 @@ export function CourseDetailPage() {
       <div
         role="tablist"
         aria-label="Course overview sections"
-        className="flex max-w-full flex-wrap gap-1 rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60"
+        className="flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-xl bg-surface2/80 p-1 ring-1 ring-line/60 sm:flex-wrap"
       >
         {tabs.map((item) => (
           <button
