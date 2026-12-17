@@ -92,6 +92,11 @@ enum LearnerType {
   other_college
 }
 
+enum UniversityStudyLevel {
+  undergraduate
+  postgraduate
+}
+
 enum AgeGroup {
   adult_18_plus
   under_18
@@ -505,6 +510,7 @@ model User {
   lastLoginAt             DateTime?             @db.Timestamptz(3)
   onboardingCompleted     Boolean               @default(false)
   learnerType             LearnerType           @default(university)
+  universityStudyLevel    UniversityStudyLevel?
   country                 String?               @db.VarChar(80)
   institutionName         String?               @db.VarChar(150)
   department              String?               @db.VarChar(120)

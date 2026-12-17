@@ -1,5 +1,12 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
-import type { LearnerType, PrismaClient, User, UserRole, UserStatus } from '@prisma/client';
+import type {
+  LearnerType,
+  PrismaClient,
+  UniversityStudyLevel,
+  User,
+  UserRole,
+  UserStatus,
+} from '@prisma/client';
 import type { Logger } from 'pino';
 import type { Env } from '../../config/env';
 import type { EmailService } from '../../lib/email';
@@ -61,6 +68,7 @@ export interface PublicUser {
   lastLoginAt: Date | null;
   onboardingCompleted: boolean;
   learnerType: LearnerType;
+  universityStudyLevel: UniversityStudyLevel | null;
   country: string | null;
   institutionName: string | null;
   department: string | null;
@@ -86,6 +94,7 @@ export function toPublicUser(user: User): PublicUser {
       | 'lastLoginAt'
       | 'onboardingCompleted'
       | 'learnerType'
+      | 'universityStudyLevel'
       | 'country'
       | 'institutionName'
       | 'department'
@@ -121,6 +130,7 @@ export function toPublicUser(user: User): PublicUser {
     lastLoginAt: consent.lastLoginAt ?? null,
     onboardingCompleted: Boolean(consent.onboardingCompleted),
     learnerType: consent.learnerType ?? 'university',
+    universityStudyLevel: consent.universityStudyLevel ?? null,
     country: consent.country ?? null,
     institutionName: consent.institutionName ?? user.university ?? consent.schoolName ?? null,
     department: consent.department ?? null,
@@ -364,6 +374,8 @@ export function createAuthService(deps: AuthServiceDeps) {
           passwordHash,
           emailVerified: false,
           learnerType,
+          universityStudyLevel:
+            learnerType === 'university' ? (input.universityStudyLevel ?? null) : null,
           country: input.country ?? null,
           institutionName: input.institutionName ?? input.schoolName ?? null,
           university: learnerType === 'shs' ? null : (input.institutionName ?? null),

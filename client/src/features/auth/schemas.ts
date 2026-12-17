@@ -27,6 +27,7 @@ export const signupSchema = z
     email: z.string().trim().email('Enter a valid email address'),
     password: passwordPolicy,
     learnerType: z.enum(INSTITUTION_CATEGORIES).default('university'),
+    universityStudyLevel: z.enum(['undergraduate', 'postgraduate']).optional(),
     country: z.string().trim().max(80).optional(),
     institutionName: z.string().trim().max(150).optional(),
     department: z.string().trim().max(120).optional(),
@@ -48,6 +49,13 @@ export const signupSchema = z
     }),
   })
   .superRefine((data, ctx) => {
+    if (data.learnerType === 'university' && !data.universityStudyLevel) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['universityStudyLevel'],
+        message: 'Select Undergraduate or Postgraduate.',
+      });
+    }
     if (data.learnerType === 'shs' && data.ageGroup === 'under_18' && !data.guardianEmail?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

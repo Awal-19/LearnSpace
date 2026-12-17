@@ -39,6 +39,7 @@ export interface AuthUser {
   lastLoginAt?: string | null;
   onboardingCompleted?: boolean;
   learnerType?: InstitutionCategory;
+  universityStudyLevel?: 'undergraduate' | 'postgraduate' | null;
   country?: string | null;
   institutionName?: string | null;
   department?: string | null;

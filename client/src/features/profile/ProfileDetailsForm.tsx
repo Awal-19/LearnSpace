@@ -20,13 +20,12 @@ const profileSchema = z.object({
     .min(1, 'Name is required')
     .max(100, 'Name must be 100 characters or fewer'),
   learnerType: z.enum(INSTITUTION_CATEGORIES),
-  country: z.string().trim().max(80, 'Country must be 80 characters or fewer'),
   institutionName: z.string().trim().max(150, 'Institution must be 150 characters or fewer'),
   department: z.string().trim().max(120, 'Department must be 120 characters or fewer'),
-  studentId: z.string().trim().max(50, 'Student ID must be 50 characters or fewer'),
+  studentId: z.string().trim().max(50, 'Index / Student ID must be 50 characters or fewer'),
   programme: z.string().trim().max(120, 'Programme must be 120 characters or fewer'),
   level: z.string().trim().max(30, 'Level must be 30 characters or fewer'),
-  academicPeriod: z.string().trim().max(40, 'Academic period must be 40 characters or fewer'),
+  academicPeriod: z.string().trim().max(40, 'Semester must be 40 characters or fewer'),
   bio: z.string().trim().max(500, 'Bio must be 500 characters or fewer'),
 });
 
@@ -36,7 +35,6 @@ function toFormValues(user: AuthUser): ProfileFormValues {
   return {
     name: user.name ?? '',
     learnerType: user.learnerType ?? 'university',
-    country: user.country ?? 'Ghana',
     institutionName: user.institutionName ?? user.university ?? user.schoolName ?? '',
     department: user.department ?? '',
     studentId: user.studentId ?? '',
@@ -83,16 +81,16 @@ export function ProfileDetailsForm() {
         body: {
           name: values.name,
           learnerType: values.learnerType,
-          country: values.country || null,
           institutionName: values.institutionName || null,
           university: values.learnerType === 'shs' ? null : values.institutionName || null,
           schoolName: values.learnerType === 'shs' ? values.institutionName || null : null,
           department: categoryCfg.showDepartment ? values.department || null : null,
-          studentId: categoryCfg.showStudentId ? values.studentId || null : null,
+          studentId: values.studentId || null,
           programme: values.programme || null,
           level: values.level || null,
           schoolYear: values.learnerType === 'shs' ? values.level || null : null,
-          academicPeriod: values.academicPeriod || null,
+          academicPeriod:
+            values.learnerType === 'university' ? values.academicPeriod || null : null,
           bio: values.bio || null,
         },
       });
@@ -126,20 +124,18 @@ export function ProfileDetailsForm() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Full name" error={errors.name?.message} {...register('name')} />
-          {categoryCfg.showStudentId ? (
-            <Input
-              label={categoryCfg.studentIdLabel}
-              placeholder="e.g. 10928374"
-              error={errors.studentId?.message}
-              {...register('studentId')}
-            />
-          ) : null}
+          <Input
+            label={categoryCfg.studentIdLabel}
+            placeholder="e.g. 10928374"
+            error={errors.studentId?.message}
+            {...register('studentId')}
+          />
         </div>
 
         <AcademicProfileFields
+          universityStudyLevel={user.universityStudyLevel}
           values={{
             learnerType: currentLearnerType,
-            country: watch('country') ?? 'Ghana',
             institutionName: watch('institutionName') ?? '',
             department: watch('department') ?? '',
             programme: watch('programme') ?? '',
@@ -149,7 +145,6 @@ export function ProfileDetailsForm() {
           onChange={(patch) => {
             const opts = { shouldDirty: true, shouldValidate: true } as const;
             if (patch.learnerType !== undefined) setValue('learnerType', patch.learnerType, opts);
-            if (patch.country !== undefined) setValue('country', patch.country, opts);
             if (patch.institutionName !== undefined)
               setValue('institutionName', patch.institutionName, opts);
             if (patch.department !== undefined) setValue('department', patch.department, opts);

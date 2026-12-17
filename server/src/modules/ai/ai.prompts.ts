@@ -72,6 +72,7 @@ You are speaking aloud with a student in a natural, real-time voice conversation
 
 export interface StudentAcademicContext {
   learnerType?: string | null;
+  universityStudyLevel?: string | null;
   country?: string | null;
   institutionName?: string | null;
   department?: string | null;
@@ -102,6 +103,8 @@ export function buildInstitutionPersonalisationBlock(
   const details: string[] = [];
   if (profile.learnerType)
     details.push(`Institution category: ${profile.learnerType.replace(/_/g, ' ')}`);
+  if (profile.universityStudyLevel)
+    details.push(`University study level: ${profile.universityStudyLevel}`);
   if (profile.country) details.push(`Country: ${profile.country}`);
   if (profile.institutionName) details.push(`Institution: ${profile.institutionName}`);
   if (profile.department) details.push(`Department / Faculty: ${profile.department}`);

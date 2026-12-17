@@ -575,6 +575,7 @@ export function createAiService({
               where: { id: userId },
               select: {
                 learnerType: true,
+                universityStudyLevel: true,
                 ageGroup: true,
                 country: true,
                 institutionName: true,
@@ -610,6 +611,7 @@ export function createAiService({
         ? buildShsSystemPrompt(userProfile ?? undefined, responseStyle)
         : buildUniversitySystemPrompt(responseStyle, {
             learnerType: userProfile?.learnerType ?? 'university',
+            universityStudyLevel: userProfile?.universityStudyLevel ?? null,
             country: userProfile?.country ?? null,
             institutionName: userProfile?.institutionName ?? userProfile?.university ?? null,
             department: userProfile?.department ?? null,

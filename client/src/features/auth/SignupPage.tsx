@@ -51,6 +51,7 @@ export function SignupPage() {
       email: '',
       password: '',
       learnerType: 'university',
+      universityStudyLevel: 'undergraduate',
       programme: '',
       level: '',
       schoolYear: 'SHS 1',
@@ -67,6 +68,7 @@ export function SignupPage() {
   }
 
   const learnerTypeValue = watch('learnerType', 'university');
+  const universityStudyLevelValue = watch('universityStudyLevel', 'undergraduate');
   const programmeValue = watch('programme', '') ?? '';
   const levelValue = watch('level', '') ?? '';
   const schoolYearValue = watch('schoolYear', 'SHS 1') ?? 'SHS 1';
@@ -92,6 +94,7 @@ export function SignupPage() {
         password: values.password,
         acceptTerms: values.acceptTerms,
         learnerType: values.learnerType,
+        universityStudyLevel: isUniversity ? values.universityStudyLevel : undefined,
         programme: isShs ? values.programme?.trim() || undefined : undefined,
         level: isUniversity
           ? undefined
@@ -207,7 +210,36 @@ export function SignupPage() {
             </select>
           </label>
 
-          {learnerTypeValue === 'shs' ? (
+          {learnerTypeValue === 'university' ? (
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-fg">University Study Level</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ['undergraduate', 'Undergraduate'],
+                    ['postgraduate', 'Postgraduate'],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setValue('universityStudyLevel', val, { shouldValidate: true })}
+                    className={cn(
+                      'rounded-full border px-3 py-2 text-xs font-medium transition-colors',
+                      universityStudyLevelValue === val
+                        ? 'border-primary-600 bg-primary-600/10 text-primary-700 dark:text-primary-300'
+                        : 'border-line bg-surface2/50 text-muted hover:text-fg',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {errors.universityStudyLevel?.message ? (
+                <p className="px-1 text-xs text-danger">{errors.universityStudyLevel.message}</p>
+              ) : null}
+            </div>
+          ) : learnerTypeValue === 'shs' ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1 text-xs">
                 <span className="font-medium text-fg">Year of Study</span>
@@ -244,7 +276,7 @@ export function SignupPage() {
                 </datalist>
               </label>
             </div>
-          ) : learnerTypeValue !== 'university' ? (
+          ) : (
             <label className="block space-y-1 text-xs">
               <span className="font-medium text-fg">Year of Study</span>
               <select
@@ -260,7 +292,7 @@ export function SignupPage() {
                 ))}
               </select>
             </label>
-          ) : null}
+          )}
         </div>
 
         {learnerTypeValue === 'shs' ? (

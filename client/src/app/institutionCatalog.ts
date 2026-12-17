@@ -11,6 +11,24 @@ export const INSTITUTION_CATEGORIES = [
 ] as const;
 
 export type InstitutionCategory = (typeof INSTITUTION_CATEGORIES)[number];
+export type UniversityStudyLevel = 'undergraduate' | 'postgraduate';
+
+export const UNDERGRADUATE_LEVELS: readonly string[] = [
+  'Level 100',
+  'Level 200',
+  'Level 300',
+  'Level 400',
+  'Level 500',
+  'Level 600',
+];
+
+export const POSTGRADUATE_LEVELS: readonly string[] = [
+  'Postgraduate Diploma',
+  'Masters Year 1',
+  'Masters Year 2',
+  'MPhil',
+  'PhD',
+];
 
 export interface InstitutionCategoryConfig {
   id: InstitutionCategory;
@@ -387,6 +405,53 @@ export async function fetchInstitutionCatalog(params?: {
   if (params?.country) sp.set('country', params.country);
   const qs = sp.toString();
   return request<InstitutionCatalogResponse>(`/institutions/catalog${qs ? `?${qs}` : ''}`, {
+    auth: false,
+  });
+}
+
+export async function searchInstitutions(params: {
+  category: InstitutionCategory;
+  q?: string;
+  limit?: number;
+}): Promise<{ items: CatalogInstitution[]; total: number }> {
+  const sp = new URLSearchParams();
+  sp.set('category', params.category);
+  if (params.q?.trim()) sp.set('q', params.q.trim());
+  if (params.limit) sp.set('limit', String(params.limit));
+  return request<{ items: CatalogInstitution[]; total: number }>(
+    `/institutions/search?${sp.toString()}`,
+    { auth: false },
+  );
+}
+
+export async function searchProgrammes(params: {
+  category: InstitutionCategory;
+  institution?: string;
+  q?: string;
+  limit?: number;
+}): Promise<{ items: string[] }> {
+  const sp = new URLSearchParams();
+  sp.set('category', params.category);
+  if (params.institution?.trim()) sp.set('institution', params.institution.trim());
+  if (params.q?.trim()) sp.set('q', params.q.trim());
+  if (params.limit) sp.set('limit', String(params.limit));
+  return request<{ items: string[] }>(`/institutions/programmes?${sp.toString()}`, {
+    auth: false,
+  });
+}
+
+export async function searchDepartments(params: {
+  category: InstitutionCategory;
+  institution?: string;
+  q?: string;
+  limit?: number;
+}): Promise<{ items: string[] }> {
+  const sp = new URLSearchParams();
+  sp.set('category', params.category);
+  if (params.institution?.trim()) sp.set('institution', params.institution.trim());
+  if (params.q?.trim()) sp.set('q', params.q.trim());
+  if (params.limit) sp.set('limit', String(params.limit));
+  return request<{ items: string[] }>(`/institutions/departments?${sp.toString()}`, {
     auth: false,
   });
 }
