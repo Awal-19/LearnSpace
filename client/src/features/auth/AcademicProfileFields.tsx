@@ -1,8 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import {
-  FALLBACK_CATEGORY_CONFIGS,
   getInstitutionCategoryConfig,
-  INSTITUTION_CATEGORIES,
   POSTGRADUATE_LEVELS,
   searchDepartments,
   searchInstitutions,
@@ -89,36 +87,20 @@ export function AcademicProfileFields({
     [category, values.institutionName],
   );
 
-  const handleCategoryChange = (nextCategory: InstitutionCategory) => {
-    onChange({
-      learnerType: nextCategory,
-      institutionName: '',
-      department: '',
-      programme: '',
-      level: '',
-      academicPeriod: '',
-    });
-  };
-
   return (
     <div className={cn('space-y-4', compact && 'space-y-3')}>
       <div className="grid gap-4 sm:grid-cols-2">
         {showCategorySelect ? (
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-fg">Institution Category</span>
-            <select
+          <div className="space-y-1 text-xs">
+            <span className="block font-medium text-fg">Institution Category</span>
+            <div
               aria-label="Institution Category"
-              value={category}
-              onChange={(e) => handleCategoryChange(e.target.value as InstitutionCategory)}
-              className={selectClass}
+              className="flex h-11 items-center rounded-full border border-[rgb(var(--glass-border))] bg-surface2/60 px-4 text-sm font-medium text-fg opacity-85"
+              title="Set during account registration"
             >
-              {INSTITUTION_CATEGORIES.map((id) => (
-                <option key={id} value={id}>
-                  {FALLBACK_CATEGORY_CONFIGS[id].label}
-                </option>
-              ))}
-            </select>
-          </label>
+              {categoryConfig.label}
+            </div>
+          </div>
         ) : null}
 
         {category === 'university' ? (

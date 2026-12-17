@@ -6,7 +6,6 @@ import { useAuth, type AuthUser } from '../../app/AuthContext';
 import { useExperience } from '../../app/experience';
 import {
   getInstitutionCategoryConfig,
-  INSTITUTION_CATEGORIES,
   type InstitutionCategory,
 } from '../../app/institutionCatalog';
 import { Button, Card, Input, Textarea, useToast } from '../../design';
@@ -19,7 +18,6 @@ const profileSchema = z.object({
     .trim()
     .min(1, 'Name is required')
     .max(100, 'Name must be 100 characters or fewer'),
-  learnerType: z.enum(INSTITUTION_CATEGORIES),
   institutionName: z.string().trim().max(150, 'Institution must be 150 characters or fewer'),
   department: z.string().trim().max(120, 'Department must be 120 characters or fewer'),
   studentId: z.string().trim().max(50, 'Index / Student ID must be 50 characters or fewer'),
@@ -34,7 +32,6 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 function toFormValues(user: AuthUser): ProfileFormValues {
   return {
     name: user.name ?? '',
-    learnerType: user.learnerType ?? 'university',
     institutionName: user.institutionName ?? user.university ?? user.schoolName ?? '',
     department: user.department ?? '',
     studentId: user.studentId ?? '',
@@ -70,7 +67,7 @@ export function ProfileDetailsForm() {
   if (!user) return null;
 
   const bioLength = (watch('bio') ?? '').length;
-  const currentLearnerType = (watch('learnerType') ?? 'university') as InstitutionCategory;
+  const currentLearnerType = (user.learnerType ?? 'university') as InstitutionCategory;
   const categoryCfg = getInstitutionCategoryConfig(currentLearnerType);
 
   const onSubmit = async (values: ProfileFormValues) => {
@@ -80,17 +77,16 @@ export function ProfileDetailsForm() {
         method: 'PATCH',
         body: {
           name: values.name,
-          learnerType: values.learnerType,
           institutionName: values.institutionName || null,
-          university: values.learnerType === 'shs' ? null : values.institutionName || null,
-          schoolName: values.learnerType === 'shs' ? values.institutionName || null : null,
+          university: currentLearnerType === 'shs' ? null : values.institutionName || null,
+          schoolName: currentLearnerType === 'shs' ? values.institutionName || null : null,
           department: categoryCfg.showDepartment ? values.department || null : null,
           studentId: values.studentId || null,
           programme: values.programme || null,
           level: values.level || null,
-          schoolYear: values.learnerType === 'shs' ? values.level || null : null,
+          schoolYear: currentLearnerType === 'shs' ? values.level || null : null,
           academicPeriod:
-            values.learnerType === 'university' ? values.academicPeriod || null : null,
+            currentLearnerType === 'university' ? values.academicPeriod || null : null,
           bio: values.bio || null,
         },
       });
@@ -144,7 +140,6 @@ export function ProfileDetailsForm() {
           }}
           onChange={(patch) => {
             const opts = { shouldDirty: true, shouldValidate: true } as const;
-            if (patch.learnerType !== undefined) setValue('learnerType', patch.learnerType, opts);
             if (patch.institutionName !== undefined)
               setValue('institutionName', patch.institutionName, opts);
             if (patch.department !== undefined) setValue('department', patch.department, opts);

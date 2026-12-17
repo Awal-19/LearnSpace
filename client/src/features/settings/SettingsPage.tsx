@@ -2,11 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Bot, Download, GraduationCap, Palette, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/AuthContext';
-import {
-  FALLBACK_CATEGORY_CONFIGS,
-  INSTITUTION_CATEGORIES,
-  type InstitutionCategory,
-} from '../../app/institutionCatalog';
+import { FALLBACK_CATEGORY_CONFIGS, type InstitutionCategory } from '../../app/institutionCatalog';
 import {
   readBackdropStrength,
   setBackdropStrength,
@@ -70,9 +66,7 @@ export function SettingsPage() {
   const [form, setForm] = useState<UserSettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [learnerType, setLearnerType] = useState<InstitutionCategory>(
-    user?.learnerType ?? 'university',
-  );
+  const [learnerType] = useState<InstitutionCategory>(user?.learnerType ?? 'university');
   const [schoolYear, setSchoolYear] = useState<string>(user?.schoolYear ?? 'SHS 1');
   const [schoolName, setSchoolName] = useState<string>(user?.schoolName ?? '');
   const [savingProfile, setSavingProfile] = useState(false);
@@ -86,7 +80,6 @@ export function SettingsPage() {
 
   useEffect(() => {
     if (user) {
-      setLearnerType(user.learnerType ?? 'university');
       setSchoolYear(user.schoolYear ?? 'SHS 1');
       setSchoolName(user.schoolName ?? '');
     }
@@ -418,20 +411,12 @@ export function SettingsPage() {
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-fg">Learner type</span>
-            <select
-              value={learnerType}
-              onChange={(e) => setLearnerType(e.target.value as InstitutionCategory)}
-              className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg"
-            >
-              {INSTITUTION_CATEGORIES.map((id) => (
-                <option key={id} value={id}>
-                  {FALLBACK_CATEGORY_CONFIGS[id].label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="space-y-1 text-xs">
+            <span className="block font-medium text-fg">Institution Category</span>
+            <div className="flex h-10 items-center rounded-xl border border-line bg-surface2/60 px-3 text-sm font-medium text-fg opacity-85">
+              {FALLBACK_CATEGORY_CONFIGS[user?.learnerType ?? 'university'].label}
+            </div>
+          </div>
           {learnerType === 'shs' ? (
             <label className="block space-y-1 text-xs">
               <span className="font-medium text-fg">SHS Year</span>
@@ -455,59 +440,49 @@ export function SettingsPage() {
             onChange={(e) => setSchoolName(e.target.value)}
           />
         ) : null}
-        <div>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            loading={savingProfile}
-            onClick={async () => {
-              const changingType = learnerType !== (user?.learnerType ?? 'university');
-              if (
-                changingType &&
-                !window.confirm(
-                  `Switch to ${FALLBACK_CATEGORY_CONFIGS[learnerType].label} mode? Your existing courses/subjects will remain intact.`,
-                )
-              ) {
-                return;
-              }
-              setSavingProfile(true);
-              try {
-                const updated = await request<{
-                  learnerType?: InstitutionCategory;
-                  schoolYear?: string | null;
-                  schoolName?: string | null;
-                }>('/users/me', {
-                  method: 'PATCH',
-                  body: {
-                    learnerType,
-                    schoolYear: learnerType === 'shs' ? schoolYear : null,
-                    schoolName: learnerType === 'shs' ? schoolName.trim() || null : null,
-                  },
-                });
-                if (user) {
-                  updateUser({
-                    ...user,
-                    learnerType: updated.learnerType ?? learnerType,
-                    schoolYear: updated.schoolYear ?? null,
-                    schoolName: updated.schoolName ?? null,
+        {learnerType === 'shs' ? (
+          <div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              loading={savingProfile}
+              onClick={async () => {
+                setSavingProfile(true);
+                try {
+                  const updated = await request<{
+                    schoolYear?: string | null;
+                    schoolName?: string | null;
+                  }>('/users/me', {
+                    method: 'PATCH',
+                    body: {
+                      schoolYear,
+                      schoolName: schoolName.trim() || null,
+                    },
                   });
+                  if (user) {
+                    updateUser({
+                      ...user,
+                      schoolYear: updated.schoolYear ?? null,
+                      schoolName: updated.schoolName ?? null,
+                    });
+                  }
+                  toast.show({ kind: 'success', title: 'Academic profile updated' });
+                } catch (err) {
+                  toast.show({
+                    kind: 'error',
+                    title: 'Could not update profile',
+                    description: err instanceof ApiError ? err.message : 'Please try again.',
+                  });
+                } finally {
+                  setSavingProfile(false);
                 }
-                toast.show({ kind: 'success', title: 'Academic profile updated' });
-              } catch (err) {
-                toast.show({
-                  kind: 'error',
-                  title: 'Could not update profile',
-                  description: err instanceof ApiError ? err.message : 'Please try again.',
-                });
-              } finally {
-                setSavingProfile(false);
-              }
-            }}
-          >
-            Update academic profile
-          </Button>
-        </div>
+              }}
+            >
+              Update academic profile
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       <Card className="p-6 space-y-3">

@@ -1597,6 +1597,60 @@ export function adminRouter({ admin, prisma, env, videos, rooms }: AdminRouterDe
 
   const manageInstitutions = requirePermission('can_manage_users');
 
+  const updateCategoryBodySchema = z
+    .object({
+      learnerType: z.enum(INSTITUTION_CATEGORIES as [string, ...string[]]),
+      universityStudyLevel: z.enum(['undergraduate', 'postgraduate']).nullable().optional(),
+      reason: z.string().trim().max(300).optional(),
+    })
+    .strict();
+
+  router.patch(
+    '/users/:id/institution-category',
+    manageInstitutions,
+    validate({ body: updateCategoryBodySchema }),
+    asyncHandler(async (req, res) => {
+      const parsedId = uuidParamSchema.safeParse(req.params.id);
+      if (!parsedId.success) throw new AppError('NOT_FOUND', 'User not found');
+      const userId = parsedId.data;
+      const body = req.body as z.infer<typeof updateCategoryBodySchema>;
+
+      const target = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, learnerType: true, universityStudyLevel: true },
+      });
+      if (!target) throw new AppError('NOT_FOUND', 'User not found');
+
+      const nextCategory = body.learnerType as (typeof INSTITUTION_CATEGORIES)[number];
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          learnerType: nextCategory,
+          universityStudyLevel:
+            nextCategory === 'university'
+              ? (body.universityStudyLevel ?? target.universityStudyLevel ?? 'undergraduate')
+              : null,
+        },
+        select: { id: true, learnerType: true, universityStudyLevel: true },
+      });
+
+      await recordAuditLog(prisma, {
+        actorId: req.user!.id,
+        action: 'admin.user_institution_category_update',
+        targetType: 'user',
+        targetId: userId,
+        ip: req.ip,
+        metadata: {
+          previousCategory: target.learnerType,
+          nextCategory,
+          reason: body.reason ?? null,
+        },
+      });
+
+      res.json(updated);
+    }),
+  );
+
   router.get(
     '/institutions',
     manageInstitutions,

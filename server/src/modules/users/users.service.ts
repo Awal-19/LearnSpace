@@ -141,6 +141,13 @@ export function createUsersService({ prisma, storage, logger }: UsersServiceDeps
     },
 
     async updateMe(userId, input) {
+      const existing = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { learnerType: true },
+      });
+      if (!existing) throw new AppError('UNAUTHENTICATED');
+
+      const isShs = existing.learnerType === 'shs';
       const data: Record<string, unknown> = {};
       if (input.name !== undefined) data.name = input.name;
       if (input.studentId !== undefined) data.studentId = input.studentId;
@@ -152,7 +159,7 @@ export function createUsersService({ prisma, storage, logger }: UsersServiceDeps
       }
       if (input.institutionName !== undefined) {
         data.institutionName = input.institutionName;
-        if (input.learnerType === 'shs') {
+        if (isShs) {
           data.schoolName = input.institutionName;
         } else if (input.university === undefined) {
           data.university = input.institutionName;
@@ -162,7 +169,6 @@ export function createUsersService({ prisma, storage, logger }: UsersServiceDeps
       if (input.department !== undefined) data.department = input.department;
       if (input.academicPeriod !== undefined) data.academicPeriod = input.academicPeriod;
       if (input.bio !== undefined) data.bio = input.bio;
-      if (input.learnerType !== undefined) data.learnerType = input.learnerType;
       if (input.schoolYear !== undefined) {
         data.schoolYear = input.schoolYear;
         if (input.schoolYear && input.level === undefined) data.level = input.schoolYear;
