@@ -60,7 +60,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
       onClose={onClose}
       aria-labelledby={titleId}
       className={cn(
-        'm-auto max-h-[80dvh] w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[rgb(var(--glass-border))] bg-surface p-0 text-fg shadow-2xl dark:border-onPrimary/20 sm:w-[calc(100vw-3rem)]',
+        'fixed inset-0 m-auto h-fit max-h-[80dvh] w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[rgb(var(--glass-border))] bg-surface p-0 text-fg shadow-2xl dark:border-onPrimary/20 sm:w-[calc(100vw-3rem)]',
         !className?.includes('max-w-') && 'max-w-[480px]',
         'backdrop:bg-primary-950/45 backdrop:backdrop-blur-[2px]',
         className,
