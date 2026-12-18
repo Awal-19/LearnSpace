@@ -1,32 +1,48 @@
 import { useQuery } from '@tanstack/react-query';
-import { LogOut, ShieldCheck } from 'lucide-react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { ChevronDown, LogOut, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, BrandLogo, cn, motion, MOTION_SPRING, VerifiedBadge } from '../../design';
 import { getDueSummary } from '../../features/study/studyApi';
 import { useAuth } from '../AuthContext';
 import { useAppPath } from '../basePath';
 import { useExperience } from '../experience';
-import { type NavItem } from './nav';
+import { isNavItemActive, type NavItem, type NavSubItem } from './nav';
 
-function SidebarLink({ item, badge }: { item: NavItem; badge?: string }) {
+function SidebarSection({
+  item,
+  childrenItems,
+  relPath,
+  badge,
+  expanded,
+  onToggle,
+}: {
+  item: NavItem;
+  childrenItems?: NavSubItem[];
+  relPath: string;
+  badge?: string;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
   const path = useAppPath();
   const Icon = item.icon;
+  const active = isNavItemActive(item, relPath);
+  const hasChildren = Boolean(childrenItems && childrenItems.length > 0);
+
   return (
-    <NavLink
-      to={path(item.to)}
-      end={item.end}
-      className={({ isActive }) =>
-        cn(
-          'group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold transition-colors duration-fast ease-soft',
-          isActive
-            ? 'font-bold text-fg dark:text-onPrimary'
-            : 'text-fg hover:bg-surface/75 hover:text-fg dark:text-muted dark:hover:bg-onPrimary/[0.09] dark:hover:text-onPrimary',
-        )
-      }
-    >
-      {({ isActive }) => (
-        <>
-          {isActive ? (
+    <div className="space-y-0.5">
+      <div className="flex items-center gap-1">
+        <NavLink
+          to={path(item.to)}
+          end={item.end}
+          className={cn(
+            'group relative flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold transition-colors duration-fast ease-soft',
+            active
+              ? 'font-bold text-fg dark:text-onPrimary'
+              : 'text-fg hover:bg-surface/75 hover:text-fg dark:text-muted dark:hover:bg-onPrimary/[0.09] dark:hover:text-onPrimary',
+          )}
+        >
+          {active ? (
             <motion.span
               layoutId="sidebar-active-pill"
               transition={MOTION_SPRING}
@@ -37,7 +53,7 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: string }) {
           <span
             className={cn(
               'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-fast',
-              isActive
+              active
                 ? 'bg-highlightYellow text-onYellow shadow-sm dark:bg-highlightYellow/20 dark:text-highlightYellow'
                 : 'text-fg dark:text-muted dark:group-hover:text-onPrimary',
             )}
@@ -56,18 +72,76 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: string }) {
               {badge}
             </span>
           ) : null}
-        </>
-      )}
-    </NavLink>
+        </NavLink>
+
+        {hasChildren ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${item.label}`}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface/75 hover:text-fg dark:hover:bg-onPrimary/[0.09] dark:hover:text-onPrimary"
+          >
+            <ChevronDown
+              className={cn('h-4 w-4 transition-transform duration-150', expanded && 'rotate-180')}
+              aria-hidden="true"
+            />
+          </button>
+        ) : null}
+      </div>
+
+      {hasChildren && expanded ? (
+        <div className="ml-5 space-y-0.5 border-l border-line/70 pl-3 dark:border-onPrimary/12">
+          {childrenItems!.map((sub) => {
+            const SubIcon = sub.icon;
+            const subActive = sub.end
+              ? relPath === sub.to
+              : relPath === sub.to ||
+                relPath.startsWith(`${sub.to}/`) ||
+                (sub.to === '/learning/resources' && relPath.startsWith('/community/videos')) ||
+                (sub.to === '/community/connections' && relPath === '/community/requests');
+            return (
+              <NavLink
+                key={sub.to}
+                to={sub.to === '/admin' ? '/admin' : path(sub.to)}
+                end={sub.end}
+                className={cn(
+                  'flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors duration-fast',
+                  subActive
+                    ? 'bg-primary-50/90 text-primary-700 dark:bg-onPrimary/[0.12] dark:text-highlightYellow'
+                    : 'text-muted hover:bg-surface/75 hover:text-fg dark:hover:bg-onPrimary/[0.08] dark:hover:text-onPrimary',
+                )}
+              >
+                <SubIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{sub.label}</span>
+              </NavLink>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ base = '' }: { base?: string }) {
   const path = useAppPath();
+  const { pathname } = useLocation();
   const { logout, user } = useAuth();
   const experience = useExperience();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const navigate = useNavigate();
+
+  const relPath = base && pathname.startsWith(base) ? pathname.slice(base.length) || '/' : pathname;
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const activeSection = experience.nav.mainNav.find(
+      (item) => item.children && item.children.length > 0 && isNavItemActive(item, relPath),
+    );
+    if (activeSection) {
+      setExpandedSections((prev) => ({ ...prev, [activeSection.label]: true }));
+    }
+  }, [experience.nav.mainNav, relPath]);
 
   const dueSummaryQuery = useQuery({
     queryKey: ['decks', 'due-summary'],
@@ -112,31 +186,41 @@ export function Sidebar() {
         </NavLink>
       </div>
 
-      <nav aria-label="Main" className="relative z-10 flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted/80">
-          Workspace
+      <nav aria-label="Main" className="relative z-10 flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
+        <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted/80">
+          Navigation
         </p>
-        {experience.nav.mainNav.map((item) => (
-          <SidebarLink
-            key={item.to}
-            item={item}
-            badge={item.to === '/assistant' ? dueBadge : undefined}
-          />
-        ))}
+        {experience.nav.mainNav.map((item) => {
+          const resolvedChildren =
+            item.to === '/more'
+              ? [
+                  ...(item.children ?? []),
+                  ...(isAdmin ? [{ to: '/admin', label: 'Admin Console', icon: ShieldCheck }] : []),
+                ]
+              : item.children;
+
+          return (
+            <SidebarSection
+              key={item.to}
+              item={item}
+              childrenItems={resolvedChildren}
+              relPath={relPath}
+              badge={item.to === '/assistant' ? dueBadge : undefined}
+              expanded={Boolean(expandedSections[item.label])}
+              onToggle={() =>
+                setExpandedSections((prev) => ({
+                  ...prev,
+                  [item.label]: !prev[item.label],
+                }))
+              }
+            />
+          );
+        })}
       </nav>
 
-      <div className="relative z-10 space-y-1 border-t border-line/60 px-3 py-3 dark:border-onPrimary/12">
-        <nav aria-label="Account" className="space-y-1">
-          {isAdmin ? (
-            <SidebarLink item={{ to: '/admin', label: 'Admin Console', icon: ShieldCheck }} />
-          ) : null}
-          {experience.nav.accountNav.map((item) => (
-            <SidebarLink key={item.to} item={item} />
-          ))}
-        </nav>
-
-        {user ? (
-          <div className="glass-white mt-2 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2">
+      {user ? (
+        <div className="relative z-10 border-t border-line/60 px-3 py-3 dark:border-onPrimary/12">
+          <div className="glass-white flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2">
             <NavLink to={path('/profile')} className="flex min-w-0 items-center gap-2.5">
               <Avatar
                 name={user.name}
@@ -162,8 +246,8 @@ export function Sidebar() {
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </aside>
   );
 }

@@ -51,11 +51,6 @@ const CommunityConnectionsPage = lazy(() =>
     default: m.CommunityConnectionsPage,
   })),
 );
-const CommunityRequestsPage = lazy(() =>
-  import('../features/community/CommunityRequestsPage').then((m) => ({
-    default: m.CommunityRequestsPage,
-  })),
-);
 const CommunityGroupsHubPage = lazy(() =>
   import('../features/community/CommunityGroupsHubPage').then((m) => ({
     default: m.CommunityGroupsHubPage,
@@ -203,6 +198,18 @@ export const appRoutes: RouteObject[] = [
     element: withSuspense(<DashboardPage />),
   },
   {
+    path: 'learning',
+    element: withSuspense(<CoursesPage />),
+  },
+  {
+    path: 'learning/resources',
+    element: withSuspense(<VideosPage />),
+  },
+  {
+    path: 'learning/resources/:videoId',
+    element: withSuspense(<WatchVideoPage />),
+  },
+  {
     path: 'courses',
     element: withSuspense(<CoursesPage />),
   },
@@ -292,7 +299,7 @@ export const appRoutes: RouteObject[] = [
   },
   {
     path: 'community/requests',
-    element: withSuspense(<CommunityRequestsPage />),
+    element: withSuspense(<CommunityConnectionsPage initialTab="requests" />),
   },
   {
     path: 'community/groups',

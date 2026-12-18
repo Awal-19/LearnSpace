@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
+  Award,
   BookOpen,
   CalendarClock,
   CalendarDays,
@@ -14,6 +15,7 @@ import {
   MapPin,
   MessageSquare,
   Timer,
+  Trophy,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -43,6 +45,7 @@ import {
   type TimetableType,
 } from '../timetable/timetableApi';
 import { EXAM_TYPE_LABELS, formatExamCountdown, type ExamType } from '../exams/examsApi';
+import { getGpaOverview } from '../gpa/gpaApi';
 import { ProgressAnalyticsSection } from './ProgressAnalyticsSection';
 
 interface DashboardTask {
@@ -147,6 +150,13 @@ function UniversityDashboardPage() {
   const dashQuery = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => request<DashboardResponse>('/dashboard'),
+  });
+
+  const gpaQuery = useQuery({
+    queryKey: ['gpa', 'overview'],
+    queryFn: () => getGpaOverview().catch(() => null),
+    staleTime: 60_000,
+    retry: false,
   });
 
   useEffect(() => {
@@ -928,6 +938,99 @@ function UniversityDashboardPage() {
           )}
         </Card>
       </div>
+
+      {/* Academic Performance & Recent Grades Summary (full Grades lives under Learning) */}
+      <GlassCard className="order-7 space-y-3.5 p-4 sm:order-6 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Award
+              className="h-4 w-4 text-primary-600 dark:text-highlightYellow"
+              aria-hidden="true"
+            />
+            <div>
+              <h2 className="text-base font-semibold text-fg">Academic Performance &amp; Grades</h2>
+              <p className="text-xs text-muted">
+                Snapshot of your cumulative GPA and latest results
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={path('/community/leaderboard')}>
+              <Button size="sm" variant="ghost">
+                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                Leaderboard
+              </Button>
+            </Link>
+            <Link to={path('/grades')}>
+              <Button size="sm" variant="secondary">
+                Full Grades
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+
+        {gpaQuery.isLoading ? (
+          <Skeleton className="h-20 w-full rounded-xl" />
+        ) : gpaQuery.data && gpaQuery.data.overview.totalCourses > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-line/80 bg-surface/85 p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                Current CGPA
+              </p>
+              <p className="mt-1 font-display text-2xl font-bold text-fg tabular-nums">
+                {gpaQuery.data.overview.cgpa !== null
+                  ? gpaQuery.data.overview.cgpa.toFixed(2)
+                  : '—'}
+                <span className="ml-1 text-xs font-medium text-muted">
+                  / {gpaQuery.data.activeScale.maxGpa.toFixed(1)}
+                </span>
+              </p>
+              {gpaQuery.data.overview.currentClassLabel ? (
+                <Badge tone="success" className="mt-1.5">
+                  {gpaQuery.data.overview.currentClassLabel}
+                </Badge>
+              ) : null}
+            </div>
+
+            <div className="rounded-xl border border-line/80 bg-surface/85 p-3.5 sm:col-span-2">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                Recent Graded Courses ({gpaQuery.data.overview.totalCourses} total)
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {gpaQuery.data.overview.semesters
+                  .flatMap((sem) => sem.records)
+                  .slice(-4)
+                  .reverse()
+                  .map((rec) => (
+                    <div
+                      key={rec.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-surface2/60 px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="truncate font-medium text-fg">
+                        {rec.courseCode || rec.courseTitle}
+                      </span>
+                      <Badge tone="neutral">{rec.gradeLabel}</Badge>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface2/40 px-4 py-3 text-xs text-muted">
+            <span>
+              Record your semester results under Learning → Grades &amp; Results to track your GPA
+              and class standing here.
+            </span>
+            <Link
+              to={path('/grades')}
+              className="font-semibold text-primary-600 hover:underline dark:text-primary-400"
+            >
+              Add grades
+            </Link>
+          </div>
+        )}
+      </GlassCard>
 
       {/* Community Activity Card */}
       {data.communitySummary ? (

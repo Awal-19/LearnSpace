@@ -9,7 +9,7 @@ export function VideoCard({ video }: { video: VideoCardItem }) {
 
   return (
     <Link
-      to={path(`/community/videos/${video.id}`)}
+      to={path(`/learning/resources/${video.id}`)}
       className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focusRing"
     >
       <GlassCard className="flex h-full flex-col overflow-hidden transition-all duration-fast hover:-translate-y-0.5 hover:border-highlightYellow/60">

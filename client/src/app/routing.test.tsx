@@ -80,36 +80,35 @@ describe('route protection (T-AUTH-15)', () => {
       status: 'authenticated',
       user: { id: 'u1', email: 'a@b.co', name: 'Test User', emailVerified: true, avatarUrl: null },
     });
-    // No permanent global left sidebar on initial render; mobile BottomNav is present
+    // No permanent global left sidebar on initial render; mobile BottomNav has 5 primary destinations
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
     const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' });
     expect(mobileNav).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Your profile' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'More menu' })).toBeInTheDocument();
 
-    // Opening the "More" bottom sheet reveals secondary study tools and account links
-    await user.click(screen.getByRole('button', { name: 'More destinations' }));
-    const moreDialog = await screen.findByRole('dialog', {
-      name: 'More LearnSpace destinations',
-    });
-    expect(moreDialog).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Admin Console' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Close more menu' }));
-
-    // Clicking the workspace menu button reveals all main sections on demand
+    // Clicking the workspace menu button reveals the 6 restructured main sections on demand
     const menuBtn = screen.getByRole('button', { name: 'Open navigation menu' });
     await user.click(menuBtn);
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Courses' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Community' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Assistant' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Notes' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Planner' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Timetable' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Exams' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Focus' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Grades' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Home' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Learning' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Community' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Ask AWAL' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Planner' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'More' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Admin Console' })).not.toBeInTheDocument();
+
+    // Expanding Learning reveals its grouped study destinations
+    await user.click(screen.getByRole('button', { name: 'Expand Learning' }));
+    expect(screen.getByRole('link', { name: 'My Courses' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My Notes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Exams & Assessments' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Grades & Results' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Focus Mode' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Learning Resources' })).toBeInTheDocument();
   });
 
   it('shows the 404 page for unknown routes', () => {

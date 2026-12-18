@@ -5,13 +5,16 @@ import {
   CalendarCheck,
   CalendarDays,
   ClipboardCheck,
+  Compass,
+  Film,
+  GraduationCap,
   Home,
-  LayoutDashboard,
   MessageSquare,
   MoreHorizontal,
   Settings,
   Timer,
   User,
+  UserCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,11 +28,21 @@ import {
 
 export type LearnerExperienceType = InstitutionCategory;
 
+export interface ExperienceNavSubItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end?: boolean;
+}
+
 export interface ExperienceNavItem {
   to: string;
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  matchPrefixes?: string[];
+  excludePrefixes?: string[];
+  children?: ExperienceNavSubItem[];
 }
 
 export interface ExperienceConfig {
@@ -81,23 +94,104 @@ const ACCOUNT_NAV: ExperienceNavItem[] = [
 
 const TERTIARY_NAV: ExperienceConfig['nav'] = {
   mainNav: [
-    { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/courses', label: 'Courses', icon: BookMarked },
-    { to: '/community', label: 'Community', icon: Users },
-    { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-    { to: '/notes', label: 'Notes', icon: BookOpen },
-    { to: '/planner', label: 'Planner', icon: CalendarCheck },
-    { to: '/timetable', label: 'Timetable', icon: CalendarDays },
-    { to: '/exams', label: 'Exams', icon: ClipboardCheck },
-    { to: '/focus', label: 'Focus', icon: Timer },
-    { to: '/grades', label: 'Grades', icon: Award },
+    { to: '/', label: 'Home', icon: Home, end: true },
+    {
+      to: '/courses',
+      label: 'Learning',
+      icon: GraduationCap,
+      matchPrefixes: [
+        '/learning',
+        '/courses',
+        '/subjects',
+        '/notes',
+        '/exams',
+        '/grades',
+        '/focus',
+        '/community/videos',
+      ],
+      children: [
+        { to: '/courses', label: 'My Courses', icon: BookMarked },
+        { to: '/notes', label: 'My Notes', icon: BookOpen },
+        { to: '/exams', label: 'Exams & Assessments', icon: ClipboardCheck },
+        { to: '/grades', label: 'Grades & Results', icon: Award },
+        { to: '/focus', label: 'Focus Mode', icon: Timer },
+        { to: '/learning/resources', label: 'Learning Resources', icon: Film },
+      ],
+    },
+    {
+      to: '/community',
+      label: 'Community',
+      icon: Users,
+      matchPrefixes: ['/community'],
+      excludePrefixes: ['/community/videos'],
+      children: [
+        { to: '/community', label: 'Community Feed', icon: Home, end: true },
+        { to: '/community/discover', label: 'Discover Students', icon: Compass },
+        { to: '/community/connections', label: 'My Connections', icon: UserCheck },
+        { to: '/community/groups', label: 'Study Groups', icon: Users },
+        { to: '/community/discussions', label: 'Discussions', icon: MessageSquare },
+      ],
+    },
+    {
+      to: '/assistant',
+      label: 'Ask AWAL',
+      icon: MessageSquare,
+      matchPrefixes: ['/assistant', '/chat', '/documents', '/study'],
+    },
+    {
+      to: '/planner',
+      label: 'Planner',
+      icon: CalendarCheck,
+      matchPrefixes: ['/planner', '/timetable'],
+      children: [
+        { to: '/planner', label: 'Study Planner & Tasks', icon: CalendarCheck },
+        { to: '/timetable', label: 'Timetable', icon: CalendarDays },
+      ],
+    },
+    {
+      to: '/more',
+      label: 'More',
+      icon: MoreHorizontal,
+      matchPrefixes: ['/more', '/profile', '/settings', '/admin'],
+      children: ACCOUNT_NAV,
+    },
   ],
   bottomNav: [
     { to: '/', label: 'Home', icon: Home, end: true },
-    { to: '/courses', label: 'Courses', icon: BookMarked },
-    { to: '/community', label: 'Community', icon: Users },
-    { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-    { to: '/more', label: 'More', icon: MoreHorizontal },
+    {
+      to: '/courses',
+      label: 'Learning',
+      icon: GraduationCap,
+      matchPrefixes: [
+        '/learning',
+        '/courses',
+        '/subjects',
+        '/notes',
+        '/exams',
+        '/grades',
+        '/focus',
+        '/community/videos',
+      ],
+    },
+    {
+      to: '/community',
+      label: 'Community',
+      icon: Users,
+      matchPrefixes: ['/community'],
+      excludePrefixes: ['/community/videos'],
+    },
+    {
+      to: '/assistant',
+      label: 'Ask AWAL',
+      icon: MessageSquare,
+      matchPrefixes: ['/assistant', '/chat', '/documents', '/study'],
+    },
+    {
+      to: '/planner',
+      label: 'Planner',
+      icon: CalendarCheck,
+      matchPrefixes: ['/planner', '/timetable'],
+    },
   ],
   accountNav: ACCOUNT_NAV,
 };
@@ -207,20 +301,100 @@ export const EXPERIENCE_CONFIG: Record<LearnerExperienceType, ExperienceConfig> 
     nav: {
       mainNav: [
         { to: '/', label: 'Home', icon: Home, end: true },
-        { to: '/courses', label: 'Subjects', icon: BookMarked },
-        { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-        { to: '/notes', label: 'Notes', icon: BookOpen },
-        { to: '/exams', label: 'Exam Prep (WASSCE)', icon: ClipboardCheck },
-        { to: '/planner', label: 'Planner', icon: CalendarCheck },
-        { to: '/focus', label: 'Focus', icon: Timer },
-        { to: '/community', label: 'SHS Spaces', icon: Users },
+        {
+          to: '/courses',
+          label: 'Learning',
+          icon: GraduationCap,
+          matchPrefixes: [
+            '/learning',
+            '/courses',
+            '/subjects',
+            '/notes',
+            '/exams',
+            '/focus',
+            '/community/videos',
+          ],
+          children: [
+            { to: '/courses', label: 'My Subjects', icon: BookMarked },
+            { to: '/notes', label: 'My Notes', icon: BookOpen },
+            { to: '/exams', label: 'Exam Prep (WASSCE)', icon: ClipboardCheck },
+            { to: '/focus', label: 'Focus Mode', icon: Timer },
+            { to: '/learning/resources', label: 'Learning Resources', icon: Film },
+          ],
+        },
+        {
+          to: '/community',
+          label: 'Community',
+          icon: Users,
+          matchPrefixes: ['/community'],
+          excludePrefixes: ['/community/videos'],
+          children: [
+            { to: '/community', label: 'Community Feed', icon: Home, end: true },
+            { to: '/community/discover', label: 'Discover Students', icon: Compass },
+            { to: '/community/connections', label: 'My Connections', icon: UserCheck },
+            { to: '/community/groups', label: 'Study Groups', icon: Users },
+            { to: '/community/discussions', label: 'Discussions', icon: MessageSquare },
+          ],
+        },
+        {
+          to: '/assistant',
+          label: 'Ask AWAL',
+          icon: MessageSquare,
+          matchPrefixes: ['/assistant', '/chat', '/documents', '/study'],
+        },
+        {
+          to: '/planner',
+          label: 'Planner',
+          icon: CalendarCheck,
+          matchPrefixes: ['/planner', '/timetable'],
+          children: [
+            { to: '/planner', label: 'Study Planner & Tasks', icon: CalendarCheck },
+            { to: '/timetable', label: 'Timetable', icon: CalendarDays },
+          ],
+        },
+        {
+          to: '/more',
+          label: 'More',
+          icon: MoreHorizontal,
+          matchPrefixes: ['/more', '/profile', '/settings', '/admin'],
+          children: ACCOUNT_NAV,
+        },
       ],
       bottomNav: [
         { to: '/', label: 'Home', icon: Home, end: true },
-        { to: '/courses', label: 'Subjects', icon: BookMarked },
-        { to: '/community', label: 'Spaces', icon: Users },
-        { to: '/assistant', label: 'Assistant', icon: MessageSquare },
-        { to: '/more', label: 'More', icon: MoreHorizontal },
+        {
+          to: '/courses',
+          label: 'Learning',
+          icon: GraduationCap,
+          matchPrefixes: [
+            '/learning',
+            '/courses',
+            '/subjects',
+            '/notes',
+            '/exams',
+            '/focus',
+            '/community/videos',
+          ],
+        },
+        {
+          to: '/community',
+          label: 'Community',
+          icon: Users,
+          matchPrefixes: ['/community'],
+          excludePrefixes: ['/community/videos'],
+        },
+        {
+          to: '/assistant',
+          label: 'Ask AWAL',
+          icon: MessageSquare,
+          matchPrefixes: ['/assistant', '/chat', '/documents', '/study'],
+        },
+        {
+          to: '/planner',
+          label: 'Planner',
+          icon: CalendarCheck,
+          matchPrefixes: ['/planner', '/timetable'],
+        },
       ],
       accountNav: ACCOUNT_NAV,
     },

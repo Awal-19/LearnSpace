@@ -17,7 +17,6 @@ import {
   useToast,
 } from '../../design';
 import { ApiError } from '../../lib/apiClient';
-import { CommunityLayout } from '../community/CommunityLayout';
 import { VideoCard } from './VideoCard';
 import { getVideosFeed, searchVideos, suggestVideoSource, type VideoCardItem } from './videosApi';
 import { getEducationalSuggestions, type VideoSuggestion } from './videoSuggestions';
@@ -185,7 +184,7 @@ export function VideosPage() {
   };
 
   return (
-    <CommunityLayout>
+    <div className="mx-auto max-w-7xl space-y-6 pb-12">
       <div className="space-y-6">
         {/* Header & Search */}
         <GlassCard bright className="p-5">
@@ -641,6 +640,6 @@ export function VideosPage() {
           </div>
         </form>
       </Modal>
-    </CommunityLayout>
+    </div>
   );
 }

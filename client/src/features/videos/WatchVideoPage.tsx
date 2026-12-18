@@ -30,7 +30,6 @@ import {
 } from '../../design';
 import { ApiError } from '../../lib/apiClient';
 import { createCommunityPost, fetchCommunityGroupsHub } from '../community/communityApi';
-import { CommunityLayout } from '../community/CommunityLayout';
 import { VideoNotesPanel } from './VideoNotesPanel';
 import {
   askAwalAboutVideo,
@@ -54,7 +53,7 @@ function CompactVideoCard({ video }: { video: VideoCardItem }) {
   const path = useAppPath();
   return (
     <Link
-      to={path(`/community/videos/${video.id}`)}
+      to={path(`/learning/resources/${video.id}`)}
       className="group flex gap-3 rounded-xl border border-line/60 bg-surface/65 p-2 transition-colors hover:border-highlightYellow/60 hover:bg-surface"
     >
       <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-primary-950">
@@ -300,15 +299,15 @@ export function WatchVideoPage() {
   const communityQuestions = detail?.communityQuestions ?? [];
 
   return (
-    <CommunityLayout focusMode>
+    <div className="mx-auto max-w-7xl space-y-4 pb-12">
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
-            to={path('/community/videos')}
+            to={path('/learning/resources')}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to Videos
+            Back to Learning Resources
           </Link>
 
           <Button
@@ -833,6 +832,6 @@ export function WatchVideoPage() {
           </div>
         </form>
       </Modal>
-    </CommunityLayout>
+    </div>
   );
 }

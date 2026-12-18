@@ -19,7 +19,10 @@ import { ApiError, request } from '../../lib/apiClient';
 import { isEmailJsConfigured, sendEmail } from '../../services/email';
 import { useAuth } from '../AuthContext';
 import { RoomMiniBar } from '../../features/rooms/RoomMiniBar';
+import { LearningSectionNav } from '../../features/learning/LearningSectionNav';
+import { PlannerSectionNav } from '../../features/planner/PlannerSectionNav';
 import { BottomNav } from './BottomNav';
+import { isLearningRoute, isPlannerRoute } from './nav';
 import { TopBar } from './TopBar';
 import { WorkspaceDrawer } from './WorkspaceDrawer';
 import { WorkspaceNavProvider } from './WorkspaceNavContext';
@@ -343,6 +346,9 @@ export function AppLayout({ base = '' }: { base?: string }) {
     relPath === '/chat' ||
     relPath.startsWith('/chat/');
 
+  const showLearningNav = isLearningRoute(relPath);
+  const showPlannerNav = isPlannerRoute(relPath);
+
   return (
     <WorkspaceNavProvider>
       <div
@@ -355,7 +361,7 @@ export function AppLayout({ base = '' }: { base?: string }) {
         <a href="#main-content" className="skip-link">
           Skip to content
         </a>
-        <WorkspaceDrawer />
+        <WorkspaceDrawer base={base} />
         <div
           className={
             isAssistantFullscreen
@@ -382,6 +388,8 @@ export function AppLayout({ base = '' }: { base?: string }) {
               <>
                 <AnnouncementsAndMaintenanceBanner />
                 <VerifyEmailBanner />
+                {showLearningNav ? <LearningSectionNav base={base} /> : null}
+                {showPlannerNav ? <PlannerSectionNav base={base} /> : null}
               </>
             )}
             {isAssistantFullscreen ? (

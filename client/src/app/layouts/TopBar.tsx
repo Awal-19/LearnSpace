@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, Menu, Settings } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Menu, MoreHorizontal, Settings } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, BrandLogo, VerifiedBadge } from '../../design';
 import { NotificationBell } from '../../features/planner/NotificationBell';
@@ -75,6 +75,16 @@ export function TopBar({ base = '' }: { base?: string }) {
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {user ? <NotificationBell /> : null}
         <ThemeToggle />
+        {user ? (
+          <Link
+            to={path('/more')}
+            aria-label="More menu"
+            title="More (Profile, Settings)"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface2 hover:text-primary-600 dark:text-onPrimary/85 dark:hover:bg-onPrimary/10 dark:hover:text-onPrimary lg:hidden"
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        ) : null}
         {user ? (
           <Link
             to={path('/settings')}
