@@ -186,12 +186,7 @@ export function TimetableEntryModal({
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={entry ? 'Edit class' : 'Add class to timetable'}
-      className="max-w-lg"
-    >
+    <Modal open={open} onClose={onClose} title={entry ? 'Edit class' : 'Add class to timetable'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {error ? (
           <div

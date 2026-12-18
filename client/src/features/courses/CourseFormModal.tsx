@@ -87,9 +87,8 @@ export function CourseFormModal({ open, onClose, course, onSubmit }: CourseFormM
       open={open}
       onClose={onClose}
       title={course ? `Edit ${exp.labels.courseLower}` : `Add ${exp.labels.courseLower}`}
-      className="max-w-lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4 p-5 pt-3 sm:p-6 sm:pt-3">
+      <form onSubmit={handleSubmit} className="space-y-4">
         {error ? (
           <div
             role="alert"

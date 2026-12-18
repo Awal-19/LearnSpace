@@ -72,12 +72,7 @@ export function CsvImportModal({
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={`Import CSV into "${deckTitle}"`}
-      className="max-w-xl"
-    >
+    <Modal open={open} onClose={onClose} title={`Import CSV into "${deckTitle}"`}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-xs leading-relaxed text-muted">
           Upload a <code>.csv</code> file or paste comma-separated rows in the format{' '}

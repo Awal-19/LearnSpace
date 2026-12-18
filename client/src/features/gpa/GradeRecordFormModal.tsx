@@ -178,7 +178,6 @@ export function GradeRecordFormModal({
             ? 'Record course retake'
             : 'Add course grade'
       }
-      className="max-w-lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {courses.length > 0 ? (

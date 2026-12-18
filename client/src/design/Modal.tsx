@@ -12,11 +12,14 @@ interface ModalProps {
 }
 
 /**
- * Built on the native <dialog> element: focus is trapped, Escape closes,
- * and focus returns to the trigger, with no extra dependency.
+ * Compact floating modal built on the native <dialog> element:
+ * centred on desktop (~480px max width) and mobile (16px edge margins),
+ * content-sized up to 80dvh with independent inner scrolling and subtle backdrop.
  */
 export function Modal({ open, onClose, title, children, className }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const titleId = useId();
   const reduced = useReducedMotion();
 
@@ -39,15 +42,27 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
     }
   }, [open]);
 
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const handleBackdropClick = (e: MouseEvent) => {
+      if (e.target === dialog) {
+        onCloseRef.current();
+      }
+    };
+    dialog.addEventListener('click', handleBackdropClick);
+    return () => dialog.removeEventListener('click', handleBackdropClick);
+  }, []);
+
   return (
     <dialog
       ref={ref}
       onClose={onClose}
       aria-labelledby={titleId}
       className={cn(
-        'max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[rgb(var(--glass-border))] bg-surface p-0 text-fg shadow-lg dark:border-onPrimary/20 sm:w-[calc(100%-2rem)]',
-        !className?.includes('max-w-') && 'max-w-md',
-        'backdrop:bg-primary-950/70 backdrop:backdrop-blur-sm',
+        'm-auto max-h-[80dvh] w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[rgb(var(--glass-border))] bg-surface p-0 text-fg shadow-2xl dark:border-onPrimary/20 sm:w-[calc(100vw-3rem)]',
+        !className?.includes('max-w-') && 'max-w-[480px]',
+        'backdrop:bg-primary-950/45 backdrop:backdrop-blur-[2px]',
         className,
       )}
     >
@@ -56,21 +71,27 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
         initial={open && !reduced ? 'initial' : false}
         animate="animate"
         variants={modalCardVariants}
+        className="flex max-h-[80dvh] flex-col overflow-hidden"
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 bg-surface p-4 pb-2 sm:p-6 sm:pb-0">
-          <h2 id={titleId} className="text-lg">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/60 bg-surface px-5 py-3.5 sm:px-6">
+          <h2
+            id={titleId}
+            className="min-w-0 truncate font-display text-base font-bold text-fg sm:text-lg"
+          >
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="-m-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface2 hover:text-fg"
+            className="-mr-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface2 hover:text-fg"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="p-4 pt-3 sm:p-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5">
+          {children}
+        </div>
       </motion.div>
     </dialog>
   );

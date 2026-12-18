@@ -140,7 +140,7 @@ export function ScaleSettingsModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Configure grading scale" className="max-w-2xl">
+    <Modal open={open} onClose={onClose} title="Configure grading scale">
       <form onSubmit={handleSave} className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-[200px] flex-1">

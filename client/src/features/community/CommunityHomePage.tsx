@@ -24,6 +24,7 @@ import {
   ErrorState,
   GlassCard,
   Input,
+  Modal,
   motion,
   MOTION_SPRING,
   Skeleton,
@@ -361,103 +362,105 @@ export function CommunityHomePage() {
         </div>
       ) : null}
 
-      {/* Inline Post Composer */}
-      {composerOpen ? (
-        <Card className="space-y-4 p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-semibold text-fg">
-              Start a Study Discussion or Question
-            </h2>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setComposerOpen(false)}>
-              Close
-            </Button>
-          </div>
-          {joinedCommunities.length === 0 ? (
-            <EmptyState
-              icon={BookOpen}
-              title={`No ${exp.labels.coursePluralLower} joined yet`}
-              description={`Add your ${exp.labels.coursePluralLower} or join one in Discover before posting.`}
-              action={
-                <Link to={path('/community/discover')}>
-                  <Button size="sm">Explore {exp.labels.coursePlural}</Button>
-                </Link>
-              }
+      {/* Post Composer Modal */}
+      <Modal
+        open={composerOpen}
+        onClose={() => setComposerOpen(false)}
+        title="Start a Study Discussion or Question"
+      >
+        {joinedCommunities.length === 0 ? (
+          <EmptyState
+            icon={BookOpen}
+            title={`No ${exp.labels.coursePluralLower} joined yet`}
+            description={`Add your ${exp.labels.coursePluralLower} or join one in Discover before posting.`}
+            action={
+              <Link to={path('/community/discover')} onClick={() => setComposerOpen(false)}>
+                <Button size="sm">Explore {exp.labels.coursePlural}</Button>
+              </Link>
+            }
+          />
+        ) : (
+          <form onSubmit={handleCreatePost} className="space-y-3.5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="home-post-community"
+                  className="mb-1 block text-xs font-medium text-muted"
+                >
+                  {exp.labels.courseSingular}
+                </label>
+                <select
+                  id="home-post-community"
+                  value={postCommunityId}
+                  onChange={(e) => setPostCommunityId(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg"
+                >
+                  {joinedCommunities.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="home-post-type"
+                  className="mb-1 block text-xs font-medium text-muted"
+                >
+                  Post type
+                </label>
+                <select
+                  id="home-post-type"
+                  value={postType}
+                  onChange={(e) =>
+                    setPostType(e.target.value as 'question' | 'discussion' | 'resource')
+                  }
+                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg"
+                >
+                  <option value="question">Question</option>
+                  <option value="discussion">Discussion</option>
+                  <option value="resource">Study Tip / Resource</option>
+                </select>
+              </div>
+            </div>
+            <Input
+              label="Topic tag (optional)"
+              value={postTag}
+              onChange={(e) => setPostTag(e.target.value)}
+              placeholder="e.g. Algebra, Essay"
             />
-          ) : (
-            <form onSubmit={handleCreatePost} className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label
-                    htmlFor="home-post-community"
-                    className="mb-1 block text-xs font-medium text-muted"
-                  >
-                    {exp.labels.courseSingular}
-                  </label>
-                  <select
-                    id="home-post-community"
-                    value={postCommunityId}
-                    onChange={(e) => setPostCommunityId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg"
-                  >
-                    {joinedCommunities.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.displayName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label
-                    htmlFor="home-post-type"
-                    className="mb-1 block text-xs font-medium text-muted"
-                  >
-                    Post type
-                  </label>
-                  <select
-                    id="home-post-type"
-                    value={postType}
-                    onChange={(e) =>
-                      setPostType(e.target.value as 'question' | 'discussion' | 'resource')
-                    }
-                    className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg"
-                  >
-                    <option value="question">Question</option>
-                    <option value="discussion">Discussion</option>
-                    <option value="resource">Study Tip / Resource</option>
-                  </select>
-                </div>
-                <Input
-                  label="Topic tag (optional)"
-                  value={postTag}
-                  onChange={(e) => setPostTag(e.target.value)}
-                  placeholder="e.g. Algebra, Essay"
-                />
-              </div>
-              <Input
-                label="Title"
-                value={postTitle}
-                onChange={(e) => setPostTitle(e.target.value)}
-                placeholder="Ask a clear academic question or share a topic..."
-                required
-              />
-              <Textarea
-                label="Details"
-                rows={3}
-                value={postBody}
-                onChange={(e) => setPostBody(e.target.value)}
-                placeholder="Explain what you've tried so far or share your notes..."
-                required
-              />
-              <div className="flex justify-end gap-2">
-                <Button type="submit" size="sm" loading={submittingPost}>
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  Publish Post
-                </Button>
-              </div>
-            </form>
-          )}
-        </Card>
-      ) : null}
+            <Input
+              label="Title"
+              value={postTitle}
+              onChange={(e) => setPostTitle(e.target.value)}
+              placeholder="Ask a clear academic question or share a topic..."
+              required
+            />
+            <Textarea
+              label="Details"
+              rows={3}
+              value={postBody}
+              onChange={(e) => setPostBody(e.target.value)}
+              placeholder="Explain what you've tried so far or share your notes..."
+              required
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setComposerOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" loading={submittingPost}>
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                Publish Post
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Central Community Feed Controls */}
       <div className="space-y-2.5">

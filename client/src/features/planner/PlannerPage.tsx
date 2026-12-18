@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  Modal,
   motion,
   MOTION_FAST,
   Skeleton,
@@ -56,6 +57,7 @@ export function PlannerPage() {
   const [offset, setOffset] = useState<string>('');
   const [courseId, setCourseId] = useState('');
   const [creating, setCreating] = useState(false);
+  const [addModalOpen, setAddModalOpen] = useState(false);
 
   const coursesQuery = useQuery({
     queryKey: ['courses', 'active'],
@@ -102,6 +104,7 @@ export function PlannerPage() {
       setDueLocal('');
       setOffset('');
       setCourseId('');
+      setAddModalOpen(false);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['tasks'] }),
         qc.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -158,16 +161,24 @@ export function PlannerPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <div className="flex items-start gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:p-6">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
-          <CalendarClock className="h-5 w-5" aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50 via-surface to-primary-50/70 p-5 shadow-sm dark:border-line/90 dark:from-primary-600/10 dark:via-surface dark:to-primary-500/10 sm:p-6">
+        <div className="flex items-start gap-4">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400">
+            <CalendarClock className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-fg">
+              Study Planner
+            </h1>
+            <p className="mt-0.5 text-sm text-muted">
+              Organize coursework, deadlines, and revision sessions with smart reminders.
+            </p>
+          </div>
         </div>
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-fg">Study Planner</h1>
-          <p className="mt-0.5 text-sm text-muted">
-            Organize coursework, deadlines, and revision sessions with smart reminders.
-          </p>
-        </div>
+        <Button type="button" onClick={() => setAddModalOpen(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Add task
+        </Button>
       </div>
 
       {upcomingSessions.length > 0 ? (
@@ -218,16 +229,14 @@ export function PlannerPage() {
         </Card>
       ) : null}
 
-      <Card className="p-5 sm:p-6">
-        <form
-          onSubmit={handleAdd}
-          className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-[1fr_175px_auto_auto_auto_auto] lg:items-end"
-        >
+      <Modal open={addModalOpen} onClose={() => setAddModalOpen(false)} title="Add task">
+        <form onSubmit={handleAdd} className="space-y-3.5">
           <Input
             label="New task"
             placeholder="e.g. Review Chapter 4 lecture notes"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            required
           />
           <CourseSelect
             id="task-course"
@@ -250,44 +259,51 @@ export function PlannerPage() {
               className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:h-10 sm:text-sm"
             />
           </div>
-          <div>
-            <label htmlFor="task-priority" className="mb-1.5 block text-sm font-medium text-fg">
-              Priority
-            </label>
-            <select
-              id="task-priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as 'low' | 'medium' | 'high')}
-              className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:h-10 sm:text-sm"
-            >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="task-priority" className="mb-1.5 block text-sm font-medium text-fg">
+                Priority
+              </label>
+              <select
+                id="task-priority"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as 'low' | 'medium' | 'high')}
+                className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none sm:h-10 sm:text-sm"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="task-reminder" className="mb-1.5 block text-sm font-medium text-fg">
+                Reminder
+              </label>
+              <select
+                id="task-reminder"
+                value={offset}
+                disabled={!dueLocal}
+                onChange={(e) => setOffset(e.target.value)}
+                className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none disabled:opacity-50 sm:h-10 sm:text-sm"
+              >
+                <option value="">None</option>
+                <option value="0">At due time</option>
+                <option value="60">1 hour before</option>
+                <option value="1440">1 day before</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label htmlFor="task-reminder" className="mb-1.5 block text-sm font-medium text-fg">
-              Reminder
-            </label>
-            <select
-              id="task-reminder"
-              value={offset}
-              disabled={!dueLocal}
-              onChange={(e) => setOffset(e.target.value)}
-              className="h-11 w-full rounded-xl border border-line bg-surface2/50 px-3 text-base text-fg transition-colors focus:border-primary-500 focus:bg-surface focus:outline-none disabled:opacity-50 sm:h-10 sm:text-sm"
-            >
-              <option value="">None</option>
-              <option value="0">At due time</option>
-              <option value="60">1 hour before</option>
-              <option value="1440">1 day before</option>
-            </select>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setAddModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={creating}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add task
+            </Button>
           </div>
-          <Button type="submit" loading={creating} className="h-11 w-full sm:h-10 sm:w-auto">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add
-          </Button>
         </form>
-      </Card>
+      </Modal>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div

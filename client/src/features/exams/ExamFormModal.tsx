@@ -166,12 +166,7 @@ export function ExamFormModal({ open, onClose, exam, courses, onSubmit }: ExamFo
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={exam ? 'Edit exam' : 'Add exam'}
-      className="max-w-lg"
-    >
+    <Modal open={open} onClose={onClose} title={exam ? 'Edit exam' : 'Add exam'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {error ? (
           <div
