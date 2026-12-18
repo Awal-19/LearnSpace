@@ -789,8 +789,15 @@ export function createAiService({
       }
 
       const convCourseId = (conv as { courseId?: string | null }).courseId ?? null;
+      const shouldSkipRagForQuickVoice =
+        Boolean(input.voiceMode) &&
+        !selectedStudyDoc &&
+        input.content.trim().length < 60 &&
+        !/\b(note|notes|document|pdf|slide|slides|lecture|course|syllabus|exam)\b/i.test(
+          input.content,
+        );
       const retrievedChunks =
-        rag && input.content.trim().length > 0 && !selectedStudyDoc
+        rag && input.content.trim().length > 0 && !selectedStudyDoc && !shouldSkipRagForQuickVoice
           ? await rag.retrieveRelevantChunks(userId, input.content, 4, convCourseId)
           : [];
       const sources = [

@@ -152,8 +152,8 @@ export function extractNextSpeakableChunk(buffer: string): {
   chunk: string | null;
   rest: string;
 } {
-  // Complete sentence boundary once we have a cohesive phrase (~65+ chars) so prosody flows naturally
-  const sentenceMatch = buffer.match(/^([\s\S]{65,}?[.!?](?:["”’)]*)?(?:\s+|$))/);
+  // Complete sentence boundary once we have a natural phrase (~35+ chars) so first audio starts quickly
+  const sentenceMatch = buffer.match(/^([\s\S]{35,}?[.!?](?:["”’)]*)?(?:\s+|$))/);
   if (sentenceMatch && sentenceMatch[1]) {
     return {
       chunk: sentenceMatch[1].trim(),
@@ -516,6 +516,23 @@ export function useAwalLiveVoice({
         resolve();
         return;
       }
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.resume();
+      } catch {
+        /* ignore */
+      }
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(safetyTimer);
+        resolve();
+      };
+      const safetyTimer = window.setTimeout(
+        finish,
+        Math.min(18_000, Math.max(4_500, text.length * 110)),
+      );
       const utterance = new SpeechSynthesisUtterance(text);
       const best = pickBestBrowserVoice(voicePresetRef.current);
       if (best) {
@@ -524,18 +541,19 @@ export function useAwalLiveVoice({
         setActiveVoiceLabel(best.name.replace(/Microsoft |Google /i, '').trim());
       }
       utterance.volume = volumeRef.current;
-      utterance.rate = 0.97;
+      utterance.rate = 0.98;
       utterance.pitch = 1.0;
-      utterance.onend = () => resolve();
-      utterance.onerror = () => resolve();
+      utterance.onend = finish;
+      utterance.onerror = finish;
       window.speechSynthesis.speak(utterance);
     });
   }, []);
 
-  // Play a synthesized neural audio blob URL seamlessly through HTMLAudioElement
-  // wired into an output AnalyserNode so the orb reacts to AWAL's real outgoing speech audio.
+  // Play a synthesized neural audio blob URL seamlessly through HTMLAudioElement.
+  // Only attach Web Audio AnalyserNode when outputAudioCtx is actively running so a suspended
+  // mobile AudioContext never mutes native <audio> playback.
   const playNeuralBlobUrl = useCallback(
-    (blobUrl: string, gen: number): Promise<void> => {
+    (blobUrl: string, gen: number, fallbackText: string): Promise<void> => {
       return new Promise((resolve) => {
         if (gen !== playbackGenerationRef.current || disposedRef.current) {
           URL.revokeObjectURL(blobUrl);
@@ -547,25 +565,20 @@ export function useAwalLiveVoice({
         activeNeuralAudioRef.current = audio;
         activeNeuralBlobUrlRef.current = blobUrl;
 
-        // Wire real output audio waveform analyzer so the voice orb tracks AWAL's actual voice
+        // Wire output analyzer only when AudioContext is already unlocked and running
         try {
-          const AudioCtx =
-            window.AudioContext ||
-            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-          if (!outputAudioCtxRef.current || outputAudioCtxRef.current.state === 'closed') {
-            outputAudioCtxRef.current = new AudioCtx();
-          }
           const outCtx = outputAudioCtxRef.current;
-          if (outCtx.state === 'suspended') {
-            void outCtx.resume().catch(() => undefined);
+          if (outCtx && outCtx.state === 'running') {
+            const analyser = outCtx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.72;
+            const mediaSource = outCtx.createMediaElementSource(audio);
+            mediaSource.connect(analyser);
+            analyser.connect(outCtx.destination);
+            outputAnalyserRef.current = analyser;
+          } else {
+            outputAnalyserRef.current = null;
           }
-          const analyser = outCtx.createAnalyser();
-          analyser.fftSize = 256;
-          analyser.smoothingTimeConstant = 0.72;
-          const mediaSource = outCtx.createMediaElementSource(audio);
-          mediaSource.connect(analyser);
-          analyser.connect(outCtx.destination);
-          outputAnalyserRef.current = analyser;
         } catch {
           outputAnalyserRef.current = null;
         }
@@ -576,7 +589,10 @@ export function useAwalLiveVoice({
           ).setSinkId?.(selectedOutputId);
         }
 
+        let settled = false;
         const cleanupAndResolve = () => {
+          if (settled) return;
+          settled = true;
           outputAnalyserRef.current = null;
           if (activeNeuralAudioRef.current === audio) {
             activeNeuralAudioRef.current = null;
@@ -589,11 +605,29 @@ export function useAwalLiveVoice({
         };
 
         audio.onended = cleanupAndResolve;
-        audio.onerror = cleanupAndResolve;
-        audio.play().catch(cleanupAndResolve);
+        audio.onerror = () => {
+          cleanupAndResolve();
+        };
+        audio.play().catch(() => {
+          outputAnalyserRef.current = null;
+          if (activeNeuralAudioRef.current === audio) {
+            activeNeuralAudioRef.current = null;
+          }
+          if (activeNeuralBlobUrlRef.current === blobUrl) {
+            activeNeuralBlobUrlRef.current = null;
+          }
+          URL.revokeObjectURL(blobUrl);
+          // Fall back to browser speechSynthesis if <audio> playback was blocked
+          void playWithBestBrowserVoice(fallbackText, gen).then(() => {
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          });
+        });
       });
     },
-    [selectedOutputId],
+    [playWithBestBrowserVoice, selectedOutputId],
   );
 
   // Drain prefetched neural audio queue sequentially with near-zero gaps between sentences
@@ -617,7 +651,7 @@ export function useAwalLiveVoice({
 
         if (chunk?.blobUrl) {
           setActiveVoiceLabel(chunk.voiceLabel);
-          await playNeuralBlobUrl(chunk.blobUrl, gen);
+          await playNeuralBlobUrl(chunk.blobUrl, gen, nextItem.text);
         } else {
           await playWithBestBrowserVoice(nextItem.text, gen);
         }
@@ -1021,16 +1055,24 @@ export function useAwalLiveVoice({
         window.clearTimeout(silenceTimerRef.current);
       }
       if (combinedPreview) {
-        const wordCount = combinedPreview.split(/\s+/).filter(Boolean).length;
+        const hasInterim = interim.trim().length > 0;
         const hasEndPunctuation = /[?!.]$/.test(combinedPreview);
-        const looksComplete = hasEndPunctuation || (wordCount >= 7 && interim.trim().length === 0);
-        // Give thinking pauses extra breathing room (1750ms); punctuated sentences trigger briskly (900ms)
-        const waitMs = hasEndPunctuation ? 900 : looksComplete ? 1200 : 1750;
+        const wordCount = combinedPreview.split(/\s+/).filter(Boolean).length;
+        // When recognizer already finalized the phrase and no interim speech remains, submit briskly;
+        // keep a generous window while interim words are still forming so pauses aren't cut off.
+        const waitMs = !hasInterim ? (hasEndPunctuation || wordCount <= 4 ? 350 : 550) : 1400;
 
         silenceTimerRef.current = window.setTimeout(() => {
           const toSend = (pendingUtteranceRef.current || combinedPreview).trim();
           pendingUtteranceRef.current = '';
-          if (toSend && !mutedRef.current && stateRef.current === 'listening') {
+          if (
+            toSend &&
+            !mutedRef.current &&
+            (stateRef.current === 'listening' || stateRef.current === 'interrupted')
+          ) {
+            if (stateRef.current === 'interrupted') {
+              setVoiceState('listening');
+            }
             void sendLearnSpaceLiveTurn(toSend);
           }
         }, waitMs);
@@ -1055,19 +1097,29 @@ export function useAwalLiveVoice({
         stateRef.current !== 'disconnected' &&
         stateRef.current !== 'error'
       ) {
-        window.setTimeout(() => {
-          if (
-            !disposedRef.current &&
-            speechRecRef.current === rec &&
-            stateRef.current !== 'disconnected'
-          ) {
-            try {
-              rec.start();
-            } catch {
-              /* ignore duplicate start */
-            }
-          }
-        }, 250);
+        const restartWithRetry = (attempt: number) => {
+          window.setTimeout(
+            () => {
+              if (
+                disposedRef.current ||
+                speechRecRef.current !== rec ||
+                stateRef.current === 'disconnected' ||
+                stateRef.current === 'error'
+              ) {
+                return;
+              }
+              try {
+                rec.start();
+              } catch {
+                if (attempt < 3) {
+                  restartWithRetry(attempt + 1);
+                }
+              }
+            },
+            220 * (attempt + 1),
+          );
+        };
+        restartWithRetry(0);
       }
     };
 
@@ -1332,9 +1384,26 @@ export function useAwalLiveVoice({
       return;
     }
 
-    // Warm up browser voice list early so fallback neural voice selection has full voices loaded
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.getVoices();
+    // Warm up browser voice list and unlock AudioContext synchronously inside user gesture
+    if (typeof window !== 'undefined') {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          if (!outputAudioCtxRef.current || outputAudioCtxRef.current.state === 'closed') {
+            outputAudioCtxRef.current = new AudioCtx();
+          }
+          if (outputAudioCtxRef.current.state === 'suspended') {
+            void outputAudioCtxRef.current.resume().catch(() => undefined);
+          }
+        }
+      } catch {
+        /* AudioContext optional */
+      }
     }
 
     setVoiceState('connecting');
@@ -1393,16 +1462,13 @@ export function useAwalLiveVoice({
         startAudioMonitor(micStream, sess, false);
         await connectOpenAiRealtime(sess, micStream);
       } else {
-        // Prefer server multilingual VAD transcription whenever available so AWAL Live
-        // automatically detects any spoken language (English, French, Spanish, Twi, etc.)
-        // without locking to a single browser locale; fall back to browser SpeechRecognition otherwise.
+        // Prefer instant local SpeechRecognition whenever the browser supports it (Chrome/Edge/Safari)
+        // so turn-taking has zero upload latency; use MediaRecorder server VAD on browsers without SpeechRecognition.
         startSpeechLoopRef.current = startSpeechRecognitionLoop;
-        const preferMultilingualServerVad =
-          sess.serverTranscribeAvailable && typeof MediaRecorder !== 'undefined';
         vadFailureCountRef.current = 0;
-        const speechStarted = preferMultilingualServerVad ? false : startSpeechRecognitionLoop();
+        const speechStarted = startSpeechRecognitionLoop();
         const useServerVad =
-          preferMultilingualServerVad || (!speechStarted && sess.serverTranscribeAvailable);
+          !speechStarted && sess.serverTranscribeAvailable && typeof MediaRecorder !== 'undefined';
         vadEnabledRef.current = useServerVad;
         if (!speechStarted && !useServerVad) {
           stopAllMediaAndTimers();
