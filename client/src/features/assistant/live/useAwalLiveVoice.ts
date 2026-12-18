@@ -152,8 +152,8 @@ export function extractNextSpeakableChunk(buffer: string): {
   chunk: string | null;
   rest: string;
 } {
-  // Complete sentence boundary once we have a meaningful phrase (~32+ chars)
-  const sentenceMatch = buffer.match(/^([\s\S]{28,}?[.!?](?:["”’)]*)?(?:\s+|$))/);
+  // Complete sentence boundary once we have a cohesive phrase (~65+ chars) so prosody flows naturally
+  const sentenceMatch = buffer.match(/^([\s\S]{65,}?[.!?](?:["”’)]*)?(?:\s+|$))/);
   if (sentenceMatch && sentenceMatch[1]) {
     return {
       chunk: sentenceMatch[1].trim(),
@@ -695,6 +695,11 @@ export function useAwalLiveVoice({
       sseAbortRef.current?.abort();
       const controller = new AbortController();
       sseAbortRef.current = controller;
+      let timedOut = false;
+      const responseTimeoutId = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 25_000);
 
       let sentenceBuffer = '';
       let fullReply = '';
@@ -785,11 +790,18 @@ export function useAwalLiveVoice({
           prev.map((item) => (item.id === assistantItemId ? { ...item, isFinal: true } : item)),
         );
       } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') {
+        if ((err as { name?: string })?.name === 'AbortError' && !timedOut) {
           return;
         }
         setTranscript((prev) => prev.filter((i) => i.id !== assistantItemId || i.content.trim()));
-        if (!navigator.onLine) {
+        if (timedOut) {
+          setError({
+            code: 'network',
+            message: 'AWAL took too long to respond.',
+            recoverySteps: 'Check your connection or tap Retry.',
+          });
+          setVoiceState('error');
+        } else if (!navigator.onLine) {
           setVoiceState('reconnecting');
         } else {
           setError({
@@ -800,6 +812,7 @@ export function useAwalLiveVoice({
           setVoiceState('error');
         }
       } finally {
+        window.clearTimeout(responseTimeoutId);
         if (sseAbortRef.current === controller) {
           sseAbortRef.current = null;
         }
@@ -953,7 +966,7 @@ export function useAwalLiveVoice({
             } else if (vadHasSpeechRef.current) {
               if (vadSilenceStartedAtRef.current === null) {
                 vadSilenceStartedAtRef.current = performance.now();
-              } else if (performance.now() - vadSilenceStartedAtRef.current > 1300) {
+              } else if (performance.now() - vadSilenceStartedAtRef.current > 1500) {
                 vadSilenceStartedAtRef.current = null;
                 if (mediaRecorderRef.current?.state === 'recording') {
                   mediaRecorderRef.current.stop();
@@ -985,10 +998,9 @@ export function useAwalLiveVoice({
 
     rec.onresult = (event) => {
       if (mutedRef.current || disposedRef.current) return;
-      if (stateRef.current === 'speaking') {
+      if (stateRef.current === 'speaking' || stateRef.current === 'processing') {
         interrupt();
       }
-      if (stateRef.current === 'processing') return;
 
       let interim = '';
       let finalChunk = '';
@@ -1010,10 +1022,10 @@ export function useAwalLiveVoice({
       }
       if (combinedPreview) {
         const wordCount = combinedPreview.split(/\s+/).filter(Boolean).length;
-        const looksComplete =
-          /[?!.]$/.test(combinedPreview) || (wordCount >= 5 && interim.trim().length === 0);
-        // Short/mid-thought phrases get extra breathing room (1550ms); full sentences trigger briskly (950ms)
-        const waitMs = looksComplete ? 950 : 1550;
+        const hasEndPunctuation = /[?!.]$/.test(combinedPreview);
+        const looksComplete = hasEndPunctuation || (wordCount >= 7 && interim.trim().length === 0);
+        // Give thinking pauses extra breathing room (1750ms); punctuated sentences trigger briskly (900ms)
+        const waitMs = hasEndPunctuation ? 900 : looksComplete ? 1200 : 1750;
 
         silenceTimerRef.current = window.setTimeout(() => {
           const toSend = (pendingUtteranceRef.current || combinedPreview).trim();

@@ -91,6 +91,21 @@ const REALTIME_TOOL_ADDENDUM = `
 - If a document is attached to this session and the student asks about it, call the \`get_document_context\` tool first so your spoken answer is grounded in exact passages, mentioning the page or slide naturally.
 - If the student interrupts you mid-sentence, stop immediately and answer their new question naturally.`;
 
+function formatLiveTimeContext(): string {
+  const now = new Date();
+  const accraTime = now.toLocaleString('en-GB', {
+    timeZone: 'Africa/Accra',
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `## Current Time\nCurrent Ghana time (GMT/UTC): ${accraTime}. Use this when asked for the current time or date, and answer naturally without turning it into a study lesson.`;
+}
+
 function buildVoiceInstructions(params: {
   isShs: boolean;
   profile?: {
@@ -114,7 +129,11 @@ function buildVoiceInstructions(params: {
     ? buildShsSystemPrompt(params.profile ?? undefined, 'normal')
     : buildUniversitySystemPrompt('normal', params.profile);
 
-  const sections = [basePrompt, `${SPOKEN_CONVERSATION_ADDENDUM}${REALTIME_TOOL_ADDENDUM}`];
+  const sections = [
+    `${SPOKEN_CONVERSATION_ADDENDUM}${REALTIME_TOOL_ADDENDUM}`,
+    formatLiveTimeContext(),
+    basePrompt,
+  ];
 
   if (params.selectedDocument) {
     sections.push(

@@ -578,7 +578,7 @@ describe('Institution-based Student Discovery & Connections', () => {
         name: isAnonymous ? 'Anonymous student' : (author?.name ?? 'Student'),
         avatarUrl: isAnonymous ? null : (author?.avatarUrl ?? null),
         badge: null,
-        helpedCount: null,
+        helpedCount: undefined,
       }),
       sendCommunityNotification: async () => {},
     });

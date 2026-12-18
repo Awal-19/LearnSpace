@@ -619,8 +619,20 @@ export function createAiService({
             level: userProfile?.level ?? null,
             academicPeriod: userProfile?.academicPeriod ?? null,
           });
+      const liveTimeNote = input.voiceMode
+        ? `## Current Time\nCurrent Ghana time (GMT/UTC): ${new Date().toLocaleString('en-GB', {
+            timeZone: 'Africa/Accra',
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+          })}. Use this when asked for the time or date.`
+        : '';
       const activeSystemPrompt = input.voiceMode
-        ? `${baseSystemPrompt}\n\n${SPOKEN_CONVERSATION_ADDENDUM}`
+        ? `${SPOKEN_CONVERSATION_ADDENDUM}\n\n${liveTimeNote}\n\n${baseSystemPrompt}`
         : baseSystemPrompt;
 
       await enforceAiQuota(prisma, userId, effectiveTokenLimit);

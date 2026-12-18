@@ -148,9 +148,9 @@ const MAGPIE_SPEAKER_MAP: Record<
 
 const GEMINI_TONE_DIRECTION: Record<VocalTone, string> = {
   conversational:
-    'Speak warmly, clearly, and naturally like a helpful study partner at a relaxed conversational pace:',
+    'Speak warmly, casually, and naturally like a friendly person having a relaxed everyday conversation:',
   explaining:
-    'Speak calmly, clearly, and steadily with natural pauses like an attentive tutor explaining a concept:',
+    'Speak calmly, clearly, and steadily with natural pauses like an attentive friend explaining something:',
   encouraging: 'Speak warmly, gently, and reassuringly without sounding overly excited:',
   correcting: 'Speak politely, calmly, and helpfully as you gently clarify a point:',
 };
