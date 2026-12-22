@@ -941,6 +941,15 @@ function UnifiedAssistantView({
             void qc.invalidateQueries({ queryKey: ['decks'] });
             void qc.invalidateQueries({ queryKey: ['decks', 'due-summary'] });
           },
+          onChoices: (choices) => {
+            if (choices.length < 2) return;
+            setMessages((prev) => {
+              const next = prev.map((m) => (m.id === currentAssistantId ? { ...m, choices } : m));
+              messagesRef.current = next;
+              syncConversationCaches(targetId, next, { updatedAt: new Date().toISOString() });
+              return next;
+            });
+          },
           onDone: ({ title }) => {
             setMessages((prev) => {
               const next = prev.map((m) =>

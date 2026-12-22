@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue, type AuthUser } from '../../app/AuthContext';
 import { ToastProvider } from '../../design';
@@ -42,7 +43,9 @@ function renderProfile(user: AuthUser = baseUser, updateUser = vi.fn()) {
       <QueryClientProvider client={qc}>
         <ToastProvider>
           <AuthContext.Provider value={auth}>
-            <ProfilePage />
+            <MemoryRouter>
+              <ProfilePage />
+            </MemoryRouter>
           </AuthContext.Provider>
         </ToastProvider>
       </QueryClientProvider>,

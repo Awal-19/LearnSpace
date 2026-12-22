@@ -31,7 +31,7 @@ function safeNext(raw: string | null): string {
   return raw;
 }
 
-function googleErrorMessage(code: string | null): string | null {
+function oauthErrorMessage(code: string | null): string | null {
   if (code === 'google_denied') {
     return 'Google sign-in was cancelled. You can try again or log in with email.';
   }
@@ -41,6 +41,15 @@ function googleErrorMessage(code: string | null): string | null {
   if (code === 'google_failed') {
     return 'Google sign-in could not be completed. Please try again.';
   }
+  if (code === 'apple_denied') {
+    return 'Apple sign-in was cancelled. You can try again or log in with email.';
+  }
+  if (code === 'apple_state') {
+    return 'Your Apple sign-in session expired. Please click Continue with Apple again.';
+  }
+  if (code === 'apple_failed') {
+    return 'Apple sign-in could not be completed. Please try again.';
+  }
   return null;
 }
 
@@ -49,7 +58,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [serverError, setServerError] = useState<string | null>(() =>
-    googleErrorMessage(params.get('error')),
+    oauthErrorMessage(params.get('error')),
   );
   const [twoFactorEmail, setTwoFactorEmail] = useState<string | null>(null);
   const [otpCode, setOtpCode] = useState('');

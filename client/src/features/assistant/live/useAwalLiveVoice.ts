@@ -265,6 +265,7 @@ export function useAwalLiveVoice({
   const [sessionInfo, setSessionInfo] = useState<LiveVoiceSession | null>(null);
   const [transcript, setTranscript] = useState<LiveTranscriptItem[]>([]);
   const [interimUserText, setInterimUserText] = useState('');
+  const [liveChoices, setLiveChoices] = useState<string[]>([]);
   const [muted, setMuted] = useState(false);
   const [volume, setVolumeState] = useState(0.92);
   const [audioLevel, setAudioLevel] = useState(0);
@@ -719,6 +720,7 @@ export function useAwalLiveVoice({
       const nowIso = new Date().toISOString();
 
       setInterimUserText('');
+      setLiveChoices([]);
       setTranscript((prev) => [
         ...prev,
         { id: userItemId, role: 'user', content: trimmed, isFinal: true, timestamp: nowIso },
@@ -809,6 +811,13 @@ export function useAwalLiveVoice({
                   item.id === assistantItemId ? { ...item, content: fullReply } : item,
                 ),
               );
+            } else if (evt.event === 'choices' && Array.isArray(parsed.choices)) {
+              const nextChoices = parsed.choices.filter(
+                (c): c is string => typeof c === 'string' && c.trim().length > 0,
+              );
+              if (nextChoices.length >= 2) {
+                setLiveChoices(nextChoices.slice(0, 4));
+              }
             } else if (evt.event === 'error' && typeof parsed.message === 'string') {
               throw new Error(parsed.message);
             }
@@ -1616,6 +1625,18 @@ export function useAwalLiveVoice({
     };
   }, [stopAllMediaAndTimers]);
 
+  const selectLiveChoice = useCallback(
+    (choice: string) => {
+      const trimmed = choice.trim();
+      if (!trimmed) return;
+      setLiveChoices([]);
+      if (activeSessionRef.current?.engine === 'learnspace_live') {
+        void sendLearnSpaceLiveTurn(trimmed);
+      }
+    },
+    [sendLearnSpaceLiveTurn],
+  );
+
   return {
     state,
     engine,
@@ -1626,6 +1647,7 @@ export function useAwalLiveVoice({
     sessionInfo,
     transcript,
     interimUserText,
+    liveChoices,
     muted,
     volume,
     audioLevel,
@@ -1642,5 +1664,6 @@ export function useAwalLiveVoice({
     toggleMute,
     setVolume,
     interrupt,
+    selectLiveChoice,
   };
 }

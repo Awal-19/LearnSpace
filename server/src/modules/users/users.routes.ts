@@ -57,6 +57,13 @@ export function usersRouter(users: UsersService, env: Env): Router {
     skip: () => env.NODE_ENV === 'test',
   });
 
+  const deleteAccountLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    keyGenerator: (req) => `del-acct:${req.user?.id ?? req.ip ?? 'unknown'}`,
+    skip: () => env.NODE_ENV === 'test',
+  });
+
   router.get(
     '/users/me',
     auth,
@@ -177,6 +184,7 @@ export function usersRouter(users: UsersService, env: Env): Router {
   router.delete(
     '/users/me',
     auth,
+    deleteAccountLimiter,
     validateBody(deleteAccountSchema),
     asyncHandler(async (req, res) => {
       await users.deleteAccount(req.user!.id, req.body, req.user!.iat);

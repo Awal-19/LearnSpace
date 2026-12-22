@@ -217,6 +217,7 @@ export function createApp(env: Env, deps: AppDeps, logger: Logger = createLogger
   app.use(mutationLimiter);
 
   app.use(express.json({ limit: '100kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '50kb' }));
   app.use(cookieParser());
 
   app.use(API_PREFIX, healthRouter(deps));

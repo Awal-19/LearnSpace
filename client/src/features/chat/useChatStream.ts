@@ -23,6 +23,7 @@ export interface StreamHandlers {
   onQuizStatus?: (status: { message: string; progress?: number; total?: number }) => void;
   onQuiz?: (quiz: PublicChatQuiz) => void;
   onFlashcards?: (deck: PublicChatFlashcardDeck) => void;
+  onChoices?: (choices: string[]) => void;
   onDone?: (data: {
     messageId: string;
     usage: { inputTokens: number; outputTokens: number };
@@ -182,6 +183,13 @@ export function useChatStream() {
               handlers.onQuiz?.(parsed as PublicChatQuiz);
             } else if (evt.event === 'flashcards') {
               handlers.onFlashcards?.(parsed as PublicChatFlashcardDeck);
+            } else if (evt.event === 'choices') {
+              const payload = parsed as { choices?: unknown };
+              if (Array.isArray(payload.choices)) {
+                handlers.onChoices?.(
+                  payload.choices.filter((c): c is string => typeof c === 'string'),
+                );
+              }
             } else if (evt.event === 'done') {
               handlers.onDone?.(
                 parsed as {

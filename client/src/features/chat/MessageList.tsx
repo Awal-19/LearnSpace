@@ -292,6 +292,7 @@ const UserMessageBubble = memo(function UserMessageBubble({
 const AssistantMessageBubble = memo(function AssistantMessageBubble({
   msg,
   isLast,
+  nextUserContent,
   generating,
   showReasoning = false,
   uploadSuggestionChips = [],
@@ -302,6 +303,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
 }: {
   msg: ChatMessage;
   isLast: boolean;
+  nextUserContent?: string;
   generating: boolean;
   showReasoning?: boolean;
   uploadSuggestionChips?: SuggestionChip[];
@@ -310,7 +312,28 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   onRetryLast: () => void;
   onContinueLast?: () => void;
 }) {
+  const [clickedChoice, setClickedChoice] = useState<string | null>(null);
+  useEffect(() => {
+    setClickedChoice(null);
+  }, [msg.id]);
+
+  const dynamicChoices = msg.choices ?? [];
+  const hasDynamicChoices = dynamicChoices.length >= 2;
+  const matchedSelectedChoice =
+    !isLast && nextUserContent && hasDynamicChoices
+      ? (dynamicChoices.find(
+          (c) => c.trim().toLowerCase() === nextUserContent.trim().toLowerCase(),
+        ) ?? null)
+      : null;
+  const showActiveChoices =
+    isLast &&
+    !generating &&
+    msg.status === 'complete' &&
+    hasDynamicChoices &&
+    Boolean(onSendFollowUp);
+
   const showUploadSuggestions =
+    !hasDynamicChoices &&
     isLast &&
     !generating &&
     msg.status === 'complete' &&
@@ -432,6 +455,53 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
           </Button>
+        ) : null}
+
+        {showActiveChoices ? (
+          <div
+            className="grid grid-cols-1 gap-2 pt-2 sm:flex sm:flex-wrap"
+            role="group"
+            aria-label="Interactive choices from AWAL"
+          >
+            {dynamicChoices.map((choice) => {
+              const isSelected = clickedChoice === choice;
+              return (
+                <button
+                  key={choice}
+                  type="button"
+                  disabled={Boolean(clickedChoice) || generating}
+                  onClick={() => {
+                    if (clickedChoice || generating || !onSendFollowUp) return;
+                    setClickedChoice(choice);
+                    onSendFollowUp(choice);
+                  }}
+                  aria-pressed={isSelected}
+                  className={`group inline-flex min-h-[44px] items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-left text-xs font-medium shadow-sm transition-all duration-fast active:scale-[0.98] disabled:cursor-not-allowed sm:min-h-[38px] sm:py-2 ${
+                    isSelected
+                      ? 'border-primary-600 bg-primary-600 text-onPrimary shadow-md dark:border-primary-400 dark:bg-primary-500'
+                      : 'border-line/80 bg-surface/90 text-fg hover:-translate-y-0.5 hover:border-primary-400 hover:bg-primary-50/80 hover:text-primary-700 hover:shadow-md dark:border-onPrimary/15 dark:bg-surface2/80 dark:hover:border-primary-400/50 dark:hover:bg-primary-500/15 dark:hover:text-primary-300'
+                  }`}
+                >
+                  <span>{choice}</span>
+                  {isSelected ? (
+                    <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ArrowUpRight
+                      className="h-3.5 w-3.5 shrink-0 text-muted/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary-600 dark:group-hover:text-primary-300"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : matchedSelectedChoice ? (
+          <div className="pt-1.5" aria-label="Selected option">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-300/70 bg-primary-50/80 px-3 py-1 text-xs font-medium text-primary-700 dark:border-primary-500/30 dark:bg-primary-500/15 dark:text-primary-300">
+              <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>Selected: {matchedSelectedChoice}</span>
+            </span>
+          </div>
         ) : null}
 
         {showUploadSuggestions ? (
@@ -679,6 +749,7 @@ export function MessageList({
               );
             }
             const prevMsg = index > 0 ? messages[index - 1] : undefined;
+            const nextMsg = index < messages.length - 1 ? messages[index + 1] : undefined;
             const isUploadAskPrompt =
               isLast &&
               prevMsg?.role === 'user' &&
@@ -694,6 +765,7 @@ export function MessageList({
                 key={msg.id}
                 msg={msg}
                 isLast={isLast}
+                nextUserContent={nextMsg?.role === 'user' ? nextMsg.content : undefined}
                 generating={generating}
                 showReasoning={showReasoning}
                 uploadSuggestionChips={uploadChips}

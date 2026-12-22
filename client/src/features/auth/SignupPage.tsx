@@ -8,6 +8,7 @@ import { Button, BrandLogo, cn, Input, PasswordInput, useToast } from '../../des
 import { ApiError, request } from '../../lib/apiClient';
 import { LegalDocumentModal } from '../legal/LegalDocumentModal';
 import type { LegalDocumentKind } from '../legal/legalContent';
+import { BotProtectionWidget } from './BotProtectionWidget';
 import { GoogleButton } from './GoogleButton';
 import {
   FALLBACK_CATEGORY_CONFIGS,
@@ -41,6 +42,7 @@ export function SignupPage() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [requestName, setRequestName] = useState('');
   const [requestSending, setRequestSending] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   const {
     register,
@@ -140,6 +142,7 @@ export function SignupPage() {
             ? values.guardianPhone?.trim() || undefined
             : undefined,
         timezone,
+        ...(captchaToken ? { captchaToken } : {}),
       };
       const data = await request<SignupResponse>('/auth/signup', {
         method: 'POST',
@@ -569,6 +572,8 @@ export function SignupPage() {
             </p>
           ) : null}
         </div>
+
+        <BotProtectionWidget onToken={setCaptchaToken} />
 
         <div className="pt-1">
           <Button

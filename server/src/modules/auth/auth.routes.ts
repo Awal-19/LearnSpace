@@ -21,6 +21,7 @@ import type { AuthService } from './auth.service';
 
 export const REFRESH_COOKIE_NAME = 'ls_refresh';
 const OAUTH_COOKIE_NAME = 'ls_oauth';
+const APPLE_OAUTH_COOKIE_NAME = 'ls_apple_oauth';
 
 function refreshCookieOptions(isProd: boolean, persistent: boolean): CookieOptions {
   return {
@@ -42,7 +43,15 @@ function sessionMeta(req: ExpressRequest) {
 export function authRouter(
   service: AuthService,
   env: Pick<Env, 'NODE_ENV' | 'JWT_SECRET' | 'CLIENT_URL'> &
-    Partial<Pick<Env, 'GOOGLE_CALLBACK_URL'>>,
+    Partial<
+      Pick<
+        Env,
+        | 'GOOGLE_CALLBACK_URL'
+        | 'APPLE_CALLBACK_URL'
+        | 'TURNSTILE_SECRET_KEY'
+        | 'HCAPTCHA_SECRET_KEY'
+      >
+    >,
 ): Router {
   const router = Router();
   const isProd = env.NODE_ENV === 'production';
@@ -51,6 +60,12 @@ export function authRouter(
   const authLimiter = createRateLimiter({
     windowMs: 60_000,
     limit: env.NODE_ENV === 'test' ? 1000 : 10,
+  });
+
+  const signupIpHourlyLimiter = createRateLimiter({
+    windowMs: 60 * 60 * 1000,
+    limit: env.NODE_ENV === 'test' ? 1000 : 8,
+    keyGenerator: (req) => `signup-ip:${req.ip ?? 'unknown'}`,
   });
 
   const emailLimiter = createRateLimiter({
@@ -111,6 +126,7 @@ export function authRouter(
   router.post(
     '/auth/signup',
     authLimiter,
+    signupIpHourlyLimiter,
     validate({ body: signupSchema }),
     asyncHandler(async (req, res) => {
       await verifyCaptchaToken(env, req.body.captchaToken, req.ip);
@@ -274,7 +290,8 @@ export function authRouter(
     emailLimiter,
     validate({ body: forgotPasswordSchema }),
     asyncHandler(async (req, res) => {
-      const result = await service.forgotPassword(req.body.email);
+      await verifyCaptchaToken(env, req.body.captchaToken, req.ip);
+      const result = await service.forgotPassword(req.body.email, sessionMeta(req));
       res.status(202).json(result);
     }),
   );
@@ -379,6 +396,105 @@ export function authRouter(
           return;
         }
         res.redirect(302, failWith('google_failed'));
+      }
+    }),
+  );
+
+  const resolveAppleCallbackUrl = () => {
+    if (!env.APPLE_CALLBACK_URL) {
+      throw new AppError('INTERNAL', 'Apple callback URL is not configured');
+    }
+    return env.APPLE_CALLBACK_URL;
+  };
+
+  router.get('/auth/apple', (_req, res) => {
+    const redirectUri = resolveAppleCallbackUrl();
+    const { url, state, nonce } = service.beginAppleOAuth(redirectUri);
+    res.cookie(APPLE_OAUTH_COOKIE_NAME, JSON.stringify({ state, nonce }), {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+      path: '/api/v1/auth/apple',
+      maxAge: 10 * 60 * 1000,
+    });
+    res.redirect(302, url);
+  });
+
+  router.post(
+    '/auth/apple/callback',
+    asyncHandler(async (req, res) => {
+      const failWith = (reason: 'apple_denied' | 'apple_state' | 'apple_failed') =>
+        `${env.CLIENT_URL}/login?error=${reason}`;
+      const rawCookie = req.cookies?.[APPLE_OAUTH_COOKIE_NAME] as string | undefined;
+      res.clearCookie(APPLE_OAUTH_COOKIE_NAME, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? 'none' : 'lax',
+        path: '/api/v1/auth/apple',
+      });
+
+      const body = (req.body ?? {}) as {
+        error?: string;
+        code?: string;
+        id_token?: string;
+        state?: string;
+        user?: string;
+      };
+
+      if (typeof body.error === 'string' && body.error) {
+        res.redirect(
+          302,
+          failWith(body.error === 'user_cancelled_authorize' ? 'apple_denied' : 'apple_failed'),
+        );
+        return;
+      }
+
+      if (!rawCookie || typeof body.state !== 'string' || (!body.code && !body.id_token)) {
+        res.redirect(302, failWith('apple_state'));
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(rawCookie) as { state?: string; nonce?: string };
+        if (!parsed.state || parsed.state !== body.state) {
+          res.redirect(302, failWith('apple_state'));
+          return;
+        }
+        const redirectUri = resolveAppleCallbackUrl();
+        const result = await service.completeAppleOAuth({
+          code: typeof body.code === 'string' ? body.code : undefined,
+          idToken: typeof body.id_token === 'string' ? body.id_token : undefined,
+          userJson: typeof body.user === 'string' ? body.user : undefined,
+          redirectUri,
+          meta: sessionMeta(req),
+          expectedNonce: parsed.nonce,
+        });
+        if ('requiresTwoFactor' in result && result.requiresTwoFactor) {
+          res.redirect(
+            302,
+            `${env.CLIENT_URL}/login?twoFactor=1&email=${encodeURIComponent(result.email)}`,
+          );
+          return;
+        }
+        res.cookie(
+          REFRESH_COOKIE_NAME,
+          result.rawRefreshToken,
+          refreshCookieOptions(isProd, result.persistent),
+        );
+        res.redirect(302, `${env.CLIENT_URL}/auth/callback`);
+      } catch (err) {
+        if (err instanceof AppError && err.code === 'EMAIL_NOT_VERIFIED') {
+          const email =
+            typeof (err.details as { email?: unknown } | undefined)?.email === 'string'
+              ? (err.details as { email: string }).email
+              : '';
+          res.redirect(
+            302,
+            `${env.CLIENT_URL}/verify-email${email ? `?email=${encodeURIComponent(email)}` : ''}`,
+          );
+          return;
+        }
+        res.redirect(302, failWith('apple_failed'));
       }
     }),
   );

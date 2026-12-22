@@ -23,6 +23,7 @@ enum ThemePref {
 
 enum AuthProvider {
   google
+  apple
 }
 
 enum EmailTokenType {
@@ -253,6 +254,7 @@ enum UsageStatus {
 enum LoginMethod {
   email
   google
+  apple
 }
 
 enum AdminExportKind {

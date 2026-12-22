@@ -5,11 +5,13 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { BrandLogo, Button, Card, Input } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
+import { BotProtectionWidget } from './BotProtectionWidget';
 import { forgotPasswordSchema, type ForgotPasswordValues } from './schemas';
 
 export function ForgotPasswordPage() {
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   const {
     register,
@@ -26,7 +28,10 @@ export function ForgotPasswordPage() {
     try {
       await request('/auth/forgot-password', {
         method: 'POST',
-        body: values,
+        body: {
+          ...values,
+          ...(captchaToken ? { captchaToken } : {}),
+        },
         auth: false,
       });
       setSubmitted(true);
@@ -45,8 +50,7 @@ export function ForgotPasswordPage() {
         </span>
         <h1 className="text-2xl">Check your inbox</h1>
         <p className="text-sm text-muted">
-          If an account exists for that email, we have sent a password reset link. It expires in 1
-          hour.
+          If an account exists with this email address, password reset instructions will be sent.
         </p>
         <Link
           to="/login"
@@ -64,7 +68,7 @@ export function ForgotPasswordPage() {
         <BrandLogo variant="mark" size="md" className="mb-3" decorative />
         <h1 className="text-2xl sm:text-3xl">Reset your password</h1>
         <p className="mt-1 text-sm text-muted">
-          Enter your email and we&apos;ll send you a reset link.
+          Enter your email and we&apos;ll send you password reset instructions.
         </p>
       </div>
 
@@ -86,6 +90,7 @@ export function ForgotPasswordPage() {
           error={errors.email?.message}
           {...register('email')}
         />
+        <BotProtectionWidget onToken={setCaptchaToken} />
         <Button type="submit" size="lg" loading={isSubmitting} className="w-full">
           Send reset link
         </Button>

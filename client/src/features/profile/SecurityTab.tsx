@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LogOut, ShieldAlert } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useAuth } from '../../app/AuthContext';
-import { Button, Card, Input, Modal, PasswordInput, useToast } from '../../design';
+import { Button, Card, PasswordInput, useToast } from '../../design';
 import { ApiError, request } from '../../lib/apiClient';
+import { DeleteAccountCard } from './DeleteAccountCard';
 
 const passwordSchema = z
   .string()
@@ -32,11 +33,6 @@ export function SecurityTab() {
   const toast = useToast();
   const [pwError, setPwError] = useState<string | null>(null);
   const [loggingOutAll, setLoggingOutAll] = useState(false);
-
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteInput, setDeleteInput] = useState('');
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   const {
     register,
@@ -97,33 +93,6 @@ export function SecurityTab() {
     }
   };
 
-  const handleDeleteAccount = async () => {
-    setDeleteError(null);
-    if (hasPassword && !deleteInput) {
-      setDeleteError('Enter your password to confirm.');
-      return;
-    }
-    if (!hasPassword && deleteInput !== 'DELETE') {
-      setDeleteError('Type DELETE to confirm.');
-      return;
-    }
-
-    setDeleting(true);
-    try {
-      await request<void>('/users/me', {
-        method: 'DELETE',
-        body: hasPassword ? { password: deleteInput } : { confirm: 'DELETE' },
-      });
-      setDeleteOpen(false);
-      clearSession();
-      toast.show({ kind: 'info', title: 'Your account has been deleted' });
-    } catch (err) {
-      setDeleteError(err instanceof ApiError ? err.message : 'Could not delete account.');
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <Card className="p-6">
@@ -133,7 +102,7 @@ export function SecurityTab() {
         <p className="mt-1 text-sm text-muted dark:text-muted">
           {hasPassword
             ? 'Changing your password signs out all other devices.'
-            : 'You signed up with Google. Add a password if you also want to log in with email.'}
+            : 'You signed up with Google or Apple. Add a password if you also want to log in with email.'}
         </p>
 
         <form
@@ -199,81 +168,7 @@ export function SecurityTab() {
         </div>
       </Card>
 
-      <Card className="border-dangerScale-200 p-6 dark:border-dangerScale-900/50">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-dangerScale-700 dark:text-dangerScale-400">
-              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
-              Danger zone
-            </h2>
-            <p className="mt-1 text-sm text-muted dark:text-muted">
-              Permanently delete your account, notes, chats, flashcards, and study history. This
-              cannot be undone.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="danger"
-            onClick={() => {
-              setDeleteInput('');
-              setDeleteError(null);
-              setDeleteOpen(true);
-            }}
-          >
-            Delete account
-          </Button>
-        </div>
-      </Card>
-
-      <Modal
-        open={deleteOpen}
-        onClose={() => !deleting && setDeleteOpen(false)}
-        title="Delete your account?"
-      >
-        <div className="p-5 pt-3 sm:p-6 sm:pt-3 space-y-4">
-          <p className="text-sm text-muted dark:text-muted">
-            This permanently deletes your profile and all your study data.
-          </p>
-
-          {deleteError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-dangerScale-200 bg-dangerScale-50 px-3 py-2 text-sm text-dangerScale-700 dark:border-dangerScale-900/50 dark:bg-dangerScale-900/40 dark:text-dangerScale-300"
-            >
-              {deleteError}
-            </div>
-          ) : null}
-
-          {hasPassword ? (
-            <PasswordInput
-              label="Enter your password to confirm"
-              value={deleteInput}
-              onChange={(e) => setDeleteInput(e.target.value)}
-            />
-          ) : (
-            <Input
-              label='Type "DELETE" to confirm'
-              placeholder="DELETE"
-              value={deleteInput}
-              onChange={(e) => setDeleteInput(e.target.value)}
-            />
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={deleting}
-              onClick={() => setDeleteOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="button" variant="danger" loading={deleting} onClick={handleDeleteAccount}>
-              Permanently delete
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      <DeleteAccountCard heading="Account Management" />
     </div>
   );
 }

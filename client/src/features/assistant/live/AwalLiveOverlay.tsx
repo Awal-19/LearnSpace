@@ -684,9 +684,34 @@ export function AwalLiveOverlay({
 
           {/* Ultra-Premium Floating Controls Dock */}
           <footer
-            className="relative z-10 flex shrink-0 flex-col items-center gap-2 px-3 pt-2 sm:px-4"
+            className="relative z-10 flex shrink-0 flex-col items-center gap-2.5 px-3 pt-2 sm:px-4"
             style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
           >
+            <AnimatePresence>
+              {live.liveChoices.length >= 2 && live.engine === 'learnspace_live' ? (
+                <motion.div
+                  key="live-choices"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  transition={{ duration: 0.14, ease: MOTION_EASE }}
+                  role="group"
+                  aria-label="Quick choices from AWAL"
+                  className="flex max-w-xl flex-wrap items-center justify-center gap-2"
+                >
+                  {live.liveChoices.map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      onClick={() => live.selectLiveChoice(choice)}
+                      className="min-h-[40px] rounded-full border border-line/80 bg-surface/90 px-3.5 py-2 text-xs font-medium text-fg shadow-md backdrop-blur-xl transition-all duration-fast hover:-translate-y-0.5 hover:border-primary-400 hover:bg-primary-50/90 hover:text-primary-700 active:scale-95 dark:border-onPrimary/20 dark:bg-onPrimary/12 dark:text-onPrimary dark:hover:border-primary-400/60 dark:hover:bg-primary-500/20"
+                    >
+                      {choice}
+                    </button>
+                  ))}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
             <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-line/80 bg-surface/85 px-2.5 py-2 shadow-xl backdrop-blur-2xl dark:border-onPrimary/16 dark:bg-onPrimary/[0.08] sm:gap-3 sm:px-3.5 sm:py-2.5">
               {/* Mute / Unmute Microphone */}
               <button

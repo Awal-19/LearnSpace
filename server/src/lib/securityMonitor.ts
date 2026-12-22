@@ -66,12 +66,21 @@ export async function reportToSentry(
   }
 }
 
-export type AnomalyKind = 'failed_login_ip' | 'signup_ip' | 'ai_cost_spike';
+export type AnomalyKind =
+  | 'failed_login_ip'
+  | 'signup_ip'
+  | 'password_reset_abuse'
+  | 'invalid_auth_ip'
+  | 'unauthorized_access'
+  | 'ai_cost_spike';
 
 const ANOMALY_WINDOW_MS = 15 * 60 * 1000;
 const ANOMALY_THRESHOLDS: Record<AnomalyKind, number> = {
   failed_login_ip: 10,
   signup_ip: 8,
+  password_reset_abuse: 5,
+  invalid_auth_ip: 12,
+  unauthorized_access: 10,
   ai_cost_spike: 1,
 };
 

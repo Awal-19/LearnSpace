@@ -89,6 +89,7 @@ export const adminTwoFactorSchema = z
 export const forgotPasswordSchema = z
   .object({
     email: emailSchema,
+    captchaToken: z.string().trim().max(4096).optional(),
   })
   .strict();
 

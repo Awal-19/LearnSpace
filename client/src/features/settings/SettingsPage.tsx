@@ -16,6 +16,7 @@ import {
   updateCommunityNotifPrefs,
   type CommunityNotificationPrefs,
 } from '../community/communityApi';
+import { DeleteAccountCard } from '../profile/DeleteAccountCard';
 
 interface UserSettings {
   theme: 'system' | 'light' | 'dark';
@@ -543,6 +544,8 @@ export function SettingsPage() {
           Save settings
         </Button>
       </div>
+
+      <DeleteAccountCard heading="Account Management" />
     </form>
   );
 }

@@ -518,7 +518,11 @@ describe('auth endpoints (T-AUTH-01..13)', () => {
   it('returns providers status', async () => {
     const res = await request(app).get('/api/v1/auth/providers');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ google: false });
+    expect(res.body).toEqual({
+      google: false,
+      apple: false,
+      captcha: { provider: null, siteKey: null },
+    });
   });
 
   it('rejects wrong, over-attempted, and expired OTPs and enforces resend cooldown with generic response', async () => {

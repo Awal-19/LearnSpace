@@ -2,7 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { AppError, ERROR_STATUS, type ErrorCode } from '../lib/errors';
-import { reportToSentry } from '../lib/securityMonitor';
+import { recordAnomalySignal, reportToSentry } from '../lib/securityMonitor';
 import { recordErrorLog } from '../modules/admin/admin.logging';
 
 interface Envelope {
@@ -67,6 +67,19 @@ export function createErrorHandler(prisma?: PrismaClient, sentryDsn?: string): E
         },
         'Permission denied',
       );
+      if (req.log) {
+        recordAnomalySignal(req.log, 'unauthorized_access', req.user?.id ?? req.ip ?? 'unknown', {
+          route: req.originalUrl || req.path,
+        });
+      }
+    } else if (
+      (code === 'UNAUTHENTICATED' || code === 'INVALID_TOKEN' || code === 'TOKEN_EXPIRED') &&
+      req.log
+    ) {
+      recordAnomalySignal(req.log, 'invalid_auth_ip', req.ip ?? 'unknown', {
+        code,
+        route: req.originalUrl || req.path,
+      });
     }
     if (status >= 500) {
       const internalDetail =

@@ -10,8 +10,10 @@ import type {
 import type { Logger } from 'pino';
 import type { Env } from '../../config/env';
 import type { EmailService } from '../../lib/email';
+import { buildAppleClientSecret, verifyAppleIdToken } from '../../lib/appleAuth';
 import { AppError } from '../../lib/errors';
 import { hashPassword, verifyPassword } from '../../lib/password';
+import { recordAnomalySignal } from '../../lib/securityMonitor';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   ADMIN_2FA_TTL_MS,
@@ -175,7 +177,21 @@ export type LoginResult =
 
 export interface AuthServiceDeps {
   prisma: PrismaClient;
-  env: Pick<Env, 'JWT_SECRET' | 'CLIENT_URL' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'>;
+  env: Pick<Env, 'JWT_SECRET' | 'CLIENT_URL' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'> &
+    Partial<
+      Pick<
+        Env,
+        | 'APPLE_CLIENT_ID'
+        | 'APPLE_TEAM_ID'
+        | 'APPLE_KEY_ID'
+        | 'APPLE_PRIVATE_KEY'
+        | 'APPLE_CALLBACK_URL'
+        | 'TURNSTILE_SITE_KEY'
+        | 'TURNSTILE_SECRET_KEY'
+        | 'HCAPTCHA_SITE_KEY'
+        | 'HCAPTCHA_SECRET_KEY'
+      >
+    >;
   email: EmailService;
   logger: Logger;
   now?: () => Date;
@@ -330,8 +346,11 @@ export function createAuthService(deps: AuthServiceDeps) {
   return {
     async signup(
       input: SignupInput,
-      _meta: SessionMeta,
+      meta: SessionMeta,
     ): Promise<{ requiresVerification: true; email: string; verificationToken: string }> {
+      if (meta.ip) {
+        recordAnomalySignal(logger, 'signup_ip', meta.ip, { route: '/api/v1/auth/signup' });
+      }
       if (prisma.appSettings?.findUnique) {
         const settings = await prisma.appSettings.findUnique({ where: { id: 'global' } });
         if (settings && !settings.featureSignups) {
@@ -536,6 +555,12 @@ export function createAuthService(deps: AuthServiceDeps) {
           suspicious: nextCount >= 3 || shouldLock,
           reason: shouldLock ? 'locked_after_failures' : 'invalid_password',
         });
+        if (meta.ip) {
+          recordAnomalySignal(logger, 'failed_login_ip', meta.ip, {
+            route: '/api/v1/auth/login',
+            locked: shouldLock,
+          });
+        }
         if (shouldLock) {
           throw new AppError('ACCOUNT_LOCKED', undefined, {
             retryAfterSeconds: Math.ceil(LOCK_DURATION_MS / 1000),
@@ -815,7 +840,12 @@ export function createAuthService(deps: AuthServiceDeps) {
       return { sent: true };
     },
 
-    async forgotPassword(emailAddress: string): Promise<{ message: string }> {
+    async forgotPassword(emailAddress: string, meta?: SessionMeta): Promise<{ message: string }> {
+      if (meta?.ip) {
+        recordAnomalySignal(logger, 'password_reset_abuse', meta.ip, {
+          route: '/api/v1/auth/forgot-password',
+        });
+      }
       const user = await prisma.user.findUnique({ where: { email: emailAddress } });
       if (user) {
         const current = now();
@@ -839,7 +869,10 @@ export function createAuthService(deps: AuthServiceDeps) {
           logger.error({ err, userId: user.id }, 'Failed to send password reset email');
         }
       }
-      return { message: 'If that email exists, a reset link was sent.' };
+      return {
+        message:
+          'If an account exists with this email address, password reset instructions will be sent.',
+      };
     },
 
     async resetPassword(input: ResetPasswordInput): Promise<{ reset: true }> {
@@ -878,8 +911,35 @@ export function createAuthService(deps: AuthServiceDeps) {
       return { reset: true };
     },
 
-    getProviders(): { google: boolean } {
-      return { google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) };
+    getProviders(): {
+      google: boolean;
+      apple: boolean;
+      captcha: { provider: 'turnstile' | 'hcaptcha' | null; siteKey: string | null };
+    } {
+      const google = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+      const apple = Boolean(
+        env.APPLE_CLIENT_ID &&
+        env.APPLE_TEAM_ID &&
+        env.APPLE_KEY_ID &&
+        env.APPLE_PRIVATE_KEY &&
+        env.APPLE_CALLBACK_URL,
+      );
+      const captchaProvider = env.TURNSTILE_SECRET_KEY
+        ? 'turnstile'
+        : env.HCAPTCHA_SECRET_KEY
+          ? 'hcaptcha'
+          : null;
+      const siteKey =
+        captchaProvider === 'turnstile'
+          ? (env.TURNSTILE_SITE_KEY ?? null)
+          : captchaProvider === 'hcaptcha'
+            ? (env.HCAPTCHA_SITE_KEY ?? null)
+            : null;
+      return {
+        google,
+        apple,
+        captcha: { provider: captchaProvider, siteKey },
+      };
     },
 
     /** Builds the Google Authorization Code + PKCE redirect URL and state/verifier cookie payload. */
@@ -1092,6 +1152,214 @@ export function createAuthService(deps: AuthServiceDeps) {
         metadata: { method: 'google' },
       });
       return issueSession(user, true, meta);
+    },
+
+    /** Builds the Sign in with Apple OIDC authorization URL (form_post) and CSRF state/nonce cookie payload. */
+    beginAppleOAuth(redirectUri: string) {
+      if (
+        !env.APPLE_CLIENT_ID ||
+        !env.APPLE_TEAM_ID ||
+        !env.APPLE_KEY_ID ||
+        !env.APPLE_PRIVATE_KEY
+      ) {
+        throw new AppError('NOT_FOUND', 'Sign in with Apple is not configured');
+      }
+      const state = randomBytes(16).toString('base64url');
+      const nonce = randomBytes(16).toString('base64url');
+      const hashedNonce = createHash('sha256').update(nonce).digest('hex');
+
+      const params = new URLSearchParams({
+        client_id: env.APPLE_CLIENT_ID,
+        redirect_uri: redirectUri,
+        response_type: 'code id_token',
+        response_mode: 'form_post',
+        scope: 'name email',
+        state,
+        nonce: hashedNonce,
+      });
+
+      return {
+        url: `https://appleid.apple.com/auth/authorize?${params.toString()}`,
+        state,
+        nonce,
+      };
+    },
+
+    /** Verifies Apple ID token against Apple JWKS, safely links verified email without duplication, and issues a session. */
+    async completeAppleOAuth(params: {
+      code?: string;
+      idToken?: string;
+      userJson?: string;
+      redirectUri: string;
+      meta: SessionMeta;
+      expectedNonce?: string;
+    }): Promise<LoginResult> {
+      if (
+        !env.APPLE_CLIENT_ID ||
+        !env.APPLE_TEAM_ID ||
+        !env.APPLE_KEY_ID ||
+        !env.APPLE_PRIVATE_KEY
+      ) {
+        throw new AppError('NOT_FOUND', 'Sign in with Apple is not configured');
+      }
+
+      let idTokenToVerify = params.idToken;
+      if (!idTokenToVerify && params.code) {
+        const clientSecret = buildAppleClientSecret({
+          clientId: env.APPLE_CLIENT_ID,
+          teamId: env.APPLE_TEAM_ID,
+          keyId: env.APPLE_KEY_ID,
+          privateKeyPem: env.APPLE_PRIVATE_KEY,
+        });
+        const tokenRes = await fetch('https://appleid.apple.com/auth/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: env.APPLE_CLIENT_ID,
+            client_secret: clientSecret,
+            code: params.code,
+            grant_type: 'authorization_code',
+            redirect_uri: params.redirectUri,
+          }),
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!tokenRes.ok) {
+          throw new AppError('UNAUTHENTICATED', 'Apple authentication failed');
+        }
+        const tokenData = (await tokenRes.json()) as { id_token?: string };
+        idTokenToVerify = tokenData.id_token;
+      }
+
+      if (!idTokenToVerify) {
+        throw new AppError('UNAUTHENTICATED', 'Apple authentication failed');
+      }
+
+      const verified = await verifyAppleIdToken({
+        idToken: idTokenToVerify,
+        clientId: env.APPLE_CLIENT_ID,
+        expectedRawNonce: params.expectedNonce,
+      });
+
+      if (!verified.emailVerified) {
+        throw new AppError(
+          'EMAIL_NOT_VERIFIED',
+          'Apple has not verified this email address. Please verify your email first.',
+          { email: verified.email },
+        );
+      }
+
+      let appleDisplayName: string | null = null;
+      if (params.userJson) {
+        try {
+          const parsedUser = JSON.parse(params.userJson) as {
+            name?: { firstName?: string; lastName?: string };
+          };
+          const full = [parsedUser.name?.firstName, parsedUser.name?.lastName]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+          if (full) appleDisplayName = full.slice(0, 100);
+        } catch {
+          /* ignore malformed optional Apple user payload */
+        }
+      }
+
+      const emailLower = verified.email;
+      const identity = await prisma.authIdentity.findUnique({
+        where: { provider_providerUserId: { provider: 'apple', providerUserId: verified.sub } },
+        include: { user: true },
+      });
+
+      let user: User;
+      if (identity) {
+        user = identity.user;
+      } else {
+        const existingByEmail = await prisma.user.findUnique({ where: { email: emailLower } });
+        if (existingByEmail) {
+          const current = now();
+          user = await prisma.$transaction(async (tx) => {
+            await tx.authIdentity.create({
+              data: {
+                userId: existingByEmail.id,
+                provider: 'apple',
+                providerUserId: verified.sub,
+                email: emailLower,
+              },
+            });
+            if (existingByEmail.emailVerified) {
+              return existingByEmail;
+            }
+            // Prevent OAuth pre-hijacking of unverified password accounts
+            await tx.refreshToken.updateMany({
+              where: { userId: existingByEmail.id, revokedAt: null },
+              data: { revokedAt: current },
+            });
+            await tx.otpCode.updateMany({
+              where: { userId: existingByEmail.id, usedAt: null },
+              data: { usedAt: current },
+            });
+            return tx.user.update({
+              where: { id: existingByEmail.id },
+              data: {
+                emailVerified: true,
+                ...(existingByEmail.passwordHash !== null
+                  ? { passwordHash: null, tokensValidAfter: current }
+                  : {}),
+              },
+            });
+          });
+        } else {
+          user = await prisma.user.create({
+            data: {
+              email: emailLower,
+              name: (appleDisplayName ?? emailLower.split('@')[0] ?? 'Student').slice(0, 100),
+              emailVerified: true,
+              settings: { create: { timezone: 'UTC' } },
+              identities: {
+                create: {
+                  provider: 'apple',
+                  providerUserId: verified.sub,
+                  email: emailLower,
+                },
+              },
+            },
+          });
+        }
+      }
+
+      if (user.status === 'suspended') {
+        await recordLoginHistory(prisma, {
+          userId: user.id,
+          email: user.email,
+          method: 'apple',
+          success: false,
+          ip: params.meta.ip,
+          userAgent: params.meta.userAgent,
+          suspicious: true,
+          reason: 'account_suspended',
+        });
+        throw new AppError('ACCOUNT_SUSPENDED');
+      }
+
+      const isAdmin = user.role === 'admin' || user.role === 'super_admin';
+      if (isAdmin && user.twoFactorEnabled) {
+        return issueAdminTwoFactorChallenge(user);
+      }
+
+      await recordLoginHistory(prisma, {
+        userId: user.id,
+        email: user.email,
+        method: 'apple',
+        success: true,
+        ip: params.meta.ip,
+        userAgent: params.meta.userAgent,
+      });
+      await recordActivityEvent(prisma, {
+        userId: user.id,
+        action: 'login',
+        metadata: { method: 'apple' },
+      });
+      return issueSession(user, true, params.meta);
     },
 
     async verifyOtp(

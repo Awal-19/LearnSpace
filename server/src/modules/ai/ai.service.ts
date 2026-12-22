@@ -56,6 +56,12 @@ import {
   type PublicChatFlashcardDeck,
 } from './chatFlashcards';
 import {
+  appendChoicesMarker,
+  createChoicesStreamFilter,
+  extractInteractiveChoices,
+  stripChoicesMarker,
+} from './interactiveChoices';
+import {
   generateStructuredQuizWithRetries,
   parseQuizIntent,
   type PublicChatQuiz,
@@ -90,6 +96,7 @@ export interface PublicMessage {
   attachments?: PublicAttachment[];
   quiz?: PublicChatQuiz | null;
   flashcards?: PublicChatFlashcardDeck | null;
+  choices?: string[];
   createdAt: Date;
 }
 
@@ -115,6 +122,7 @@ export interface StreamSink {
   onQuizStatus?: (data: { message: string; progress?: number; total?: number }) => void;
   onQuiz?: (quiz: PublicChatQuiz) => void;
   onFlashcards?: (deck: PublicChatFlashcardDeck) => void;
+  onChoices?: (choices: string[]) => void;
   onDone: (data: {
     messageId: string;
     usage: TokenUsage;
@@ -139,10 +147,11 @@ function toPublicMessage(
   quiz?: PublicChatQuiz | null,
   flashcards?: PublicChatFlashcardDeck | null,
 ): PublicMessage {
+  const { cleanText, choices } = extractInteractiveChoices(stripDeckMarker(m.content));
   return {
     id: m.id,
     role: m.role,
-    content: stripDeckMarker(m.content),
+    content: cleanText,
     status: m.status,
     action: m.action,
     ...(m.attachments && m.attachments.length > 0
@@ -150,6 +159,7 @@ function toPublicMessage(
       : {}),
     ...(quiz ? { quiz } : {}),
     ...(flashcards ? { flashcards } : {}),
+    ...(choices.length >= 2 ? { choices } : {}),
     createdAt: m.createdAt,
   };
 }
@@ -875,8 +885,11 @@ export function createAiService({
       }
 
       const priorLlmMessages: LLMMessage[] = historyRows
-        .filter((m) => m.content.trim().length > 0)
-        .map((m) => ({ role: m.role, content: m.content }));
+        .map((m) => ({
+          role: m.role,
+          content: stripChoicesMarker(stripDeckMarker(m.content)),
+        }))
+        .filter((m) => m.content.trim().length > 0);
 
       const basePromptText = buildUserPrompt(input.content, input.action, input.selection);
       const docSections = linkedAttachments
@@ -1344,6 +1357,8 @@ export function createAiService({
       let usage: TokenUsage | null = null;
       const startedAt = Date.now();
       const thinkingFilter = createThinkingStreamFilter();
+      const choicesFilter = createChoicesStreamFilter();
+      let streamedChoices: string[] = [];
 
       const mathMode = isMathProblem(input.content);
       const structuredReq =
@@ -1384,19 +1399,30 @@ export function createAiService({
               if (showReasoning) sink.onReasoning?.(chunk.text);
             } else if (chunk.type === 'delta') {
               fullText += chunk.text;
-              const visible = thinkingFilter.push(chunk.text);
+              const visibleThinking = thinkingFilter.push(chunk.text);
+              const visible = choicesFilter.push(visibleThinking);
               if (visible) sink.onDelta(visible);
             } else if (chunk.type === 'usage') {
               usage = { inputTokens: chunk.inputTokens, outputTokens: chunk.outputTokens };
             }
           }
 
-          const trailingVisible = thinkingFilter.flush();
+          const trailingThinking = thinkingFilter.flush();
+          const trailingBeforeFlush = trailingThinking ? choicesFilter.push(trailingThinking) : '';
+          const flushedChoices = choicesFilter.flush();
+          const trailingVisible = trailingBeforeFlush + flushedChoices.visible;
           if (trailingVisible && !signal.aborted) {
             sink.onDelta(trailingVisible);
           }
+          if (flushedChoices.choices.length >= 2) {
+            streamedChoices = flushedChoices.choices;
+          }
 
-          fullText = stripInternalReasoning(fullText);
+          const extractedFromFull = extractInteractiveChoices(stripInternalReasoning(fullText));
+          fullText = extractedFromFull.cleanText;
+          if (extractedFromFull.choices.length >= 2) {
+            streamedChoices = extractedFromFull.choices;
+          }
 
           if (!signal.aborted && fullText.length > 0 && detectSelfTalk(fullText).detected) {
             try {
@@ -1409,9 +1435,10 @@ export function createAiService({
                   signal,
                 },
               );
-              const cleanedRetry = stripInternalReasoning(retryRes.text);
-              if (cleanedRetry && !detectSelfTalk(cleanedRetry).detected) {
-                fullText = cleanedRetry;
+              const cleanedRetry = extractInteractiveChoices(stripInternalReasoning(retryRes.text));
+              if (cleanedRetry.cleanText && !detectSelfTalk(cleanedRetry.cleanText).detected) {
+                fullText = cleanedRetry.cleanText;
+                streamedChoices = cleanedRetry.choices;
                 sink.onReplace?.(fullText);
               }
             } catch (retryErr) {
@@ -1479,11 +1506,14 @@ export function createAiService({
           nextTitle = suggestConversationTitle(input.content, input.action);
         }
 
+        const persistedContent =
+          streamedChoices.length >= 2 ? appendChoicesMarker(fullText, streamedChoices) : fullText;
+
         await prisma.$transaction([
           prisma.message.update({
             where: { id: assistantMessage.id },
             data: {
-              content: fullText,
+              content: persistedContent,
               status: 'complete',
               inputTokens: finalUsage.inputTokens,
               outputTokens: finalUsage.outputTokens,
@@ -1512,6 +1542,10 @@ export function createAiService({
             },
           }),
         ]);
+
+        if (streamedChoices.length >= 2) {
+          sink.onChoices?.(streamedChoices);
+        }
 
         sink.onDone({
           messageId: assistantMessage.id,

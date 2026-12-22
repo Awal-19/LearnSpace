@@ -130,6 +130,7 @@ export interface ChatMessage {
   quizStatus?: { message: string; progress?: number; total?: number } | null;
   quiz?: PublicChatQuiz | null;
   flashcards?: PublicChatFlashcardDeck | null;
+  choices?: string[];
   errorMessage?: string;
 }
 

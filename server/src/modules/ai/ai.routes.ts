@@ -223,6 +223,10 @@ export function aiRouter({
           ensureStreamHeaders();
           writeSse(res, 'flashcards', deck);
         },
+        onChoices(choices) {
+          ensureStreamHeaders();
+          writeSse(res, 'choices', { choices });
+        },
         onDone(done) {
           ensureStreamHeaders();
           writeSse(res, 'done', done);
