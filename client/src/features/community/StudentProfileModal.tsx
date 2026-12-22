@@ -75,7 +75,7 @@ export function StudentProfileModal({ userId, onClose }: StudentProfileModalProp
       role="dialog"
       aria-modal="true"
       aria-label="Student profile"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-950/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-primary-950/45 px-2 pt-12 backdrop-blur-[2px] sm:items-center sm:p-4"
     >
       <button
         type="button"
@@ -83,7 +83,13 @@ export function StudentProfileModal({ userId, onClose }: StudentProfileModalProp
         onClick={onClose}
         className="fixed inset-0 cursor-default"
       />
-      <Card className="relative z-10 max-h-[80dvh] w-full max-w-[480px] space-y-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
+      <Card
+        className="relative z-10 max-h-[80dvh] w-full max-w-[480px] space-y-4 overflow-y-auto overscroll-contain rounded-t-[24px] rounded-b-none p-5 sm:rounded-2xl sm:p-6"
+        style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
+      >
+        <div className="flex justify-center pb-1 sm:hidden" aria-hidden="true">
+          <span className="h-1 w-10 rounded-full bg-line/90" />
+        </div>
         <button
           type="button"
           onClick={onClose}
